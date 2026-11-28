@@ -1,0 +1,11 @@
+{
+  "label": "Fiabilité et evals",
+  "position": 4,
+  "collapsible": true,
+  "collapsed": false,
+  "link": {
+    "type": "generated-index",
+    "description": "Rendre un agent testable, rejouable et mesurable.",
+    "slug": "/fiabilite-evals"
+  }
+}

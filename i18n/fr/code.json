@@ -1,0 +1,10 @@
+{
+  "theme.SearchBar.label": {"message": "Rechercher"},
+  "theme.SearchBar.noResultsText": {"message": "Aucun résultat"},
+  "theme.SearchBar.searchInContext": {"message": "Rechercher dans cette section"},
+  "theme.SearchBar.seeAll": {"message": "Voir les {count} résultats"},
+  "theme.SearchBar.seeAllOutsideContext": {"message": "Voir les résultats hors de « {context} »"},
+  "theme.SearchPage.emptyResultsTitle": {"message": "Rechercher dans la documentation"},
+  "theme.SearchPage.existingResultsTitle": {"message": "Résultats pour « {query} »"},
+  "theme.SearchPage.noResultsText": {"message": "Aucun résultat"}
+}

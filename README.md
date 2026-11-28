@@ -8,12 +8,11 @@ Parcours « Devenir architecte IA agentique d'entreprise » (nov. 2026 → mai 2
 
 ## Contenu
 
-- [`blog/`](blog/) : les billets (un fichier Markdown par billet, avec date, tags et auteur), plus `authors.yml` et `tags.yml`.
-- [`docs/`](docs/) : la section « Parcours » : présentation, carte des sujets, cas d'usage voyage, références.
+- [`docs/`](docs/) : la documentation, une fiche par concept, rangée par catégorie (un dossier = une catégorie, décrite dans son `_category_.json`).
 - [`static/img/schemas/`](static/img/schemas/) : les schémas, au format `.drawio.svg` (une image qui s'ouvre et se modifie directement dans draw.io).
 - [`outils/vocabulaire.md`](outils/vocabulaire.md) : la règle d'écriture, les termes techniques restent en anglais.
 - [`outils/schemas/`](outils/schemas/) : le script qui a produit la première version des schémas, avec un style commun.
-- [`src/`](src/) : la page « À propos », l'en-tête de la page d'accueil et le style du site.
+- [`src/`](src/) : la page d'accueil et le style du site.
 
 ## Travailler en local
 
@@ -23,4 +22,4 @@ npm start        # serveur de dev sur http://localhost:3000/my-agentic-architect
 npm run build    # génère le site statique dans build/
 ```
 
-Un nouveau billet = un fichier `blog/AAAA-MM-JJ-titre.md` avec son front matter (`slug`, `title`, `description`, `authors`, `tags`) et une ligne `<!-- truncate -->` après l'introduction.
+Une nouvelle fiche = un fichier `.md` dans le dossier de sa catégorie, avec `title`, `sidebar_position` et `description` dans le front matter.

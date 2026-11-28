@@ -1,0 +1,25 @@
+---
+title: Vue d'ensemble
+sidebar_position: 0
+description: Plan de la documentation d'architecture IA agentique d'entreprise.
+---
+
+# Documentation
+
+Documentation de référence sur l'architecture de systèmes agentiques d'entreprise. Chaque fiche définit un concept, explique son fonctionnement, ses cas d'usage et ses pièges, puis l'applique au [cas d'usage voyage](cas-usage-voyage/index.md).
+
+| Catégorie | Contenu |
+| --- | --- |
+| [Fondamentaux des agents](fondamentaux/agent-loop-et-harness.md) | Agent loop et harness, sessions et subagents, agent ou workflow. |
+| [Protocoles](protocoles/a2a.md) | A2A et son articulation avec MCP. |
+| [Sécurité et identité](securite-identite/mtls.md) | mTLS, CA, rotation des certificats. |
+| [Fiabilité et evals](fiabilite-evals/deterministic-simulation-testing.md) | Deterministic simulation testing appliqué aux agents. |
+| [Cas d'usage voyage](cas-usage-voyage/index.md) | Architecture C4, booking saga, sécurité et délégation, exigences non fonctionnelles. |
+| [Veille](veille/agents-pilote-production.md) | Comptes rendus de podcasts et de talks. |
+| [Parcours](parcours/index.md) | Objectif, méthode, carte des sujets, références. |
+
+## Conventions
+
+- **Vocabulaire** : la prose est en français, les termes techniques restent en anglais (harness, token, handshake, root CA…).
+- **Schémas** : fichiers `.drawio.svg`, cliquables pour les agrandir et modifiables directement dans draw.io depuis le [dépôt](https://github.com/KaabiMohamed/my-agentic-architect-blog/tree/main/static/img/schemas).
+- **Réserves** : ce qui n'est pas confirmé est signalé dans un encadré « À vérifier ».

@@ -1,0 +1,11 @@
+{
+  "label": "Fondamentaux des agents",
+  "position": 1,
+  "collapsible": true,
+  "collapsed": false,
+  "link": {
+    "type": "generated-index",
+    "description": "Ce qu'est un agent, comment tourne sa boucle, et quand préférer un workflow.",
+    "slug": "/fondamentaux"
+  }
+}
