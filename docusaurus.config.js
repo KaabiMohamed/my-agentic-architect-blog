@@ -6,7 +6,7 @@ const REPO = 'https://github.com/KaabiMohamed/my-agentic-architect-blog';
 /** @type {import('@docusaurus/types').Config} */
 const config = {
   title: 'My Agentic Architect Blog',
-  tagline: "Architecture IA agentique d'entreprise, du concept à la production",
+  tagline: "Documentation d'architecture IA agentique d'entreprise",
   url: 'https://kaabimohamed.github.io',
   baseUrl: '/my-agentic-architect-blog/',
   organizationName: 'KaabiMohamed',
@@ -33,38 +33,52 @@ const config = {
       'classic',
       /** @type {import('@docusaurus/preset-classic').Options} */
       ({
-        blog: {
-          routeBasePath: '/',
-          path: 'blog',
-          blogTitle: 'Blog',
-          blogDescription:
-            "Ce que j'apprends en devenant architecte de systèmes agentiques, appliqué à un assistant de voyage IA.",
-          blogSidebarCount: 0,
-          postsPerPage: 10,
-          showReadingTime: true,
-          tags: 'tags.yml',
-          onInlineTags: 'throw',
-          onInlineAuthors: 'throw',
-          onUntruncatedBlogPosts: 'throw',
-          editUrl: `${REPO}/edit/main/`,
-          feedOptions: {
-            type: ['rss', 'atom'],
-            title: 'My Agentic Architect Blog',
-            description: "Architecture IA agentique d'entreprise, du concept à la production.",
-            copyright: `© ${new Date().getFullYear()} Mohamed Kaabi`,
-            language: 'fr',
-          },
-        },
+        blog: false,
         docs: {
-          routeBasePath: 'parcours',
+          routeBasePath: 'docs',
           path: 'docs',
           sidebarPath: './sidebars.js',
           editUrl: `${REPO}/edit/main/`,
+          breadcrumbs: true,
         },
         theme: {
           customCss: './src/css/custom.css',
         },
       }),
+    ],
+  ],
+
+  themes: [
+    [
+      '@easyops-cn/docusaurus-search-local',
+      {
+        hashed: true,
+        language: ['fr', 'en'],
+        indexBlog: false,
+        docsRouteBasePath: '/docs',
+        highlightSearchTermsOnTargetPage: true,
+      },
+    ],
+  ],
+
+  plugins: [
+    [
+      '@docusaurus/plugin-client-redirects',
+      {
+        // Anciennes adresses du blog, pour ne pas casser les liens déjà partagés.
+        redirects: [
+          {from: '/anatomie-d-un-agent', to: '/docs/fondamentaux/agent-loop-et-harness'},
+          {from: '/simulation-deterministe-agent', to: '/docs/fiabilite-evals/deterministic-simulation-testing'},
+          {from: '/protocole-a2a', to: '/docs/protocoles/a2a'},
+          {from: '/mtls', to: '/docs/securite-identite/mtls'},
+          {from: '/agents-pilote-production', to: '/docs/veille/agents-pilote-production'},
+          {from: '/parcours', to: '/docs/parcours'},
+          {from: '/parcours/carte-des-sujets', to: '/docs/parcours/carte-des-sujets'},
+          {from: '/parcours/cas-usage-voyage', to: '/docs/cas-usage-voyage'},
+          {from: '/parcours/references', to: '/docs/parcours/references'},
+          {from: '/a-propos', to: '/'},
+        ],
+      },
     ],
   ],
 
@@ -74,50 +88,55 @@ const config = {
       colorMode: {
         respectPrefersColorScheme: true,
       },
+      docs: {
+        sidebar: {
+          hideable: true,
+          autoCollapseCategories: false,
+        },
+      },
+      tableOfContents: {
+        minHeadingLevel: 2,
+        maxHeadingLevel: 3,
+      },
       navbar: {
-        title: 'My Agentic Architect Blog',
-        hideOnScroll: true,
+        title: 'My Agentic Architect',
         items: [
-          {to: '/', label: 'Blog', position: 'left', activeBaseRegex: '^/my-agentic-architect-blog/?$'},
-          {type: 'docSidebar', sidebarId: 'parcours', position: 'left', label: 'Parcours'},
-          {to: '/parcours/cas-usage-voyage', label: "Cas d'usage voyage", position: 'left'},
-          {to: '/tags', label: 'Sujets', position: 'left'},
-          {to: '/a-propos', label: 'À propos', position: 'right'},
+          {type: 'docSidebar', sidebarId: 'docs', position: 'left', label: 'Documentation'},
+          {to: '/docs/cas-usage-voyage', label: "Cas d'usage voyage", position: 'left'},
+          {to: '/docs/parcours', label: 'Parcours', position: 'left'},
           {href: REPO, label: 'GitHub', position: 'right'},
         ],
       },
       footer: {
-        style: 'dark',
+        style: 'light',
         links: [
           {
-            title: 'Lire',
+            title: 'Documentation',
             items: [
-              {label: 'Tous les billets', to: '/archive'},
-              {label: 'Par sujet', to: '/tags'},
-              {label: 'Flux RSS', href: 'pathname:///rss.xml'},
+              {label: 'Fondamentaux des agents', to: '/docs/fondamentaux'},
+              {label: 'Protocoles', to: '/docs/protocoles'},
+              {label: 'Sécurité et identité', to: '/docs/securite-identite'},
+              {label: 'Fiabilité et evals', to: '/docs/fiabilite-evals'},
             ],
           },
           {
-            title: 'Le parcours',
+            title: 'Appliquer',
             items: [
-              {label: 'Carte des sujets', to: '/parcours/carte-des-sujets'},
-              {label: "Cas d'usage voyage", to: '/parcours/cas-usage-voyage'},
-              {label: 'Références', to: '/parcours/references'},
+              {label: "Cas d'usage voyage", to: '/docs/cas-usage-voyage'},
+              {label: 'Veille', to: '/docs/veille'},
+              {label: 'Parcours', to: '/docs/parcours'},
             ],
           },
           {
-            title: 'Ailleurs',
-            items: [
-              {label: 'À propos', to: '/a-propos'},
-              {label: 'GitHub', href: REPO},
-            ],
+            title: 'Mohamed Kaabi',
+            items: [{label: 'GitHub', href: 'https://github.com/KaabiMohamed'}],
           },
         ],
-        copyright: `© ${new Date().getFullYear()} Mohamed Kaabi · Schémas draw.io, modifiables depuis le dépôt.`,
+        copyright: `© ${new Date().getFullYear()} Mohamed Kaabi`,
       },
       prism: {
         theme: prismThemes.github,
-        darkTheme: prismThemes.dracula,
+        darkTheme: prismThemes.vsDark,
         additionalLanguages: ['java', 'yaml', 'json', 'bash'],
       },
     }),
