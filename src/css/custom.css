@@ -1,24 +1,69 @@
 :root {
-  --ifm-color-primary: #1d4f91;
-  --ifm-color-primary-dark: #1a4783;
-  --ifm-color-primary-darker: #19437b;
-  --ifm-color-primary-darkest: #143765;
-  --ifm-color-primary-light: #20579f;
-  --ifm-color-primary-lighter: #215ba7;
-  --ifm-color-primary-lightest: #2667bd;
+  --ifm-color-primary: #4f46e5;
+  --ifm-color-primary-dark: #4338ca;
+  --ifm-color-primary-darker: #3f37c9;
+  --ifm-color-primary-darkest: #3730a3;
+  --ifm-color-primary-light: #6366f1;
+  --ifm-color-primary-lighter: #707bf3;
+  --ifm-color-primary-lightest: #818cf8;
   --ifm-code-font-size: 95%;
+  --ifm-font-family-base: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --ifm-heading-font-weight: 700;
+  --ifm-line-height-base: 1.7;
 }
 
 [data-theme='dark'] {
-  --ifm-color-primary: #6fa3e8;
-  --ifm-color-primary-dark: #5394e4;
-  --ifm-color-primary-darker: #458be2;
-  --ifm-color-primary-darkest: #2271d6;
-  --ifm-color-primary-light: #8bb2ec;
-  --ifm-color-primary-lighter: #99bbee;
-  --ifm-color-primary-lightest: #c2d6f4;
+  --ifm-color-primary: #a5b4fc;
+  --ifm-color-primary-dark: #8b9cfb;
+  --ifm-color-primary-darker: #818cf8;
+  --ifm-color-primary-darkest: #6366f1;
+  --ifm-color-primary-light: #c7d2fe;
+  --ifm-color-primary-lighter: #d4dcfe;
+  --ifm-color-primary-lightest: #e0e7ff;
 }
 
 table {
   font-size: 0.9rem;
+}
+
+/* Les articles se lisent mieux avec une colonne un peu plus étroite. */
+article .markdown {
+  font-size: 1.05rem;
+}
+
+/* Schémas draw.io : une carte blanche, lisible dans les deux thèmes. */
+.markdown img[src*='.drawio.svg'] {
+  display: block;
+  width: 100%;
+  margin: 1.5rem auto 0.5rem;
+  border: 1px solid var(--ifm-color-emphasis-200);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.markdown img[src*='.drawio.svg'] + em,
+.markdown p > img[src*='.drawio.svg'] ~ em {
+  display: block;
+  text-align: center;
+  font-size: 0.9rem;
+  color: var(--ifm-color-emphasis-700);
+}
+
+.markdown a:has(> img[src*='.drawio.svg']) {
+  cursor: zoom-in;
+}
+
+/* Liste des billets : des titres moins massifs que sur la page d'un billet. */
+html.blog-list-page article header h2 {
+  font-size: 1.9rem;
+  line-height: 1.25;
+}
+
+html.blog-list-page article header h2 a {
+  color: var(--ifm-heading-color);
+}
+
+html.blog-list-page article header h2 a:hover {
+  color: var(--ifm-color-primary);
+  text-decoration: none;
 }

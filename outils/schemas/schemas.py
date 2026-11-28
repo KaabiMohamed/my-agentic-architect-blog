@@ -441,7 +441,11 @@ class Diagram:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         content = escape(self.to_mxfile(), quote=True)
+        # Certains outils (image-size, utilisé par Docusaurus) ne lisent que le début du fichier :
+        # ce commentaire leur donne les dimensions avant le long attribut `content`.
         svg = (
+            f'<!-- Schéma draw.io, modifiable dans draw.io. Dimensions : '
+            f'<svg width="{self.width}" height="{self.height}" viewBox="0 0 {self.width} {self.height}"> -->\n'
             f'<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="{self.width}" height="{self.height}" '
             f'viewBox="0 0 {self.width} {self.height}" content="{content}">\n'
             f"{self.to_svg_body()}\n</svg>\n"
