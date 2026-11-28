@@ -35,6 +35,10 @@ Les sujets du parcours sont appliqués à un même système : un **assistant de 
 
 **Déploiement progressif :** la lecture d'abord (recherche, prix), les opérations engageantes ensuite.
 
+[![C4 niveau 1 : le voyageur parle à un assistant IA externe, qui appelle la plateforme de voyage par MCP, A2A ou REST ; la plateforme s'appuie sur les fournisseurs, le paiement et l'identité, et escalade les cas limites vers un conseiller](/img/schemas/voyage-c4-contexte.drawio.svg)](pathname:///img/schemas/voyage-c4-contexte.drawio.svg)
+
+*Le contexte : l'assistant converse et propose, la plateforme décide, exécute et enregistre.*
+
 ## Les composants
 
 1. **Assistant externe** : interface conversationnelle et agent qui dialogue avec le voyageur.
@@ -45,6 +49,10 @@ Les sujets du parcours sont appliqués à un même système : un **assistant de 
 6. **Systèmes de référence** : sources de vérité de l'inventaire, des tarifs et des dossiers.
 7. **Observabilité et gouvernance** : traces, métriques, audit, évaluation, supervision.
 
+[![C4 niveau 2 : passerelle API, exposition agentique, orchestrateur, cache de recherche, services métier, systèmes de référence, et une couche d'observabilité et de gouvernance transverse](/img/schemas/voyage-c4-conteneurs.drawio.svg)](pathname:///img/schemas/voyage-c4-conteneurs.drawio.svg)
+
+*Les conteneurs : la lecture passe d'abord par le cache, les écritures passent par l'orchestrateur.*
+
 ## Les questions d'architecture
 
 ### Interfaces agent-ready
@@ -53,7 +61,7 @@ Les sujets du parcours sont appliqués à un même système : un **assistant de 
 - Comment décrire paramètres, résultats, erreurs et effets de bord d'un outil ?
 - Une bonne description d'outil dit aussi **quand ne pas l'utiliser**, et cache le routage entre plusieurs API derrière une seule capacité métier.
 - Comment versionner les contrats sans casser les clients ?
-- Quand exposer une API directement, quand passer par un serveur MCP, quand envisager A2A ? Voir l'article [A2A](articles/2026-11-24-protocole-a2a.md).
+- Quand exposer une API directement, quand passer par un serveur MCP, quand envisager A2A ? Voir l'article [A2A](/protocole-a2a).
 
 ### Parcours de réservation fiable
 
@@ -67,6 +75,10 @@ Recherche → tarification → revalidation → réservation → modification �
 
 Un agent conversationnel ne doit jamais transformer une intention ambiguë en opération irréversible.
 
+[![Saga de réservation : rechercher, tarifer, revalider le prix et obtenir l'accord du voyageur en lecture seule, puis réserver, payer et émettre le billet, avec annulation et remboursement en compensation](/img/schemas/voyage-saga-reservation.drawio.svg)](pathname:///img/schemas/voyage-saga-reservation.drawio.svg)
+
+*Lecture d'abord, saga ensuite : chaque écriture a sa clé d'idempotence et sa compensation.*
+
 ### Sécurité des agents externes
 
 - Distinguer l'identité de l'assistant, celle de l'application cliente et celle du voyageur.
@@ -74,6 +86,10 @@ Un agent conversationnel ne doit jamais transformer une intention ambiguë en op
 - Consentement et confirmation hors du modèle pour le paiement et la réservation.
 - Prompt injection : tout contenu venant du voyageur, d'un document ou d'un outil est une donnée, jamais une consigne.
 - Données personnelles et paiement : minimisation, isolation, secrets.
+
+[![Délégation d'identité : le voyageur consent auprès du fournisseur d'identité, l'assistant reçoit un jeton délégué, l'échange contre un jeton court restreint à l'outil « réserver », et la plateforme demande une confirmation explicite hors du modèle](/img/schemas/voyage-delegation.drawio.svg)](pathname:///img/schemas/voyage-delegation.drawio.svg)
+
+*Un jeton plus étroit à chaque saut : aucun agent ne reçoit le jeton complet du voyageur.*
 
 ### Exigences non fonctionnelles
 
@@ -93,3 +109,7 @@ Un agent conversationnel ne doit jamais transformer une intention ambiguë en op
   3. *Fiabilité transactionnelle* : orchestration, idempotence et compensation des réservations.
 
 Chaque ADR suit le même plan : contexte, décision, options, avantages et inconvénients, risques, conséquences, conditions de réexamen.
+
+## Les billets de la série
+
+Tous les billets qui appliquent un concept à cet assistant sont regroupés sous le sujet [Cas d'usage voyage](/tags/voyage).
