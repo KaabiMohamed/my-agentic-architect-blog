@@ -6,9 +6,9 @@ d.frame("opaque", 555, 80, 495, 580, "Opaque pour l'assistant", kind="systeme")
 
 acteurs = [
     ("v", 130, "Voyageur", "humain", None),
-    ("a", 400, "Assistant", "agent", "client A2A"),
-    ("g", 680, "Agent perturbations", "agent", "serveur A2A du distributeur"),
-    ("o", 930, "Outils internes", "outil", "MCP · REST"),
+    ("a", 400, "Assistant", "agent", "A2A client"),
+    ("g", 680, "Disruption agent", "agent", "A2A server du distributeur"),
+    ("o", 930, "Internal tools", "outil", "MCP · REST"),
 ]
 X = {}
 for id, cx, label, kind, sub in acteurs:
@@ -19,15 +19,15 @@ for id, cx, label, kind, sub in acteurs:
 messages = [
     ("a", "g", "1 · lit l'Agent Card", False),
     ("a", "g", "2 · SendMessage (PNR)", False),
-    ("g", "a", "3 · tâche : working", True),
-    ("g", "o", "4 · dispo, tarifs, politique", False),
+    ("g", "a", "3 · task : working", True),
+    ("g", "o", "4 · availability, pricing, policy", False),
     ("o", "g", "5 · deux options valides", True),
     ("g", "a", "6 · input-required (A ou B)", False),
     ("a", "v", "7 · propose A ou B", False),
     ("v", "a", "8 · choisit A", True),
     ("a", "g", "9 · SendMessage (choix A)", False),
-    ("g", "o", "10 · réserve, émet le billet", False),
-    ("g", "a", "11 · completed + nouveau PNR", True),
+    ("g", "o", "10 · booking, ticketing", False),
+    ("g", "a", "11 · completed + artifact (PNR)", True),
 ]
 for i, (s, t, label, retour) in enumerate(messages):
     y = 215 + i * 39
@@ -36,5 +36,5 @@ for i, (s, t, label, retour) in enumerate(messages):
            color="#4f46e5" if cle else "#334155", width=2.4 if cle else 1.6, offset=(0, -13), size=13)
 
 d.text("note", 40, 678, 1000, 30,
-       "L'assistant ne voit que des états de tâche et un résultat. À l'étape 6, l'agent rend la décision à l'humain.",
+       "L'assistant ne voit que des task states et un artifact. À l'étape 6, l'agent rend la décision à l'humain (human-in-the-loop).",
        size=14, italic=True, color="#475569")

@@ -35,7 +35,7 @@ function Presentation() {
       <h1 className={styles.title}>My Agentic Architect Blog</h1>
       <p className={styles.lead}>
         Ce que j'apprends en devenant architecte de systèmes agentiques : boucles d'agent, MCP et A2A,
-        sécurité, évaluation, mise en production. Chaque idée est confrontée à un même fil rouge :
+        sécurité, evals, mise en production. Chaque idée est confrontée à un même fil rouge :
         un assistant de voyage IA de niveau entreprise.
       </p>
       <div className={styles.links}>

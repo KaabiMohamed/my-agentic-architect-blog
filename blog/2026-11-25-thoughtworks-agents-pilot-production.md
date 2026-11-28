@@ -1,7 +1,7 @@
 ---
 slug: agents-pilote-production
 title: "Agents IA : de la démo qui impressionne à la production qui tient"
-description: "Thoughtworks et Parloa sur ce qui fait passer un agent du pilote à la production : observabilité, évaluation, garde-fous et control plane centralisé."
+description: "Thoughtworks et Parloa sur ce qui fait passer un agent du pilote à la production : observabilité, évaluation, guardrails et control plane centralisé."
 authors: [mohamed]
 tags: [compte-rendu, agents, observabilite, evaluation]
 ---
@@ -18,7 +18,7 @@ Je l'ai écouté avec une idée en tête : qu'est-ce que je dois prévoir dans l
 **À noter** : la transcription complète est disponible sur la page de l'épisode. Ressource liée : *Thoughtworks Global CIO Survey 2026, Who Governs Enterprise AI?*
 :::
 
-## L'architecte devient « orienté produit »
+## L'architecte devient « product-minded »
 
 Premier constat : le travail d'ingénierie glisse. On passe de l'exécution de tâches à l'**orchestration architecturale**.
 
@@ -38,10 +38,10 @@ Italo propose un chemin assez simple vers la production.
 
 ## Encadrer le non-déterminisme
 
-Les garde-fous évoqués tiennent en trois idées.
+Les guardrails évoqués tiennent en trois idées.
 
 - **L'hybride.** Le comportement non déterministe des agents est encadré par des **contrôles déterministes**.
-- **La sandbox.** Les agents tournent dans des environnements contrôlés. On détecte les dérives et on garde la possibilité de **couper un agent**.
+- **La sandbox.** Les agents tournent dans des environnements contrôlés. On détecte les dérives et on garde un **kill switch** pour couper un agent.
 - **Le model mix.** Chaque tâche est routée vers le bon modèle. Un mauvais choix, c'est à la fois de mauvais résultats et une facture salée.
 
 ## Le control plane centralisé selon Josh
@@ -52,7 +52,7 @@ C'est pour moi le cœur de l'épisode. Josh décrit un control plane qui repose 
 | --- | --- |
 | Observabilité unifiée | Logs, métriques et traces de tous les agents |
 | Skills gouvernés | Des skills versionnés, gouvernés et réutilisables, plutôt que des prompts isolés |
-| Sécurité et gouvernance | Budgets de tokens, contrôle d'accès, évaluation LLM-as-judge, auditabilité complète pour le RSSI et la conformité |
+| Sécurité et gouvernance | Token budgets, contrôle d'accès, évaluation LLM-as-judge, auditabilité complète pour le RSSI et la conformité |
 
 Le passage des prompts isolés aux skills gouvernés me parle beaucoup. C'est la différence entre du bricolage qui marche et un actif qu'on peut maintenir.
 
@@ -73,7 +73,7 @@ Pour Josh, le signe qui ne trompe pas, c'est quand le changement interne suit le
 ## Ce que j'en retiens pour l'architecture
 
 1. **Me positionner en « product-minded architect ».** Je pars du problème du voyageur et de la valeur, la techno vient après.
-2. **Proposer un control plane** pour un [assistant de voyage IA](/parcours/cas-usage-voyage) : observabilité unifiée, skills gouvernés et versionnés, sécurité (budgets de tokens, accès, LLM-as-judge, audit).
+2. **Proposer un control plane** pour un [assistant de voyage IA](/parcours/cas-usage-voyage) : observabilité unifiée, skills gouvernés et versionnés, sécurité (token budgets, accès, LLM-as-judge, audit).
 3. **Évaluer avant de déployer.** Des évaluations et des simulations systématiques sur chaque agent, avec un kill switch.
 4. **Jouer le model mix** pour tenir à la fois les coûts et la qualité.
 5. **Mon argument d'intégrateur :** pas de lift-and-shift. On modernise d'abord les fondations d'intégration, parce que l'IA amplifie l'existant.

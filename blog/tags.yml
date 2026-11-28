@@ -1,6 +1,6 @@
 agents:
   label: Agents
-  description: Boucle d'agent, harnais, multi-agent, agent ou workflow.
+  description: Boucle d'agent, harness, multi-agent, agent ou workflow.
 architecture:
   label: Architecture
   description: Décisions d'architecture, arbitrages et ADR.
@@ -12,19 +12,19 @@ a2a:
   description: Le protocole Agent2Agent et l'interopérabilité entre agents.
 securite:
   label: Sécurité
-  description: Prompt injection, autorisation, mTLS, moindre privilège.
+  description: Prompt injection, autorisation, mTLS, least privilege.
 identite:
   label: Identité
   description: Identité des agents, délégation, OAuth2, certificats.
 evaluation:
-  label: Évaluation
-  description: Évals, jeux de test, simulation, LLM-as-judge.
+  label: Evals
+  description: Evals, jeux de test, simulation, LLM-as-judge.
 observabilite:
   label: Observabilité
   description: Traces, coûts, latence, exploitation des agents.
 fiabilite:
   label: Fiabilité
-  description: Idempotence, reprise, rejouabilité, transactions.
+  description: Idempotence, retries, replay, transactions.
 voyage:
   label: Cas d'usage voyage
   description: Les billets qui appliquent un concept à l'assistant de voyage IA, le fil rouge du blog.

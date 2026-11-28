@@ -29,7 +29,7 @@ Talks et documents de référence, classés par sujet. Sélection faite à parti
 | Ressource | Pourquoi |
 |---|---|
 | [How to Secure Agents using OAuth — Jared Hanson, AI Engineer 2025](https://ai.engineer/talks/how-to-secure-agents-using-oauth) | OAuth et OIDC appliqués aux agents MCP, identité des agents, autorisation transactionnelle, scopes fins, évolution de la spec d'autorisation MCP. |
-| [It's 10pm. Do You Know Where Your Agents Are? — AI Engineer 2026](https://ai.engineer/talks/it-s-10pm-do-you-know-where-your-agents-are) | Token exchange (RFC 8693) et Security Token Service : credentials étroitement scopés, restreints par audience, à chaque appel d'outil. |
-| [Securing Agents with Open Standards — Auth0, AI Engineer 2025](https://ai.engineer/talks/securing-agents-with-open-standards) | Tokens courts, token exchange, autorisation au niveau RAG, CIBA pour les approbations asynchrones. |
+| [It's 10pm. Do You Know Where Your Agents Are? — AI Engineer 2026](https://ai.engineer/talks/it-s-10pm-do-you-know-where-your-agents-are) | Token exchange (RFC 8693) et Security Token Service : credentials étroitement scopés, restreints par audience, à chaque tool call. |
+| [Securing Agents with Open Standards — Auth0, AI Engineer 2025](https://ai.engineer/talks/securing-agents-with-open-standards) | Short-lived tokens, token exchange, autorisation au niveau RAG, CIBA pour les approvals asynchrones. |
 | [Identity for AI Agents: From Login to Delegated Action — AI Engineer Code 2025](https://www.ai.engineer/talks/VSdV-AdSlis-identity-ai-agents) | Session longue sur la délégation d'identité de bout en bout. |
 | [Agentic Access: OAuth Gets You In. Zero Trust Keeps You Safe — GitNation](https://gitnation.com/contents/agentic-access-oauth-gets-you-in-zero-trust-keeps-you-safe) | OAuth 2.1 et Resource Indicators (RFC 8707) dans MCP ; pourquoi OAuth est nécessaire mais pas suffisant. |
