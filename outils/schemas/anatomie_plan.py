@@ -1,10 +1,10 @@
 from schemas import Diagram
 
-d = Diagram("Où vit le plan ?", 1080, 520, name="Graphe ou agent ouvert")
+d = Diagram("Où vit le plan ?", 1080, 520, name="Graph ou agent ouvert")
 
 # --- Graphe : le plan est dans le code ---------------------------------------
-d.frame("g", 40, 80, 480, 410, "Graphe : le plan est dans le code", kind="zone")
-d.box("g-in", 205, 125, 150, 44, "Boîte de réception", kind="externe", size=14)
+d.frame("g", 40, 80, 480, 410, "Graph : le plan est dans le code", kind="zone")
+d.box("g-in", 205, 125, 150, 44, "Inbox", kind="externe", size=14)
 d.box("g-classer", 205, 200, 150, 50, "Classer", kind="accent")
 d.box("g-tache", 95, 290, 150, 50, "Proposer une tâche", kind="service", size=14)
 d.box("g-note", 315, 290, 150, 50, "Proposer une note", kind="service", size=14)
@@ -20,7 +20,7 @@ d.text("g-legende", 60, 440, 440, 40,
 
 # --- Agent ouvert : le plan est dans le modèle ---------------------------------
 d.frame("a", 560, 80, 480, 410, "Agent ouvert : le plan est dans le modèle", kind="zone")
-d.frame("a-garde", 585, 125, 430, 300, "Garde-fous : permissions, hooks", kind="frontiere")
+d.frame("a-garde", 585, 125, 430, 300, "Guardrails : permissions, hooks", kind="frontiere")
 d.box("a-modele", 735, 248, 130, 56, "Modèle", kind="accent")
 d.box("a-t1", 610, 165, 140, 46, "Lire un fichier", kind="outil", size=14)
 d.box("a-t2", 835, 165, 160, 46, "Lancer une commande", kind="outil", size=14)

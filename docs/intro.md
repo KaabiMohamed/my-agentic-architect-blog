@@ -14,9 +14,9 @@ Un portfolio d'architecture publié et défendable :
 
 - une architecture **C4** ;
 - **8 à 12 ADR** qui tracent les décisions et leurs arbitrages ;
-- un **modèle de menaces** ;
-- un **cadre d'évaluation** ;
-- une **preuve de concept Java / Spring AI** ;
+- un **threat model** ;
+- un **framework d'evals** ;
+- un **PoC Java / Spring AI** ;
 - une **présentation d'architecture** de 30 minutes.
 
 ## La méthode
