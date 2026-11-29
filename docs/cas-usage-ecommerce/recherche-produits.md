@@ -9,6 +9,10 @@ description: "Comment un agent cherche des produits : le modèle comprend la dem
 
 La recherche de produits est le point d'entrée de l'assistant e-commerce : transformer une demande en langage naturel en une poignée de produits pertinents, disponibles et vérifiables. Le partage des rôles est net : **le modèle comprend, le moteur trouve**.
 
+:::caution Statut : proposition à valider par des evals
+Le moteur de recherche (retrieval hybride, filtres, facets, reranking) repose sur des pratiques éprouvées du e-commerce, disponibles dans les moteurs du marché. La couche agent (un LLM qui traduit une demande en filtres, choisit quoi demander et explique les résultats) est récente : sa fiabilité dépend du modèle, des descriptions d'outils et du catalogue. Elle se mesure sur un jeu de demandes réelles avant toute mise en production (voir [Mesurer la qualité](#mesurer-la-qualité)).
+:::
+
 :::tip En bref
 - Le modèle traduit la demande en critères (`query` + filtres) et pose une question quand elle est ambiguë.
 - Le moteur de recherche, derrière `search_products`, reste **déterministe** : normalisation, retrieval hybride, filtres, reranking.
@@ -70,6 +74,7 @@ La fiche [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) donne
     { "change": "maxPrice: 100 → 120", "resultCount": 12 }
   ],
   "stockAsOf": "2026-11-29T14:02:00Z",
+  "suggestedClarification": null,
   "nextCursor": "c-2"
 }
 ```
@@ -81,7 +86,26 @@ La fiche [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) donne
 | `sponsored` | Un produit mis en avant contre rémunération doit pouvoir être signalé au client. L'agent ne doit pas le présenter comme le plus pertinent sans le dire. |
 | `facets` | Elles donnent à l'agent de bonnes questions à poser (« plutôt Alpine ou Trailmax ? ») au lieu de questions génériques. |
 | `relaxations` | Quand rien ne correspond, le moteur propose l'élargissement le plus utile. L'agent présente un choix au client au lieu de relâcher un critère tout seul. |
+| `suggestedClarification` | Quand il y a trop de résultats, le moteur indique la facet la plus discriminante. Le choix de la question devient déterministe et testable ; voir [Comment l'agent est guidé](#comment-lagent-est-guidé). |
 | `nextCursor` | La pagination reste côté serveur ; l'agent ne relance pas une recherche complète pour voir la suite. |
+
+## Comment l'agent est guidé
+
+Le LLM ne connaît pas les facets à l'avance : elles sont calculées par le moteur, à chaque recherche, à partir des résultats (des agrégations : nombre de produits par marque, par taille, par terrain…). Le guidage se fait à trois niveaux, dont deux sont contrôlés par le serveur.
+
+| Niveau | Ce qui guide | Exemple | Contrôlé par |
+|---|---|---|---|
+| Schéma de l'outil, avant l'appel | Les filtres qui existent, avec des valeurs fermées quand c'est possible | `sort` en `enum` ; `size` décrite « pointure EU, ex. 42 » | Le serveur |
+| Réponse de l'outil, après l'appel | Les valeurs réellement disponibles, avec leurs compteurs ; la facet à demander en priorité | `terrain: {montagne: 15, chemin: 11}` ; `suggestedClarification: "terrain"` | Le serveur |
+| Instructions du modèle | Quand poser une question plutôt que lister | « Plus de 10 résultats et un critère décisif manque : poser une question avec la facet suggérée » | Le prompt de l'agent, quand on le contrôle |
+
+[![Conversation guidée : le client demande des chaussures de trail, l'agent appelle search_products, reçoit 26 résultats, des facets et suggestedClarification terrain, demande au client montagne ou chemin et quelle pointure, puis relance la recherche avec terrain montagne et taille 42 et compare les 3 meilleurs des 6 résultats](/img/schemas/ecommerce-guidage.drawio.svg)](pathname:///img/schemas/ecommerce-guidage.drawio.svg)
+
+*Le serveur choisit la facet la plus discriminante ; le modèle formule la question.*
+
+**Comment le moteur choisit la facet à suggérer** : celle qui sépare le mieux les résultats (deux valeurs à 15 et 11 séparent mieux qu'une valeur à 25 et une à 1), parmi les facets que le client n'a pas encore précisées. C'est un calcul simple, déterministe, que l'on teste comme n'importe quel code.
+
+**Pourquoi ce partage** : laisser le modèle choisir seul la question rend son comportement variable d'un appel à l'autre et difficile à évaluer. En mettant le choix dans le serveur, on garde la fluidité de la conversation (le modèle formule) et la reproductibilité (le serveur décide). C'est aussi le seul levier quand l'agent est une IA généraliste dont on ne contrôle pas le prompt : voir [IA généraliste ou agent dédié](../fondamentaux/generaliste-ou-agent-dedie.md).
 
 ## Pièges et points d'attention
 
@@ -93,8 +117,11 @@ La fiche [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) donne
 
 ## Mesurer la qualité
 
+Avant la production, un jeu de demandes réelles (avec la recherche attendue pour chacune) sert d'eval : filtres extraits correctement, aucun produit inventé, questions pertinentes.
+
 | Mesure | Ce qu'elle révèle |
 |---|---|
+| Taux de filtres correctement extraits | Qualité de la compréhension de la demande par le modèle. |
 | Taux de résultats vides | Normalisation ou index insuffisants. |
 | Pertinence des premiers résultats | Qualité du retrieval et du reranking, mesurée sur un jeu de requêtes de référence. |
 | Taux de produits inventés | Grounding de l'agent : doit être nul. |
@@ -104,7 +131,15 @@ La fiche [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) donne
 
 ## Voir aussi
 
+- [IA généraliste ou agent dédié](../fondamentaux/generaliste-ou-agent-dedie.md) : qui pilote la conversation, et ce que ça change pour le guidage.
 - [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) : le contrat complet de `search_products`.
 - [Checkout saga](checkout-saga.md) : la suite du parcours, du panier à la commande.
 - [Exigences non fonctionnelles](exigences.md) : latence de la recherche et pics de charge.
 - [Agent ou workflow](../fondamentaux/agent-ou-workflow.md) : pourquoi le moteur reste déterministe.
+
+## Sources
+
+- Elasticsearch, agrégations (base des facets) : <https://www.elastic.co/guide/en/elasticsearch/reference/current/search-aggregations.html>
+- OpenSearch, hybrid search (lexical + vectoriel) : <https://opensearch.org/docs/latest/search-plugins/hybrid-search/>
+- Algolia, faceting : <https://www.algolia.com/doc/guides/managing-results/refine-results/faceting/>
+- Spécification MCP (tools) : <https://modelcontextprotocol.io>
