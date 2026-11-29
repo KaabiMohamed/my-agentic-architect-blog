@@ -25,13 +25,18 @@ const CATEGORIES = [
     texte: 'Deterministic simulation testing : rendre un agent rejouable et vérifiable.',
   },
   {
-    titre: "Cas d'usage voyage",
+    titre: "Cas d'usage : voyage",
     lien: '/docs/cas-usage-voyage',
     texte: 'Architecture C4, booking saga, délégation et NFR d’un assistant de voyage IA.',
   },
   {
+    titre: "Cas d'usage : e-commerce",
+    lien: '/docs/cas-usage-ecommerce',
+    texte: 'Architecture C4, checkout saga, contenu non fiable et NFR d’un assistant e-commerce IA.',
+  },
+  {
     titre: 'Veille',
-    lien: '/docs/veille',
+    lien: '/docs/veille/agents-pilote-production',
     texte: 'Comptes rendus de podcasts et de talks sur les agents en production.',
   },
 ];
@@ -39,22 +44,22 @@ const CATEGORIES = [
 export default function Accueil() {
   return (
     <Layout
-      title="Documentation d'architecture IA agentique"
-      description="Fiches de référence sur l'architecture de systèmes agentiques d'entreprise, appliquées à un assistant de voyage IA.">
+      title="Architecture IA agentique d'entreprise"
+      description="Fiches de référence sur l'architecture de systèmes agentiques d'entreprise, appliquées au voyage et à l'e-commerce.">
       <main className={styles.page}>
         <header className={styles.hero}>
           <p className={styles.kicker}>Architecture IA agentique d'entreprise</p>
           <h1 className={styles.title}>Concevoir, sécuriser et exploiter des systèmes agentiques</h1>
           <p className={styles.lead}>
             Des fiches de référence, rangées par catégorie : chaque concept est défini, expliqué avec un schéma,
-            puis appliqué à un même cas concret, un assistant de voyage IA de niveau entreprise.
+            puis appliqué à deux cas concrets de niveau entreprise : un assistant de voyage et un assistant e-commerce.
           </p>
           <div className={styles.actions}>
             <Link className="button button--primary button--lg" to="/docs">
               Lire la documentation
             </Link>
             <Link className="button button--secondary button--lg" to="/docs/cas-usage-voyage">
-              Voir le cas d'usage
+              Voir les cas d'usage
             </Link>
           </div>
         </header>

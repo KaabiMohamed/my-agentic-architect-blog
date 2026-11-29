@@ -19,7 +19,7 @@
   --ifm-h3-font-size: 1.15rem;
 
   --ifm-background-color: #ffffff;
-  --ifm-navbar-background-color: rgba(255, 255, 255, 0.85);
+  --ifm-navbar-background-color: #ffffff;
   --ifm-navbar-shadow: none;
   --ifm-toc-border-color: #e5e7eb;
   --ifm-hr-border-color: #e5e7eb;
@@ -48,7 +48,7 @@
 
   --ifm-background-color: #0b0c0f;
   --ifm-background-surface-color: #0b0c0f;
-  --ifm-navbar-background-color: rgba(11, 12, 15, 0.85);
+  --ifm-navbar-background-color: #0b0c0f;
   --ifm-toc-border-color: #26272b;
   --ifm-hr-border-color: #26272b;
   --ifm-code-background: #18181b;
@@ -62,10 +62,10 @@
   --site-surface: #111216;
 }
 
-/* Barre de navigation : translucide, fine bordure. */
+/* Barre de navigation : fond plein, fine bordure.
+   Pas de backdrop-filter ici : il enfermerait le menu mobile dans la hauteur de la barre. */
 .navbar {
   border-bottom: 1px solid var(--site-border);
-  backdrop-filter: saturate(180%) blur(8px);
 }
 
 .navbar__title {
@@ -180,4 +180,14 @@ code {
 
 .alert {
   --ifm-alert-border-left-width: 3px;
+}
+
+/* Menu mobile : entrées plus grandes, lisibles au doigt. */
+.navbar-sidebar .menu__link {
+  padding: 0.55rem 0.75rem;
+  font-size: 1rem;
+}
+
+.navbar-sidebar__back {
+  font-weight: 600;
 }

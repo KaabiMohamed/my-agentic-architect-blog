@@ -5,8 +5,8 @@ const REPO = 'https://github.com/KaabiMohamed/my-agentic-architect-blog';
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
-  title: 'My Agentic Architect Blog',
-  tagline: "Documentation d'architecture IA agentique d'entreprise",
+  title: 'Agentic Architecture',
+  tagline: "Architecture IA agentique d'entreprise",
   url: 'https://kaabimohamed.github.io',
   baseUrl: '/my-agentic-architect-blog/',
   organizationName: 'KaabiMohamed',
@@ -91,7 +91,7 @@ const config = {
       docs: {
         sidebar: {
           hideable: true,
-          autoCollapseCategories: false,
+          autoCollapseCategories: true,
         },
       },
       tableOfContents: {
@@ -99,11 +99,12 @@ const config = {
         maxHeadingLevel: 3,
       },
       navbar: {
-        title: 'My Agentic Architect',
+        title: 'Agentic Architecture',
         items: [
-          {type: 'docSidebar', sidebarId: 'docs', position: 'left', label: 'Documentation'},
-          {to: '/docs/cas-usage-voyage', label: "Cas d'usage voyage", position: 'left'},
-          {to: '/docs/parcours', label: 'Parcours', position: 'left'},
+          {type: 'docSidebar', sidebarId: 'concepts', position: 'left', label: 'Concepts'},
+          {type: 'docSidebar', sidebarId: 'casUsage', position: 'left', label: "Cas d'usage"},
+          {type: 'docSidebar', sidebarId: 'veille', position: 'left', label: 'Veille'},
+          {type: 'docSidebar', sidebarId: 'parcours', position: 'left', label: 'Parcours'},
           {href: REPO, label: 'GitHub', position: 'right'},
         ],
       },
@@ -111,7 +112,7 @@ const config = {
         style: 'light',
         links: [
           {
-            title: 'Documentation',
+            title: 'Concepts',
             items: [
               {label: 'Fondamentaux des agents', to: '/docs/fondamentaux'},
               {label: 'Protocoles', to: '/docs/protocoles'},
@@ -120,10 +121,16 @@ const config = {
             ],
           },
           {
-            title: 'Appliquer',
+            title: "Cas d'usage",
             items: [
-              {label: "Cas d'usage voyage", to: '/docs/cas-usage-voyage'},
-              {label: 'Veille', to: '/docs/veille'},
+              {label: 'Voyage', to: '/docs/cas-usage-voyage'},
+              {label: 'E-commerce', to: '/docs/cas-usage-ecommerce'},
+            ],
+          },
+          {
+            title: 'Suivre',
+            items: [
+              {label: 'Veille', to: '/docs/veille/agents-pilote-production'},
               {label: 'Parcours', to: '/docs/parcours'},
             ],
           },

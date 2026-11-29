@@ -1,4 +1,4 @@
-# My Agentic Architect Blog
+# Agentic Architecture
 
 Parcours « Devenir architecte IA agentique d'entreprise » (nov. 2026 → mai 2027).
 
