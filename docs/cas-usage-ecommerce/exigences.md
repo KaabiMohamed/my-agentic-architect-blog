@@ -1,7 +1,7 @@
 ---
 title: Exigences non fonctionnelles
 sidebar_label: Exigences non fonctionnelles
-sidebar_position: 5
+sidebar_position: 6
 description: "NFR de l'assistant e-commerce IA : latence de recherche, pics commerciaux, cohérence du stock, disponibilité du checkout, coûts et qualité."
 ---
 

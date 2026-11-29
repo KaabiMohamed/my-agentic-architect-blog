@@ -1,7 +1,7 @@
 ---
 title: Sécurité et contenu non fiable
 sidebar_label: Sécurité et contenu non fiable
-sidebar_position: 4
+sidebar_position: 5
 description: "Délégation des droits du client, approval hors du modèle, et prompt injection par le contenu du catalogue (avis, fiches vendeurs)."
 ---
 

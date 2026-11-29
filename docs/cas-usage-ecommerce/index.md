@@ -60,6 +60,7 @@ L'agent interprète, conseille et propose ; le catalogue, le stock et l'OMS déc
 ## Pages de cette section
 
 - [Architecture C4](architecture.md) : system context, containers, interfaces.
+- [Recherche de produits](recherche-produits.md) : le modèle comprend, le moteur trouve.
 - [Checkout saga](checkout-saga.md) : du panier à la commande, avec compensations.
 - [Sécurité et contenu non fiable](securite.md) : délégation, approval, prompt injection par le catalogue.
 - [Exigences non fonctionnelles](exigences.md) : latence, pics, cohérence du stock, coûts.
