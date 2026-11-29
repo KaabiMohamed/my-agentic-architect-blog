@@ -2,7 +2,7 @@
 title: Interfaces agent-ready
 sidebar_label: Interfaces agent-ready
 sidebar_position: 1
-description: "Concevoir des tool contracts qu'un agent peut utiliser sans risque : capacités métier, schémas stricts, erreurs actionnables, idempotence, scopes et approval."
+description: "Concevoir des tool contracts qu'un agent peut utiliser sans risque, avec deux exemples complets : réserver un vol et passer commande en e-commerce."
 ---
 
 # Interfaces agent-ready
@@ -42,7 +42,7 @@ MCP standardise la découverte et l'appel des outils (`tools/list`, `tools/call`
 Exemple observé : la liste d'outils MCP de Brin pesait 113 Ko, au-delà d'une limite d'environ 100 Ko rapportée par des développeurs pour ChatGPT. Cette limite n'est pas confirmée par OpenAI. Voir [Agent ou workflow](../fondamentaux/agent-ou-workflow.md).
 :::
 
-## Exemple : trois outils pour réserver un vol
+## Exemple : trois outils pour réserver un vol (voyage)
 
 [![Séquence en six étapes : search_offers et reprice_offer en lecture seule, puis create_booking avec une idempotency key K qui renvoie PENDING_APPROVAL, une approval du voyageur hors du modèle, et un second create_booking avec la même clé K qui renvoie CONFIRMED et le PNR](/img/schemas/interfaces-booking.drawio.svg)](pathname:///img/schemas/interfaces-booking.drawio.svg)
 
@@ -144,6 +144,121 @@ Choix de conception :
 
 **Exécution** : scope `trips.book`, timeout 30 s, une approval par clé, trace corrélée de bout en bout (même identifiant de l'agent au système de réservation).
 
+## Exemple : trois outils pour passer commande (e-commerce)
+
+[![Séquence en six étapes : search_products et set_cart_item, réversibles, puis place_order avec la version du panier, le total attendu et une idempotency key K qui renvoie PENDING_APPROVAL, une approval du client hors du modèle, et un second place_order avec la même clé K qui renvoie CONFIRMED et l'orderId](/img/schemas/interfaces-checkout.drawio.svg)](pathname:///img/schemas/interfaces-checkout.drawio.svg)
+
+*Même structure que le voyage : la recherche et le panier sont réversibles, la commande passe par une approval du client.*
+
+### `search_products` : lecture seule
+
+```json
+{
+  "name": "search_products",
+  "description": "Cherche des produits disponibles dans le catalogue. À utiliser pour répondre à une demande d'achat ou comparer des articles. Ne modifie ni le panier ni une commande. Renvoie des variantId (taille, couleur) à passer à set_cart_item.",
+  "inputSchema": {
+    "type": "object",
+    "required": ["query"],
+    "additionalProperties": false,
+    "properties": {
+      "query":      { "type": "string", "minLength": 2, "maxLength": 200 },
+      "category":   { "type": "string" },
+      "size":       { "type": "string" },
+      "maxPrice":   { "type": "number", "minimum": 0 },
+      "inStockOnly":{ "type": "boolean", "default": true },
+      "sort":       { "type": "string", "enum": ["relevance", "price_asc", "price_desc", "rating"], "default": "relevance" },
+      "maxResults": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
+    }
+  },
+  "annotations": { "readOnlyHint": true, "idempotentHint": true, "openWorldHint": false }
+}
+```
+
+- **Sortie** : 5 produits au plus, chacun avec `productId`, ses `variantId` (taille, couleur), prix, stock et délai de livraison estimé.
+- **Erreurs** : `NO_RESULTS` (non retryable, hint : élargir la recherche ou demander une précision), `INVALID_FILTER` (non retryable, hint : corriger la catégorie ou la taille).
+- **Exécution** : scope `catalog.read`, timeout 3 s, cache court par requête identique.
+
+### `set_cart_item` : écriture réversible
+
+La décision clé : une **quantité absolue** plutôt qu'un ajout. `set_cart_item(variantId, 1)` appelé deux fois donne le même panier ; `add_to_cart` appelé deux fois après un timeout mettrait deux articles. L'outil est idempotent par construction, sans idempotency key. `quantity: 0` retire l'article.
+
+```json
+{
+  "name": "set_cart_item",
+  "description": "Fixe la quantité d'une variante dans le panier du client (0 pour la retirer). Ne passe pas commande. Renvoie le panier complet et sa cartVersion, à présenter au client avant place_order.",
+  "inputSchema": {
+    "type": "object",
+    "required": ["variantId", "quantity"],
+    "additionalProperties": false,
+    "properties": {
+      "variantId": { "type": "string" },
+      "quantity":  { "type": "integer", "minimum": 0, "maximum": 10 }
+    }
+  },
+  "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
+}
+```
+
+- **Sortie** : le panier complet, `cartVersion`, total, frais de livraison et alertes (prix modifié, stock faible).
+- **Erreurs** : `OUT_OF_STOCK` (non retryable, hint : proposer une autre taille ou un produit proche), `QUANTITY_LIMIT` (non retryable, hint : réduire la quantité).
+- **Exécution** : scope `cart.write`, timeout 3 s, retry autorisé puisque l'outil est idempotent, auto-approval possible par le harness (rien n'est engagé).
+
+### `place_order` : écriture irréversible
+
+La décision clé : la commande porte la **`cartVersion` que le client a vue**. Si le panier a changé depuis (stock, prix, autre appareil), la plateforme refuse avec `CART_CHANGED`. Le client approuve ainsi toujours exactement ce qui sera commandé. Le reste suit le même schéma que `create_booking` : premier appel en `PENDING_APPROVAL`, approval hors du modèle, second appel avec la même idempotency key.
+
+```json
+{
+  "name": "place_order",
+  "description": "Passe commande du panier du client. Exige l'approval explicite du client, obtenue hors de la conversation : le premier appel renvoie PENDING_APPROVAL, rappeler ensuite avec la même idempotencyKey. Ne jamais générer une nouvelle clé pour réessayer.",
+  "inputSchema": {
+    "type": "object",
+    "required": ["cartVersion", "expectedTotal", "shippingAddressId", "paymentMethodId", "idempotencyKey"],
+    "additionalProperties": false,
+    "properties": {
+      "cartVersion":       { "type": "integer", "minimum": 1 },
+      "expectedTotal":     { "type": "object", "required": ["amount", "currency"],
+                             "properties": { "amount": { "type": "number" }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$" } } },
+      "shippingAddressId": { "type": "string", "description": "Adresse du profil client, jamais une adresse saisie dans le prompt" },
+      "paymentMethodId":   { "type": "string", "description": "Moyen de paiement tokenisé, jamais un numéro de carte" },
+      "idempotencyKey":    { "type": "string", "format": "uuid" }
+    }
+  },
+  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": true }
+}
+```
+
+| Erreur | Retryable | Hint pour le modèle |
+|---|---|---|
+| `CART_CHANGED` | non | relire le panier, le présenter à nouveau au client |
+| `PRICE_CHANGED` | non | présenter le nouveau total, redemander l'accord |
+| `OUT_OF_STOCK` | non | retirer ou remplacer l'article, puis représenter le panier |
+| `ADDRESS_UNDELIVERABLE` | non | demander au client une autre adresse de son profil |
+| `APPROVAL_DENIED`, `APPROVAL_EXPIRED` | non | s'arrêter et informer le client |
+| `PAYMENT_DECLINED` | non | proposer un autre moyen de paiement |
+| `IDEMPOTENCY_CONFLICT` | non | même clé, autre payload : bug côté agent |
+| `UPSTREAM_TIMEOUT` | oui, **même clé** | rappeler : la commande est peut-être déjà passée |
+
+**Exécution** : scope `orders.place`, timeout 30 s, jamais d'auto-approval, trace corrélée du panier jusqu'au paiement.
+
+## Voyage et e-commerce : ce qui change, ce qui reste
+
+| | Voyage | E-commerce |
+|---|---|---|
+| Ce qui se périme | L'offre (prix calculé à la volée, `expiresAt`) | Le panier (stock et prix qui bougent) |
+| Garde-fou de cohérence | `reprice_offer` puis `expectedPrice` | `cartVersion` et `expectedTotal` |
+| Étape réversible | Aucune : la recherche est en lecture seule | Le panier : `set_cart_item` idempotent par construction |
+| Écriture irréversible | `create_booking` → PNR | `place_order` → `orderId` |
+| Après-vente | Servicing : change, cancel, rebooking | Retours et remboursements |
+
+**Patterns communs**, à réutiliser tels quels :
+
+- lecture d'abord, écriture ensuite ;
+- un prix attendu (`expectedPrice`, `expectedTotal`) sur toute écriture qui engage de l'argent ;
+- une idempotency key sur l'irréversible, et un retry avec la même clé après un timeout ;
+- une approval hors du modèle, en deux appels avec la même clé ;
+- des références (`passengerIds`, `shippingAddressId`, `paymentMethodId`) à la place des données personnelles.
+
 ## Règles d'exécution
 
 | Situation | Règle |
@@ -161,10 +276,6 @@ Choix de conception :
 - Générer une nouvelle idempotency key à chaque retry : c'est exactement ce qui crée les doubles réservations.
 - Traiter un prix modifié comme une erreur technique : le modèle réessaie au lieu de consulter le voyageur.
 - Faire transiter des données personnelles ou de paiement dans les arguments.
-
-## Application : e-commerce
-
-Le même schéma s'applique au checkout : `search_products` et `get_cart` en lecture, puis `place_order` en écriture irréversible, avec idempotency key, prix attendu et approval du client hors du modèle.
 
 ## Voir aussi
 
