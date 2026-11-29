@@ -11,7 +11,7 @@ Documentation de référence sur l'architecture de systèmes agentiques d'entrep
 | Catégorie | Contenu |
 | --- | --- |
 | [Fondamentaux des agents](fondamentaux/agent-loop-et-harness.md) | Agent loop et harness, sessions et subagents, agent ou workflow. |
-| [Protocoles](protocoles/a2a.md) | A2A et son articulation avec MCP. |
+| [Protocoles](protocoles/interfaces-agent-ready.md) | Interfaces agent-ready (tool contracts MCP), A2A. |
 | [Sécurité et identité](securite-identite/mtls.md) | mTLS, CA, rotation des certificats. |
 | [Fiabilité et evals](fiabilite-evals/deterministic-simulation-testing.md) | Deterministic simulation testing appliqué aux agents. |
 | [Cas d'usage voyage](cas-usage-voyage/index.md) | Architecture C4, booking saga, sécurité et délégation, exigences non fonctionnelles. |

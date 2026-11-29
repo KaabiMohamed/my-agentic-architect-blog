@@ -1,7 +1,7 @@
 ---
 title: A2A (Agent2Agent)
 sidebar_label: A2A (Agent2Agent)
-sidebar_position: 1
+sidebar_position: 2
 description: "Protocole ouvert qui permet à un agent IA de déléguer une mission à un agent d'une autre organisation sans voir ses outils ni sa logique interne."
 ---
 

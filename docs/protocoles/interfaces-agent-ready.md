@@ -1,0 +1,179 @@
+---
+title: Interfaces agent-ready
+sidebar_label: Interfaces agent-ready
+sidebar_position: 1
+description: "Concevoir des tool contracts qu'un agent peut utiliser sans risque : capacités métier, schémas stricts, erreurs actionnables, idempotence, scopes et approval."
+---
+
+# Interfaces agent-ready
+
+Une interface agent-ready est une API exposée sous forme d'outils qu'un agent peut découvrir, comprendre et appeler sans risque : le contrat guide le modèle et se défend contre ses erreurs.
+
+:::tip En bref
+- Un outil expose une **capacité métier**, pas un miroir d'endpoint ; le routage entre API reste côté serveur.
+- La **description est un prompt** : quand utiliser l'outil, quand ne pas l'utiliser, préconditions, effets de bord.
+- Le **schéma est strict** et validé côté serveur ; les **erreurs sont actionnables** (`code`, `retryable`, `hint`).
+- Toute écriture porte une **idempotency key** ; après un timeout, on rappelle avec la même clé.
+- L'irréversible exige une **approval hors du modèle** : le garde-fou est dans le code, pas dans le prompt.
+:::
+
+## API classique ou interface agent-ready
+
+Une API pensée pour un développeur suppose un lecteur attentif qui code une fois pour toutes. Un agent lit la description de l'outil au moment d'agir, choisit parmi tous les outils disponibles et produit lui-même les arguments : il peut se tromper d'outil, d'argument ou d'ordre d'appel.
+
+MCP standardise la découverte et l'appel des outils (`tools/list`, `tools/call`) ; il ne dit rien de la qualité du contrat. C'est le rôle de l'architecte. Voir [A2A](a2a.md) pour la délégation d'une mission entière à un autre agent.
+
+## Les dix règles d'un tool contract
+
+| # | Règle | Pourquoi |
+|---|---|---|
+| 1 | **Une capacité métier, pas un miroir d'endpoint** : `search_offers`, pas `GET /v2/flights?...` | Moins d'outils et moins d'enchaînements, donc moins d'erreurs. |
+| 2 | **La description est un prompt** : quand l'utiliser, quand ne pas l'utiliser, préconditions, effets de bord | C'est le seul texte que le modèle lit pour choisir l'outil. |
+| 3 | **Input schema strict** : types, `enum`, formats, `required`, `additionalProperties: false`, validation serveur | Les arguments produits par le modèle ne sont jamais fiables par défaut. |
+| 4 | **Sortie structurée et compacte** : ids stables, `expiresAt`, pas de payload brut | Chaque champ coûte des tokens ; l'agent doit pouvoir enchaîner l'appel suivant. |
+| 5 | **Erreurs actionnables** : `code`, `retryable`, `hint` qui dit quoi faire ensuite | Sinon le modèle réessaie à l'aveugle ou invente une réponse. |
+| 6 | **Effets de bord déclarés** : annotations MCP `readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint` | Le harness peut décider quoi auto-approuver. |
+| 7 | **Idempotency key sur toute écriture** | Un retry après un timeout ne doit jamais exécuter deux fois. |
+| 8 | **Un scope OAuth par outil** : `trips.read`, `trips.book` | Least privilege, outil par outil. |
+| 9 | **Approval hors du modèle pour l'irréversible** | Le modèle ne peut pas fabriquer un accord qu'il n'a pas reçu. |
+| 10 | **Contrat versionné et léger** : `tools/list`, notification `listChanged`, taille surveillée | Un catalogue d'outils trop gros dépasse les limites de certains clients. |
+
+:::caution Taille du contrat
+Exemple observé : la liste d'outils MCP de Brin pesait 113 Ko, au-delà d'une limite d'environ 100 Ko rapportée par des développeurs pour ChatGPT. Cette limite n'est pas confirmée par OpenAI. Voir [Agent ou workflow](../fondamentaux/agent-ou-workflow.md).
+:::
+
+## Exemple : trois outils pour réserver un vol
+
+[![Séquence en six étapes : search_offers et reprice_offer en lecture seule, puis create_booking avec une idempotency key K qui renvoie PENDING_APPROVAL, une approval du voyageur hors du modèle, et un second create_booking avec la même clé K qui renvoie CONFIRMED et le PNR](/img/schemas/interfaces-booking.drawio.svg)](pathname:///img/schemas/interfaces-booking.drawio.svg)
+
+*Deux lectures, une écriture en deux temps : l'approval passe par le voyageur, jamais par le modèle.*
+
+### `search_offers` : lecture seule
+
+```json
+{
+  "name": "search_offers",
+  "description": "Cherche des offres de vol réservables. À utiliser quand le voyageur donne au moins une origine, une destination et une date. Ne réserve rien. Les offres expirent : rappeler reprice_offer avant toute réservation.",
+  "inputSchema": {
+    "type": "object",
+    "required": ["origin", "destination", "departureDate", "passengers"],
+    "additionalProperties": false,
+    "properties": {
+      "origin":        { "type": "string", "pattern": "^[A-Z]{3}$", "description": "Code IATA, ex. CDG" },
+      "destination":   { "type": "string", "pattern": "^[A-Z]{3}$" },
+      "departureDate": { "type": "string", "format": "date" },
+      "returnDate":    { "type": "string", "format": "date" },
+      "passengers":    { "type": "integer", "minimum": 1, "maximum": 9 },
+      "cabin":         { "type": "string", "enum": ["economy", "premium", "business", "first"], "default": "economy" },
+      "maxResults":    { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
+    }
+  },
+  "annotations": { "readOnlyHint": true, "idempotentHint": true, "openWorldHint": true }
+}
+```
+
+- **Sortie** : 5 offres au plus, chacune avec `offerId`, prix total, segments, `fareFamily`, `expiresAt`.
+- **Erreurs** : `INVALID_AIRPORT` (non retryable, hint : demander le code au voyageur), `NO_AVAILABILITY` (non retryable, hint : proposer d'autres dates), `UPSTREAM_TIMEOUT` (retryable une fois).
+- **Exécution** : scope `trips.read`, timeout 8 s, cache de 60 s par requête identique pour tenir le look-to-book, quota par voyageur et par agent.
+
+### `reprice_offer` : lecture seule
+
+Un prix qui change n'est pas une erreur : c'est un résultat normal, qui impose de redemander l'accord du voyageur. Il sort dans un `status`.
+
+```json
+{
+  "name": "reprice_offer",
+  "description": "Revalide le prix et la disponibilité d'une offre juste avant une réservation. À appeler après search_offers et avant create_booking. Si le statut est PRICE_CHANGED, présenter le nouveau prix au voyageur avant d'aller plus loin. Ne réserve rien.",
+  "inputSchema": {
+    "type": "object",
+    "required": ["offerId"],
+    "additionalProperties": false,
+    "properties": { "offerId": { "type": "string" } }
+  },
+  "annotations": { "readOnlyHint": true, "idempotentHint": true, "openWorldHint": true }
+}
+```
+
+- **Sortie** : `status` (`CONFIRMED`, `PRICE_CHANGED` ou `EXPIRED`), `price`, `previousPrice`, `expiresAt`, et un nouvel `offerId` si le fournisseur en émet un.
+- **Erreurs** : `OFFER_NOT_FOUND` (non retryable, hint : relancer `search_offers`), `UPSTREAM_TIMEOUT` (retryable une fois).
+- **Exécution** : scope `trips.read`, timeout 5 s.
+
+### `create_booking` : écriture irréversible
+
+L'idempotency key identifie l'**intention de réserver**, pas l'appel. Le même outil demande l'approval puis finalise :
+
+1. Premier appel avec la clé K : rien n'est réservé. La plateforme envoie une demande d'approval au voyageur (push, CIBA) et répond `PENDING_APPROVAL`.
+2. Le voyageur approuve dans l'app, hors de la conversation.
+3. Second appel avec **la même clé K** : la plateforme réserve et répond `CONFIRMED` avec le PNR.
+
+```json
+{
+  "name": "create_booking",
+  "description": "Réserve une offre revalidée, au nom du voyageur. Exige l'approval explicite du voyageur, obtenue hors de la conversation : le premier appel renvoie PENDING_APPROVAL, rappeler ensuite avec la même idempotencyKey. Ne jamais générer une nouvelle clé pour réessayer.",
+  "inputSchema": {
+    "type": "object",
+    "required": ["offerId", "expectedPrice", "passengerIds", "paymentMethodId", "idempotencyKey"],
+    "additionalProperties": false,
+    "properties": {
+      "offerId":         { "type": "string" },
+      "expectedPrice":   { "type": "object", "required": ["amount", "currency"],
+                           "properties": { "amount": { "type": "number" }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$" } } },
+      "passengerIds":    { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 9 },
+      "paymentMethodId": { "type": "string", "description": "Moyen de paiement tokenisé du profil, jamais un numéro de carte" },
+      "idempotencyKey":  { "type": "string", "format": "uuid" }
+    }
+  },
+  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": true }
+}
+```
+
+Choix de conception :
+
+- **`expectedPrice`** : si le prix réel diffère, la plateforme refuse (`PRICE_CHANGED`) au lieu de débiter un autre montant.
+- **`passengerIds`, `paymentMethodId`** : des références, jamais de données personnelles ni de numéro de carte dans le prompt.
+- **`destructiveHint: true`** : réserver ne détruit rien mais engage de l'argent ; le harness ne doit jamais l'auto-approuver.
+
+| Erreur | Retryable | Hint pour le modèle |
+|---|---|---|
+| `PRICE_CHANGED` | non | relancer `reprice_offer`, redemander l'accord du voyageur |
+| `OFFER_EXPIRED` | non | relancer `search_offers` |
+| `APPROVAL_DENIED`, `APPROVAL_EXPIRED` | non | s'arrêter et informer le voyageur |
+| `PAYMENT_DECLINED` | non | proposer un autre moyen de paiement |
+| `IDEMPOTENCY_CONFLICT` | non | même clé, autre payload : bug côté agent |
+| `UPSTREAM_TIMEOUT` | oui, **même clé** | rappeler : le résultat est peut-être déjà acquis |
+
+**Exécution** : scope `trips.book`, timeout 30 s, une approval par clé, trace corrélée de bout en bout (même identifiant de l'agent au système de réservation).
+
+## Règles d'exécution
+
+| Situation | Règle |
+|---|---|
+| Timeout sur une lecture | Un retry, puis erreur remontée au modèle avec un hint. |
+| Timeout sur une écriture | Le résultat est **inconnu, pas négatif** : rappeler avec la même idempotency key, jamais une nouvelle. |
+| Erreur non retryable | Pas de retry ; le `hint` dit au modèle quoi proposer au voyageur. |
+| Outil `destructiveHint` | Jamais d'auto-approval par le harness ; approval du voyageur obligatoire. |
+| Scope manquant | Refus côté serveur, quelle que soit la demande du modèle. |
+
+## Pièges et points d'attention
+
+- Exposer un outil par endpoint : l'agent doit deviner l'ordre des appels et la logique métier.
+- Laisser la confirmation dans le prompt (« demande toujours au voyageur ») : le modèle peut l'oublier ou être manipulé par une prompt injection.
+- Générer une nouvelle idempotency key à chaque retry : c'est exactement ce qui crée les doubles réservations.
+- Traiter un prix modifié comme une erreur technique : le modèle réessaie au lieu de consulter le voyageur.
+- Faire transiter des données personnelles ou de paiement dans les arguments.
+
+## Application : e-commerce
+
+Le même schéma s'applique au checkout : `search_products` et `get_cart` en lecture, puis `place_order` en écriture irréversible, avec idempotency key, prix attendu et approval du client hors du modèle.
+
+## Voir aussi
+
+- [A2A (Agent2Agent)](a2a.md)
+- [Booking saga](../cas-usage-voyage/booking-saga.md)
+- [Sécurité et délégation](../cas-usage-voyage/securite.md)
+- [Agent loop et harness](../fondamentaux/agent-loop-et-harness.md)
+
+## Sources
+
+- Spécification MCP : <https://modelcontextprotocol.io> (tools, annotations, `listChanged`).
+- Voir aussi les [références du parcours](../parcours/references.md) sur MCP et la sécurité des agents.

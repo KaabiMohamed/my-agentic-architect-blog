@@ -22,7 +22,7 @@ Diagnostic (10-11 déc., ADR-001 le 16 déc.) : noter chaque sujet de 0 à 3, pu
 | 6 | 23/11 | State graphs et checkpoints |  |  |
 | 7 | 24/11 | Human-in-the-loop et approvals |  |  |
 | 8 | 25/11 | Multi-agent : utile ou hype ? |  | [Sessions et subagents](../fondamentaux/sessions-et-subagents.md) |
-| 9 | 26/11 | MCP : clients, serveurs, outils |  | [Agent ou workflow](../fondamentaux/agent-ou-workflow.md) |
+| 9 | 26/11 | MCP : clients, serveurs, outils |  | [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) · [Agent ou workflow](../fondamentaux/agent-ou-workflow.md) |
 | 10 | 27/11 | Sécurité et autorisation MCP |  | [mTLS](../securite-identite/mtls.md) |
 | 11 | 30/11 | A2A et interopérabilité entre agents |  | [A2A](../protocoles/a2a.md) |
 | 12 | 01/12 | Durable execution avec Temporal |  |  |

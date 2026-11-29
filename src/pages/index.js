@@ -12,7 +12,7 @@ const CATEGORIES = [
   {
     titre: 'Protocoles',
     lien: '/docs/protocoles',
-    texte: 'A2A pour déléguer une mission à un autre agent, et son articulation avec MCP.',
+    texte: 'Tool contracts agent-ready pour MCP, et A2A pour déléguer une mission à un autre agent.',
   },
   {
     titre: 'Sécurité et identité',
