@@ -76,6 +76,23 @@ Exemple observé : la liste d'outils MCP de Brin pesait 113 Ko, au-delà d'une l
 - **Erreurs** : `INVALID_AIRPORT` (non retryable, hint : demander le code au voyageur), `NO_AVAILABILITY` (non retryable, hint : proposer d'autres dates), `UPSTREAM_TIMEOUT` (retryable une fois).
 - **Exécution** : scope `trips.read`, timeout 8 s, cache de 60 s par requête identique pour tenir le look-to-book, quota par voyageur et par agent.
 
+#### Pourquoi ces choix
+
+| Choix | Pourquoi |
+|---|---|
+| Un outil `search_offers`, pas un outil par API fournisseur | L'agent raisonne en intentions. Le choix de l'API (agrégateur, NDC) et le routage restent côté serveur, là où vivent les règles. |
+| `origin` et `destination` en code IATA, avec un `pattern` | « Paris » désigne plusieurs aéroports. Un format strict force le modèle à demander au voyageur plutôt qu'à deviner. |
+| `passengers` borné de 1 à 9 | Valeurs fermées : un argument aberrant est rejeté par le schéma avant d'atteindre le backend. |
+| `cabin` en `enum`, avec une valeur par défaut | Le modèle ne peut pas inventer une classe de voyage ; le défaut évite un aller-retour inutile. |
+| `maxResults` plafonné à 10, défaut 5 | Chaque offre coûte des tokens ; le voyageur ne compare pas cinquante options. |
+| `additionalProperties: false` | Un argument inventé est rejeté avec une erreur, au lieu d'être ignoré en silence. |
+| La description dit « ne réserve rien » et « rappeler reprice_offer » | Elle décrit l'enchaînement attendu : c'est la seule documentation que le modèle lit. |
+| `readOnlyHint` et `idempotentHint` | Le harness peut l'appeler sans approval et le retenter sans risque. |
+| `openWorldHint: true` | L'outil interroge des systèmes externes : le résultat n'est ni garanti ni stable. |
+| Scope `trips.read` | Un assistant peut chercher sans avoir le droit de réserver. |
+| Cache de 60 s et quotas | Tenir le look-to-book : chaque recherche a un coût chez le fournisseur. |
+| Timeout de 8 s | Une recherche multi-fournisseurs est lente ; au-delà, une erreur explicite vaut mieux qu'une attente. Valeur à calibrer. |
+
 ### `reprice_offer` : lecture seule
 
 Un prix qui change n'est pas une erreur : c'est un résultat normal, qui impose de redemander l'accord du voyageur. Il sort dans un `status`.
@@ -98,18 +115,30 @@ Un prix qui change n'est pas une erreur : c'est un résultat normal, qui impose 
 - **Erreurs** : `OFFER_NOT_FOUND` (non retryable, hint : relancer `search_offers`), `UPSTREAM_TIMEOUT` (retryable une fois).
 - **Exécution** : scope `trips.read`, timeout 5 s.
 
+#### Pourquoi ces choix
+
+| Choix | Pourquoi |
+|---|---|
+| Un outil dédié, séparé de la réservation | L'offre expire : on vérifie juste avant d'écrire, et le voyageur voit le prix qu'il va payer. |
+| `PRICE_CHANGED` est un `status`, pas une erreur | C'est un résultat métier normal. Une erreur pousserait le modèle à réessayer ; un statut l'amène à consulter le voyageur. |
+| Un seul paramètre, `offerId` | Le serveur connaît déjà le détail de l'offre : moins d'arguments, moins d'erreurs possibles. |
+| `previousPrice` dans la sortie | L'agent peut expliquer l'écart au voyageur. |
+| Un nouvel `offerId` possible | Certains fournisseurs réémettent l'offre lors de la revalidation : c'est ce nouvel identifiant qu'il faut réserver. |
+| `readOnlyHint` malgré l'appel au fournisseur | Aucun effet de bord pour le voyageur, donc pas d'approval. |
+| Timeout de 5 s | Appel unitaire, plus court qu'une recherche. Valeur à calibrer. |
+
 ### `create_booking` : écriture irréversible
 
 L'idempotency key identifie l'**intention de réserver**, pas l'appel. Le même outil demande l'approval puis finalise :
 
 1. Premier appel avec la clé K : rien n'est réservé. La plateforme envoie une demande d'approval au voyageur (push, CIBA) et répond `PENDING_APPROVAL`.
 2. Le voyageur approuve dans l'app, hors de la conversation.
-3. Second appel avec **la même clé K** : la plateforme réserve et répond `CONFIRMED` avec le PNR.
+3. Second appel avec **la même clé K** : la plateforme réserve et répond `CONFIRMED` avec le PNR, ou `IN_PROGRESS` si la réservation dépasse le timeout de l'outil.
 
 ```json
 {
   "name": "create_booking",
-  "description": "Réserve une offre revalidée, au nom du voyageur. Exige l'approval explicite du voyageur, obtenue hors de la conversation : le premier appel renvoie PENDING_APPROVAL, rappeler ensuite avec la même idempotencyKey. Ne jamais générer une nouvelle clé pour réessayer.",
+  "description": "Réserve une offre revalidée, au nom du voyageur. Exige l'approval explicite du voyageur, obtenue hors de la conversation : le premier appel renvoie PENDING_APPROVAL, rappeler ensuite avec la même idempotencyKey. Si la réponse est IN_PROGRESS, rappeler plus tard avec la même clé. Ne jamais générer une nouvelle clé pour réessayer.",
   "inputSchema": {
     "type": "object",
     "required": ["offerId", "expectedPrice", "passengerIds", "paymentMethodId", "idempotencyKey"],
@@ -143,6 +172,21 @@ Choix de conception :
 | `UPSTREAM_TIMEOUT` | oui, **même clé** | rappeler : le résultat est peut-être déjà acquis |
 
 **Exécution** : scope `trips.book`, timeout 30 s, une approval par clé, trace corrélée de bout en bout (même identifiant de l'agent au système de réservation).
+
+#### Pourquoi ces choix
+
+| Choix | Pourquoi |
+|---|---|
+| L'idempotency key représente l'intention de réserver | Elle relie les deux appels (approval puis réservation) et survit à tous les retries. |
+| Une clé générée une seule fois par l'agent, au moment de l'intention | Si l'agent en génère une nouvelle à chaque retry, la protection disparaît. Le serveur refuse une clé réutilisée avec un autre payload (`IDEMPOTENCY_CONFLICT`). |
+| `expectedPrice` obligatoire | Contrat de prix : la plateforme ne débite jamais un autre montant que celui approuvé. |
+| `passengerIds` et `paymentMethodId` sont des références | Pas de données personnelles ni de numéro de carte dans le contexte du modèle ni dans ses logs. Le paiement reste hors du périmètre de l'agent. |
+| Deux appels, avec `PENDING_APPROVAL` entre les deux | L'approval naît hors du modèle. Il n'existe pas d'outil « approuver » que le modèle pourrait appeler lui-même. |
+| `destructiveHint: true` | Réserver engage de l'argent : le harness ne doit jamais auto-approuver cet appel. |
+| `idempotentHint: true` | Grâce à la clé, rappeler l'outil est sans danger : c'est ce qui permet le retry après un timeout. |
+| Scope `trips.book`, séparé de `trips.read` | Le droit de réserver se donne à part, outil par outil. |
+| Timeout de 30 s et statut `IN_PROGRESS` | Une réservation enchaîne plusieurs systèmes. Au-delà du timeout, l'outil rend la main avec un état explicite, et l'agent rappelle avec la même clé. |
+| Toutes les erreurs non retryable, sauf le timeout | Seul le timeout laisse le résultat incertain. Les autres erreurs demandent une décision du voyageur, pas un retry. |
 
 ## Exemple : trois outils pour passer commande (e-commerce)
 
@@ -178,6 +222,17 @@ Choix de conception :
 - **Erreurs** : `NO_RESULTS` (non retryable, hint : élargir la recherche ou demander une précision), `INVALID_FILTER` (non retryable, hint : corriger la catégorie ou la taille).
 - **Exécution** : scope `catalog.read`, timeout 3 s, cache court par requête identique.
 
+#### Pourquoi ces choix
+
+| Choix | Pourquoi |
+|---|---|
+| `query` en texte libre, filtres optionnels | Le client s'exprime en langage naturel ; les filtres structurés affinent sans rien imposer. |
+| Des `variantId` dans la sortie | Le panier se remplit avec une variante (taille, couleur), pas avec un produit : l'agent a directement l'identifiant de l'appel suivant. |
+| `inStockOnly` par défaut | Proposer un article indisponible fait perdre un tour de conversation. |
+| `sort` en `enum` | Valeurs fermées : le modèle ne peut pas inventer un tri. |
+| `openWorldHint: false` | Le catalogue est un système interne et maîtrisé, contrairement aux fournisseurs du voyage. |
+| Scope `catalog.read`, timeout 3 s | Lecture rapide, sur un index interne. Valeur à calibrer. |
+
 ### `set_cart_item` : écriture réversible
 
 La décision clé : une **quantité absolue** plutôt qu'un ajout. `set_cart_item(variantId, 1)` appelé deux fois donne le même panier ; `add_to_cart` appelé deux fois après un timeout mettrait deux articles. L'outil est idempotent par construction, sans idempotency key. `quantity: 0` retire l'article.
@@ -203,6 +258,17 @@ La décision clé : une **quantité absolue** plutôt qu'un ajout. `set_cart_ite
 - **Erreurs** : `OUT_OF_STOCK` (non retryable, hint : proposer une autre taille ou un produit proche), `QUANTITY_LIMIT` (non retryable, hint : réduire la quantité).
 - **Exécution** : scope `cart.write`, timeout 3 s, retry autorisé puisque l'outil est idempotent, auto-approval possible par le harness (rien n'est engagé).
 
+#### Pourquoi ces choix
+
+| Choix | Pourquoi |
+|---|---|
+| Quantité absolue (`set`), pas un ajout (`add`) | Idempotent par construction : un retry après un timeout ne double pas l'article. Pas besoin d'idempotency key. |
+| `quantity: 0` pour retirer | Un seul outil pour ajouter, modifier et retirer : moins d'outils à choisir pour le modèle. |
+| Plafond de 10 par ligne | Limite métier qui bloque une quantité aberrante produite par le modèle. |
+| Le panier complet et `cartVersion` dans la sortie | L'agent montre au client exactement ce qui sera commandé, et garde la version à passer à `place_order`. |
+| `destructiveHint: false`, auto-approval possible | Rien n'est engagé : le client peut tout modifier jusqu'à la commande. Demander une approval à chaque ligne de panier serait de la friction inutile. |
+| Scope `cart.write`, séparé de `orders.place` | Un assistant peut préparer un panier sans pouvoir commander. |
+
 ### `place_order` : écriture irréversible
 
 La décision clé : la commande porte la **`cartVersion` que le client a vue**. Si le panier a changé depuis (stock, prix, autre appareil), la plateforme refuse avec `CART_CHANGED`. Le client approuve ainsi toujours exactement ce qui sera commandé. Le reste suit le même schéma que `create_booking` : premier appel en `PENDING_APPROVAL`, approval hors du modèle, second appel avec la même idempotency key.
@@ -210,7 +276,7 @@ La décision clé : la commande porte la **`cartVersion` que le client a vue**. 
 ```json
 {
   "name": "place_order",
-  "description": "Passe commande du panier du client. Exige l'approval explicite du client, obtenue hors de la conversation : le premier appel renvoie PENDING_APPROVAL, rappeler ensuite avec la même idempotencyKey. Ne jamais générer une nouvelle clé pour réessayer.",
+  "description": "Passe commande du panier du client. Exige l'approval explicite du client, obtenue hors de la conversation : le premier appel renvoie PENDING_APPROVAL, rappeler ensuite avec la même idempotencyKey. Si la réponse est IN_PROGRESS, rappeler plus tard avec la même clé. Ne jamais générer une nouvelle clé pour réessayer.",
   "inputSchema": {
     "type": "object",
     "required": ["cartVersion", "expectedTotal", "shippingAddressId", "paymentMethodId", "idempotencyKey"],
@@ -240,6 +306,18 @@ La décision clé : la commande porte la **`cartVersion` que le client a vue**. 
 | `UPSTREAM_TIMEOUT` | oui, **même clé** | rappeler : la commande est peut-être déjà passée |
 
 **Exécution** : scope `orders.place`, timeout 30 s, jamais d'auto-approval, trace corrélée du panier jusqu'au paiement.
+
+#### Pourquoi ces choix
+
+| Choix | Pourquoi |
+|---|---|
+| `cartVersion` obligatoire | Verrou optimiste : si le panier a changé depuis que le client l'a vu, la commande est refusée (`CART_CHANGED`). Le client approuve toujours ce qui sera commandé. |
+| Pas de liste d'articles dans les arguments | La source de vérité est le panier côté serveur ; le modèle ne peut pas glisser un article qui n'y est pas. |
+| `expectedTotal` | Même rôle que `expectedPrice` : jamais de débit d'un autre montant que celui approuvé. |
+| `shippingAddressId` et `paymentMethodId` sont des références | Pas d'adresse ni de numéro de carte dans le contexte du modèle ; une adresse saisie dans le prompt pourrait venir d'une prompt injection. |
+| Deux appels, avec `PENDING_APPROVAL` entre les deux | Même raison que pour le voyage : l'approval naît hors du modèle. |
+| `destructiveHint: true`, timeout de 30 s, statut `IN_PROGRESS` | La commande engage de l'argent et enchaîne stock, paiement et OMS : jamais d'auto-approval, et un état explicite si le traitement dépasse le timeout. |
+| Scope `orders.place` | Le droit de commander se donne à part. |
 
 ## Voyage et e-commerce : ce qui change, ce qui reste
 
@@ -279,6 +357,7 @@ La décision clé : la commande porte la **`cartVersion` que le client a vue**. 
 
 ## Voir aussi
 
+- [Intégrer un MCP server aux systèmes existants](integration-mcp-server.md) : comment ces outils sont branchés sur les backends.
 - [A2A (Agent2Agent)](a2a.md)
 - [Booking saga](../cas-usage-voyage/booking-saga.md)
 - [Sécurité et délégation](../cas-usage-voyage/securite.md)
