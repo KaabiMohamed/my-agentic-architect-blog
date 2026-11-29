@@ -25,6 +25,6 @@ Un portfolio d'architecture publié et défendable :
 1. **Panorama** : 18 sujets, un par jour, suivis dans la [carte des sujets](carte-des-sujets.md).
 2. **Diagnostic** : chaque sujet noté de 0 à 3, pour choisir où approfondir.
 3. **Approfondissements** : chacun conclu par un livrable concret.
-4. **Fil rouge** : chaque concept est appliqué au [cas d'usage voyage](../cas-usage-voyage/index.md).
+4. **Deux cas de référence** : chaque concept est appliqué au [voyage](../cas-usage-voyage/index.md) et à l'[e-commerce](../cas-usage-ecommerce/index.md).
 
 Les talks et documents de référence sont listés dans les [références](references.md).

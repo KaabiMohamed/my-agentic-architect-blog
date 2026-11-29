@@ -4,9 +4,9 @@ sidebar_position: 0
 description: Plan de la documentation d'architecture IA agentique d'entreprise.
 ---
 
-# Documentation
+# Vue d'ensemble
 
-Documentation de référence sur l'architecture de systèmes agentiques d'entreprise. Chaque fiche définit un concept, explique son fonctionnement, ses cas d'usage et ses pièges, puis l'applique au [cas d'usage voyage](cas-usage-voyage/index.md).
+Documentation de référence sur l'architecture de systèmes agentiques d'entreprise. Chaque fiche définit un concept, explique son fonctionnement, ses cas d'usage et ses pièges, puis l'applique à deux cas de référence : le [voyage](cas-usage-voyage/index.md) et l'[e-commerce](cas-usage-ecommerce/index.md).
 
 | Catégorie | Contenu |
 | --- | --- |
@@ -14,7 +14,8 @@ Documentation de référence sur l'architecture de systèmes agentiques d'entrep
 | [Protocoles](protocoles/interfaces-agent-ready.md) | Interfaces agent-ready (tool contracts MCP), intégration d'un MCP server, A2A. |
 | [Sécurité et identité](securite-identite/mtls.md) | mTLS, CA, rotation des certificats. |
 | [Fiabilité et evals](fiabilite-evals/deterministic-simulation-testing.md) | Deterministic simulation testing appliqué aux agents. |
-| [Cas d'usage voyage](cas-usage-voyage/index.md) | Architecture C4, booking saga, sécurité et délégation, exigences non fonctionnelles. |
+| [Cas d'usage : voyage](cas-usage-voyage/index.md) | Architecture C4, booking saga, sécurité et délégation, exigences non fonctionnelles. |
+| [Cas d'usage : e-commerce](cas-usage-ecommerce/index.md) | Architecture C4, checkout saga, sécurité et contenu non fiable, exigences non fonctionnelles. |
 | [Veille](veille/agents-pilote-production.md) | Comptes rendus de podcasts et de talks. |
 | [Parcours](parcours/index.md) | Objectif, méthode, carte des sujets, références. |
 

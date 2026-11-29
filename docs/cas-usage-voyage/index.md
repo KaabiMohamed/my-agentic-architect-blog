@@ -7,7 +7,7 @@ description: "Le système fil rouge de la documentation : un assistant de voyage
 
 # Cas d'usage : assistant de voyage IA
 
-Les sujets de la documentation sont appliqués à un même système : un **assistant de voyage IA** de niveau entreprise. Ce domaine concentre presque toutes les difficultés de l'agentique : offres périssables, prix en temps réel, transactions engageantes, paiement, données personnelles et coût des requêtes.
+Le premier des deux cas de référence de la documentation, avec l'[e-commerce](../cas-usage-ecommerce/index.md) : un **assistant de voyage IA** de niveau entreprise. Ce domaine concentre presque toutes les difficultés de l'agentique : offres périssables, prix en temps réel, transactions engageantes, paiement, données personnelles et coût des requêtes.
 
 :::tip En bref
 - L'agent interprète et propose, le system of record décide, exécute et enregistre.
