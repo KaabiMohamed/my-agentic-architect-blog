@@ -1,7 +1,7 @@
 ---
 title: Checkout saga
 sidebar_label: Checkout saga
-sidebar_position: 3
+sidebar_position: 4
 description: "Du panier à la commande : une préparation réversible, puis une saga orchestrée avec compensations (stock, paiement, OMS)."
 ---
 
