@@ -7,7 +7,7 @@ const CATEGORIES = [
   {
     titre: 'Fondamentaux des agents',
     lien: '/docs/fondamentaux',
-    texte: 'Agent loop et harness, sessions et subagents, agent ou workflow.',
+    texte: 'Agent loop et harness, sessions et subagents, agent ou workflow, IA généraliste ou agent dédié.',
   },
   {
     titre: 'Protocoles',
