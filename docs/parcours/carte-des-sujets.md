@@ -14,22 +14,22 @@ Diagnostic (10-11 déc., ADR-001 le 16 déc.) : noter chaque sujet de 0 à 3, pu
 
 | #  | Date  | Sujet | Note (0-3) | Fiches |
 |----|-------|-------|:----------:|----------------------|
-| 1 | 16/11 | Bases LLM : tokens, contexte, coût, tool calling, structured outputs *(révision)* |  |  |
+| 1 | 16/11 | Bases LLM : tokens, contexte, coût, tool calling, structured outputs *(révision)* |  | [Structured outputs](../fondamentaux/structured-outputs.md) · [Slots avec preuves](../fondamentaux/slots-avec-preuves.md) · [Extraction puis rédaction](../fondamentaux/extraction-puis-redaction.md) |
 | 2 | 17/11 | Boucle d'agent : ReAct, plan-and-execute |  | [Agent loop et harness](../fondamentaux/agent-loop-et-harness.md) |
 | 3 | 18/11 | Context engineering et mémoire + RAG et pgvector *(révision)* |  |  |
 | 4 | 19/11 | Agent vs workflow vs automatisation déterministe |  | [Agent ou workflow](../fondamentaux/agent-ou-workflow.md) |
 | 5 | 20/11 | Patterns : router, supervisor, orchestrator-workers |  |  |
-| 6 | 23/11 | State graphs et checkpoints |  |  |
-| 7 | 24/11 | Human-in-the-loop et approvals |  |  |
+| 6 | 23/11 | State graphs et checkpoints |  | [State graphs et LangGraph](../fondamentaux/state-graphs-langgraph.md) · [Le LLM propose, le code décide](../fondamentaux/llm-propose-code-decide.md) |
+| 7 | 24/11 | Human-in-the-loop et approvals |  | [Guardrails et escalade](../securite-identite/guardrails-et-escalade.md) · [Pré-consultation : sécurité et escalade](../cas-usage-pre-consultation/securite.md) |
 | 8 | 25/11 | Multi-agent : utile ou hype ? |  | [Sessions et subagents](../fondamentaux/sessions-et-subagents.md) |
 | 9 | 26/11 | MCP : clients, serveurs, outils |  | [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) · [Agent ou workflow](../fondamentaux/agent-ou-workflow.md) |
 | 10 | 27/11 | Sécurité et autorisation MCP |  | [mTLS](../securite-identite/mtls.md) |
 | 11 | 30/11 | A2A et interopérabilité entre agents |  | [A2A](../protocoles/a2a.md) |
 | 12 | 01/12 | Durable execution avec Temporal |  |  |
 | 13 | 02/12 | Agents avec Kafka et intégration legacy |  |  |
-| 14 | 03/12 | Evals : jeux de test, LLM-as-judge |  | [DST](../fiabilite-evals/deterministic-simulation-testing.md) |
+| 14 | 03/12 | Evals : jeux de test, LLM-as-judge |  | [DST](../fiabilite-evals/deterministic-simulation-testing.md) · [Evals par personas simulés](../fiabilite-evals/evals-personas-simules.md) |
 | 15 | 04/12 | Observabilité : traces, coût, latence |  | [DST](../fiabilite-evals/deterministic-simulation-testing.md) · [Du pilote à la production](../veille/agents-pilote-production.md) |
-| 16 | 07/12 | Prompt injection et exfiltration de données |  |  |
+| 16 | 07/12 | Prompt injection et exfiltration de données |  | [Guardrails et escalade](../securite-identite/guardrails-et-escalade.md) · [Pré-consultation : sécurité et escalade](../cas-usage-pre-consultation/securite.md) |
 | 17 | 08/12 | Identité des agents : OAuth2, permissions déléguées |  | [mTLS](../securite-identite/mtls.md) |
 | 18 | 09/12 | Gouvernance, audit et multi-tenancy |  |  |
 

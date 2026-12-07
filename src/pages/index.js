@@ -35,6 +35,11 @@ const CATEGORIES = [
     texte: 'Architecture C4, checkout saga, contenu non fiable et NFR d’un assistant e-commerce IA.',
   },
   {
+    titre: "Cas d'usage : pré-consultation",
+    lien: '/docs/cas-usage-pre-consultation',
+    texte: 'Parcours en étapes tenu par le code, slots avec preuves, red flags et escalade d’un assistant de pré-consultation.',
+  },
+  {
     titre: 'Veille',
     lien: '/docs/veille/agents-pilote-production',
     texte: 'Comptes rendus de podcasts et de talks sur les agents en production.',
@@ -45,14 +50,14 @@ export default function Accueil() {
   return (
     <Layout
       title="Architecture IA agentique d'entreprise"
-      description="Fiches de référence sur l'architecture de systèmes agentiques d'entreprise, appliquées au voyage et à l'e-commerce.">
+      description="Fiches de référence sur l'architecture de systèmes agentiques d'entreprise, appliquées au voyage, à l'e-commerce et à la pré-consultation.">
       <main className={styles.page}>
         <header className={styles.hero}>
           <p className={styles.kicker}>Architecture IA agentique d'entreprise</p>
           <h1 className={styles.title}>Concevoir, sécuriser et exploiter des systèmes agentiques</h1>
           <p className={styles.lead}>
             Des fiches de référence, rangées par catégorie : chaque concept est défini, expliqué avec un schéma,
-            puis appliqué à deux cas concrets de niveau entreprise : un assistant de voyage et un assistant e-commerce.
+            puis appliqué à des cas concrets de niveau entreprise : un assistant de voyage, un assistant e-commerce et un assistant de pré-consultation.
           </p>
           <div className={styles.actions}>
             <Link className="button button--primary button--lg" to="/docs">
