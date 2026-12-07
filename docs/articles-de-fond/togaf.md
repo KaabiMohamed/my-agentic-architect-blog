@@ -1,6 +1,13 @@
+---
+title: "TOGAF"
+sidebar_label: TOGAF
+sidebar_position: 1
+description: "TOGAF, le cadre d'architecture d'entreprise de l'Open Group : l'ADM, les building blocks, la gouvernance, et ce qu'un architecte solution doit en retenir."
+---
+
 # TOGAF : la méthode pour penser l'architecture d'une entreprise entière
 
-*7 décembre 2026 · article de fond, en marge des sujets 18 (gouvernance) et de l'ADR-001 de la [carte](../carte-des-sujets.md)*
+*7 décembre 2026 · article de fond, en marge des sujets 18 (gouvernance) et de l'ADR-001 de la [carte](../parcours/carte-des-sujets.md)*
 
 TOGAF (*The Open Group Architecture Framework*) est le cadre de référence de l'Open Group pour l'**architecture d'entreprise**. Il ne dit pas quelle technologie choisir : il dit comment s'organiser pour que, sur plusieurs années, les choix techniques restent alignés avec la stratégie.
 
@@ -128,7 +135,7 @@ TOGAF reprend la norme ISO/IEC/IEEE 42010 :
 - un **point de vue** (*viewpoint*) est le modèle d'une vue qui répond à ces préoccupations ;
 - une **vue** est son application à un système donné.
 
-C'est le même principe que les niveaux de zoom du [modèle C4](2026-12-07-modele-c4.md) : on ne montre pas le même schéma au comité de direction et à l'équipe de développement.
+C'est le même principe que les niveaux de zoom du [modèle C4](modele-c4.md) : on ne montre pas le même schéma au comité de direction et à l'équipe de développement.
 
 ### Les principes d'architecture
 
@@ -152,7 +159,7 @@ Bien faite, la gouvernance n'est pas un frein : c'est ce qui empêche un projet 
 
 ## 5. Un exemple complet : ouvrir la plateforme de voyage aux agents IA
 
-Reprenons le [cas d'usage fil rouge](../cas-usage-voyage.md) et déroulons un cycle.
+Reprenons le [cas d'usage fil rouge](../cas-usage-voyage/index.md) et déroulons un cycle.
 
 **Préliminaire.** Le comité d'architecture existe déjà. On ajoute un principe : « le système de référence décide, l'agent propose ».
 
@@ -250,7 +257,7 @@ Pour EIMP, rédiger en une page :
 2. une matrice d'écarts simple : composants TIBCO existants en lignes, composants cibles en colonnes ;
 3. deux architectures de transition entre l'existant et la cible.
 
-Ces trois éléments alimenteront directement l'ADR-001 et le dossier [arc42](2026-12-07-arc42.md) du portfolio.
+Ces trois éléments alimenteront directement l'ADR-001 et le dossier [arc42](arc42.md) du portfolio.
 
 ## Sources
 

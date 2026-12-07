@@ -1,6 +1,13 @@
+---
+title: "Le modèle C4 en profondeur"
+sidebar_label: Modèle C4
+sidebar_position: 2
+description: "Le modèle C4 en profondeur : quatre abstractions, quatre niveaux, diagrammes complémentaires, notation, outils et erreurs fréquentes, appliqué au voyage."
+---
+
 # Le modèle C4 : dessiner une architecture comme une carte qu'on zoome
 
-*7 décembre 2026 · article de fond, outil du portfolio EIMP (architecture C4) de la [carte](../carte-des-sujets.md)*
+*7 décembre 2026 · article de fond, outil du portfolio EIMP (architecture C4) de la [carte](../parcours/carte-des-sujets.md)*
 
 Le modèle C4 est une méthode pour dessiner l'architecture d'un logiciel à **quatre niveaux de zoom** : contexte, conteneurs, composants, code. Il a été créé par Simon Brown entre 2006 et 2011, à partir d'un constat simple : les schémas d'architecture sont soit trop vagues pour servir, soit trop détaillés pour être tenus à jour.
 
@@ -172,7 +179,7 @@ sequenceDiagram
     M-->>A: 9. référence de réservation
 ```
 
-Le paysage des systèmes fait le pont avec [TOGAF](2026-12-07-togaf.md) : c'est l'équivalent C4 d'une cartographie applicative d'architecture d'entreprise.
+Le paysage des systèmes fait le pont avec [TOGAF](togaf.md) : c'est l'équivalent C4 d'une cartographie applicative d'architecture d'entreprise.
 
 ## 5. Les règles de notation
 
@@ -274,7 +281,11 @@ Pour EIMP, l'objectif du portfolio est un jeu de trois diagrammes : contexte (EI
 2. Dessiner le diagramme de **conteneurs** : agents, serveur MCP, stockage, interface d'approbation humaine.
 3. Relire la liste de vérification de la section 5 et corriger chaque écart.
 
-Ces diagrammes iront dans les sections 3 et 5 du dossier [arc42](2026-12-07-arc42.md).
+Ces diagrammes iront dans les sections 3 et 5 du dossier [arc42](arc42.md).
+
+## Voir aussi
+
+- La fiche [Modèle C4](../conception/c4.md), appliquée au cas pré-consultation.
 
 ## Sources
 

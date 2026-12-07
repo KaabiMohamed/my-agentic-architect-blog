@@ -151,6 +151,7 @@ Alternatives possibles :
 
 ## Voir aussi
 
+- [arc42 en profondeur](../articles-de-fond/arc42.md) : article de fond, notation, outils et exemple voyage.
 - [Modèle C4](./c4.md)
 - [ADR](./adr.md)
 - [DDD stratégique](./ddd-strategique.md)

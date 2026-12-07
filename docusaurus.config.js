@@ -23,6 +23,7 @@ const config = {
   markdown: {
     // Les fichiers .md sont lus en CommonMark (pas en MDX) : pas de souci avec { } ou < >.
     format: 'detect',
+    mermaid: true,
     hooks: {
       onBrokenMarkdownLinks: 'throw',
     },
@@ -49,6 +50,7 @@ const config = {
   ],
 
   themes: [
+    '@docusaurus/theme-mermaid',
     [
       '@easyops-cn/docusaurus-search-local',
       {

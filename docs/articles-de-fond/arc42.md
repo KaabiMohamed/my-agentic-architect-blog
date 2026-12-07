@@ -1,6 +1,13 @@
+---
+title: "arc42 en profondeur"
+sidebar_label: arc42
+sidebar_position: 3
+description: "arc42 en profondeur : les douze sections, comment s'en servir sans se noyer, docs-as-code, et la place de TOGAF et C4."
+---
+
 # arc42 : un plan en douze tiroirs pour documenter une architecture
 
-*7 décembre 2026 · article de fond, structure du dossier d'architecture EIMP de la [carte](../carte-des-sujets.md)*
+*7 décembre 2026 · article de fond, structure du dossier d'architecture EIMP de la [carte](../parcours/carte-des-sujets.md)*
 
 arc42 est un **modèle de document d'architecture** en douze sections. Il a été créé par Gernot Starke et Peter Hruschka, publié en 2005, et il est open source. Il est très répandu dans les pays germanophones, et de plus en plus ailleurs.
 
@@ -65,7 +72,7 @@ Ce qui pousse le système à exister. Trois sous-parties :
 
 Tout ce qui limite la liberté de l'architecte et qu'il ne peut pas négocier : techniques (Java imposé, hébergement en Europe), organisationnelles (budget, équipe, délais), réglementaires (RGPD, PCI DSS pour le paiement), conventions (standards de l'entreprise).
 
-C'est ici que remontent les **principes d'architecture d'entreprise** issus de [TOGAF](2026-12-07-togaf.md). Un projet qui ignore cette section découvre les contraintes en revue de conformité.
+C'est ici que remontent les **principes d'architecture d'entreprise** issus de [TOGAF](togaf.md). Un projet qui ignore cette section découvre les contraintes en revue de conformité.
 
 ### Section 3 · Contexte et périmètre
 
@@ -74,7 +81,7 @@ Ce qui est dedans et ce qui est dehors. Deux vues :
 - **le contexte métier** : avec qui le système échange, et quoi ;
 - **le contexte technique** : par quels canaux et protocoles.
 
-Le [diagramme de contexte C4](2026-12-07-modele-c4.md) s'y place naturellement, accompagné d'un tableau des interfaces.
+Le [diagramme de contexte C4](modele-c4.md) s'y place naturellement, accompagné d'un tableau des interfaces.
 
 | Partenaire | Entrée | Sortie | Canal |
 |---|---|---|---|
@@ -267,11 +274,15 @@ Pour EIMP, c'est la structure du dossier du portfolio : arc42 en Markdown dans l
 Créer le squelette du dossier arc42 d'EIMP dans le dépôt du portfolio :
 
 1. section 1 : trois à cinq objectifs de qualité classés ;
-2. section 3 : le contexte (diagramme C4 de l'[article précédent](2026-12-07-modele-c4.md)) et le tableau des interfaces ;
+2. section 3 : le contexte (diagramme C4 de l'[article précédent](modele-c4.md)) et le tableau des interfaces ;
 3. section 10 : quatre scénarios de qualité mesurables ;
 4. section 11 : les trois principaux risques.
 
 Les autres sections restent marquées « à compléter ».
+
+## Voir aussi
+
+- La fiche [arc42](../conception/arc42.md), appliquée au cas pré-consultation.
 
 ## Sources
 
