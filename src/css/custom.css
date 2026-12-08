@@ -49,7 +49,7 @@
   --site-grid-strong: rgba(3, 105, 161, 0.1);
 }
 
-[data-theme='dark'] {
+html[data-theme='dark'] {
   --ifm-color-primary: #38bdf8;
   --ifm-color-primary-dark: #1fb4f7;
   --ifm-color-primary-darker: #12aff6;
