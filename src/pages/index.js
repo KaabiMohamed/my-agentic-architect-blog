@@ -10,11 +10,12 @@ const SECTIONS = [
     titre: 'Concepts',
     stereotype: 'concept',
     cartes: [
-      {titre: 'Fondamentaux des agents', lien: '/docs/fondamentaux', texte: 'Agent loop et harness, sessions et subagents, agent ou workflow, IA généraliste ou agent dédié.'},
+      {titre: 'Fondamentaux des agents', lien: '/docs/fondamentaux', texte: 'Agent loop et harness, agent ou workflow, context engineering et RAG, patterns multi-agent.'},
       {titre: 'Conception et méthode', lien: '/docs/conception', texte: 'arc42, C4, ADR, DDD, architecture hexagonale, outbox, ateliers de découverte du besoin.'},
       {titre: 'Protocoles', lien: '/docs/protocoles', texte: 'Tool contracts agent-ready pour MCP, intégration d’un MCP server, A2A.'},
-      {titre: 'Sécurité et identité', lien: '/docs/securite-identite', texte: 'mTLS, CA, rotation des certificats, identité des services et des agents.'},
-      {titre: 'Fiabilité et evals', lien: '/docs/fiabilite-evals', texte: 'Deterministic simulation testing, evals par personas simulés.'},
+      {titre: 'Sécurité et identité', lien: '/docs/securite-identite', texte: 'mTLS, OAuth2 et token exchange, prompt injection, autorisation MCP, gouvernance et audit.'},
+      {titre: 'Intégration et événements', lien: '/docs/integration', texte: 'Agents sur Kafka et les systèmes existants, exécution durable avec Temporal.'},
+      {titre: 'Fiabilité et evals', lien: '/docs/fiabilite-evals', texte: 'Deterministic simulation testing, evals et LLM-as-judge, observabilité des agents.'},
       {titre: 'Articles de fond', lien: '/docs/articles-de-fond', texte: 'TOGAF, le modèle C4 et arc42 en profondeur.'},
     ],
   },
@@ -26,6 +27,7 @@ const SECTIONS = [
       {titre: 'Voyage', lien: '/docs/cas-usage-voyage', texte: 'Architecture C4, booking saga, délégation et NFR d’un assistant de voyage IA.'},
       {titre: 'E-commerce', lien: '/docs/cas-usage-ecommerce', texte: 'Recherche de produits, checkout saga, contenu non fiable et NFR.'},
       {titre: 'Pré-consultation', lien: '/docs/cas-usage-pre-consultation', texte: 'Parcours en étapes tenu par le code, slots avec preuves, red flags et escalade.'},
+      {titre: 'Portfolio', lien: '/docs/portfolio', texte: 'Les livrables d’architecte du cas voyage : ADR, threat model et PoC Java d’un MCP server.'},
     ],
   },
   {
@@ -35,6 +37,8 @@ const SECTIONS = [
     cartes: [
       {titre: 'Veille', lien: '/docs/veille/agents-pilote-production', texte: 'Comptes rendus de podcasts et de talks sur les systèmes en production.'},
       {titre: 'Parcours', lien: '/docs/parcours', texte: 'Objectif, méthode, carte des sujets et références.'},
+      {titre: 'Nouveautés', lien: '/nouveautes', texte: 'Le journal des ajouts au site, avec flux RSS.'},
+      {titre: 'Glossaire', lien: '/docs/glossaire', texte: 'Les termes du site, une définition courte et la fiche qui les détaille.'},
     ],
   },
 ];

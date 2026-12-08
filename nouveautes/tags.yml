@@ -1,0 +1,18 @@
+site:
+  label: Site
+protocoles:
+  label: Protocoles
+e-commerce:
+  label: E-commerce
+conception:
+  label: Conception
+cadres:
+  label: Cadres d'architecture
+portfolio:
+  label: Portfolio
+securite:
+  label: Sécurité
+integration:
+  label: Intégration
+fiabilite:
+  label: Fiabilité
