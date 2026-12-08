@@ -28,7 +28,7 @@ Le portfolio d'architecture rassemble les livrables qui montrent comment l'assis
 | [Threat model du cas voyage](./threat-model-voyage.md) | Quelles menaces, sur quelles trust boundaries, avec quelles mesures ? | |
 | [PoC : travel MCP server](./poc-travel-mcp-server.md) | Les décisions tiennent-elles dans du code qui tourne ? | |
 
-L'ADR-004 reste « Proposé » : le choix de Temporal doit être confirmé par le PoC (reprise après panne d'un worker, compensations, latence du chemin d'écriture).
+L'ADR-004 reste « Proposé » : le choix de Temporal doit être confirmé par des mesures (reprise après panne d'un worker, compensations, latence du chemin d'écriture). Le PoC actuel n'embarque pas Temporal : il prouve seulement le contrat côté MCP server (`IN_PROGRESS` au-delà du timeout, puis l'état réel rejoué avec la même clé).
 
 ## Pourquoi ces livrables
 
@@ -81,7 +81,7 @@ Le score pondéré est la somme des notes multipliées par les poids, ramenée s
 1. **Commencer par le cas d'usage** : [vue d'ensemble](../cas-usage-voyage/index.md), [architecture C4](../cas-usage-voyage/architecture.md) et [booking saga](../cas-usage-voyage/booking-saga.md). Les ADR supposent ce contexte.
 2. **Lire les ADR dans l'ordre** : l'ADR-001 fixe le principe (l'agent conseille, le workflow écrit), les trois autres en découlent.
 3. **Lire le threat model** pour voir quelles menaces chaque décision traite, et lesquelles restent ouvertes.
-4. **Finir par le PoC** : il montre le chemin d'écriture complet (deux appels, même clé, saga) et les mesures attendues pour accepter l'ADR-004.
+4. **Finir par le PoC** : il montre le chemin d'écriture côté MCP server (deux appels, même clé, erreurs actionnables, `IN_PROGRESS`) avec 27 tests ; la saga durable et les mesures qui feront accepter l'ADR-004 sont la prochaine étape.
 
 ## Questions d'architecte
 

@@ -357,6 +357,7 @@ La décision clé : la commande porte la **`cartVersion` que le client a vue**. 
 
 ## Voir aussi
 
+- [PoC MCP server voyage](../portfolio/poc-travel-mcp-server.md) : les trois tool contracts implémentés en Java avec Spring AI, et testés.
 - [Intégrer un MCP server aux systèmes existants](integration-mcp-server.md) : comment ces outils sont branchés sur les backends.
 - [A2A (Agent2Agent)](a2a.md)
 - [Booking saga](../cas-usage-voyage/booking-saga.md)
