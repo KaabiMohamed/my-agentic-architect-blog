@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: travel-mcp-server
+  ai:
+    mcp:
+      server:
+        name: travel-mcp-server
+        version: 0.1.0
+        type: SYNC
+        protocol: STREAMABLE   # Streamable HTTP, endpoint /mcp
+        instructions: "Outils de recherche et de réservation de vols. Toujours appeler reprice_offer avant create_booking."
+
+# Points de départ à calibrer, pas des valeurs de production.
+travel:
+  offer-ttl: PT15M
+  approval-ttl: PT15M
+  booking-timeout: PT30S
