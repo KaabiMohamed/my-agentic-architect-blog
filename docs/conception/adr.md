@@ -163,6 +163,7 @@ Alternatives au format :
 
 ## Voir aussi
 
+- [Portfolio](../portfolio/index.md) : quatre ADR complets sur le cas voyage.
 - [arc42](./arc42.md), section 9
 - [Extraction puis rédaction](../fondamentaux/extraction-puis-redaction.md)
 - [Le LLM propose, le code décide](../fondamentaux/llm-propose-code-decide.md)

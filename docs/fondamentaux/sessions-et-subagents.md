@@ -50,6 +50,7 @@ La boucle elle-même est décrite dans [Agent loop et harness](./agent-loop-et-h
 
 ## Voir aussi
 
+- [Patterns multi-agent](patterns-multi-agent.md).
 - [Agent loop et harness](./agent-loop-et-harness.md)
 - [Agent ou workflow](./agent-ou-workflow.md)
 - [A2A](../protocoles/a2a.md) : protocole de communication entre agents

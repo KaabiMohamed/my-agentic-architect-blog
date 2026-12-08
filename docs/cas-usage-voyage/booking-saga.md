@@ -39,6 +39,8 @@ Un agent conversationnel ne doit jamais transformer une intention ambiguë en op
 
 ## Voir aussi
 
+- [Exécution durable avec Temporal](../integration/execution-durable-temporal.md) : la booking saga écrite en workflow Temporal.
+- [ADR-004 : orchestration durable](../portfolio/adr-004-orchestration-durable.md).
 - [Vue d'ensemble du cas d'usage](./index.md)
 - [Architecture C4](./architecture.md)
 - [Sécurité et délégation](./securite.md)

@@ -205,6 +205,8 @@ Le token exchange n'est pas gratuit : un aller-retour au STS par saut, un STS à
 
 ## Voir aussi
 
+- [Sécurité et autorisation MCP](mcp-authorization.md).
+- [Prompt injection et exfiltration](prompt-injection.md).
 - [Sécurité et délégation (cas voyage)](../cas-usage-voyage/securite.md)
 - [Intégrer un MCP server](../protocoles/integration-mcp-server.md)
 - [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md)

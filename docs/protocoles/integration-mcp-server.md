@@ -135,6 +135,12 @@ Dans les deux cas, la capture du paiement intervient au moment où le service es
 
 ## Voir aussi
 
+- [Exécution durable avec Temporal](../integration/execution-durable-temporal.md).
+- [Sécurité et autorisation MCP](../securite-identite/mcp-authorization.md).
+- [Observabilité des agents](../fiabilite-evals/observabilite-agents.md).
+- [Gouvernance, audit et multi-tenancy](../securite-identite/gouvernance-audit-multitenancy.md).
+- [ADR-003 : approval hors modèle](../portfolio/adr-003-approval-hors-modele.md) et [PoC MCP server voyage](../portfolio/poc-travel-mcp-server.md).
+- [Threat model voyage](../portfolio/threat-model-voyage.md).
 - [Interfaces agent-ready](interfaces-agent-ready.md) : les tool contracts et la justification de chaque choix.
 - [Booking saga](../cas-usage-voyage/booking-saga.md) et [Sécurité et délégation](../cas-usage-voyage/securite.md)
 - [mTLS](../securite-identite/mtls.md) : authentification entre le MCP server et les backends.

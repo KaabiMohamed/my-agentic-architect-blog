@@ -266,6 +266,8 @@ Décisions :
 
 ## Voir aussi
 
+- [Sécurité et autorisation MCP](mcp-authorization.md).
+- [Prompt injection et exfiltration](prompt-injection.md).
 - [Identité des agents : OAuth2 et délégation](./identite-agents-delegation.md)
 - [Guardrails et escalade](./guardrails-et-escalade.md)
 - [Le LLM propose, le code décide](../fondamentaux/llm-propose-code-decide.md)

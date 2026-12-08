@@ -248,6 +248,8 @@ Autres options :
 
 ## Voir aussi
 
+- [Agents et Kafka](../integration/agents-kafka.md) : outbox et déduplication côté agent.
+- [Exécution durable avec Temporal](../integration/execution-durable-temporal.md) : `workflowId` comme idempotency key.
 - [DDD tactique](./ddd-tactique.md)
 - [Architecture hexagonale](./architecture-hexagonale.md)
 - [Booking saga (cas voyage)](../cas-usage-voyage/booking-saga.md)
