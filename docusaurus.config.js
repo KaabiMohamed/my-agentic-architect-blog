@@ -5,8 +5,16 @@ const REPO = 'https://github.com/KaabiMohamed/my-agentic-architect-blog';
 
 /** @type {import('@docusaurus/types').Config} */
 const config = {
-  title: 'Agentic Architecture',
-  tagline: "Architecture IA agentique d'entreprise",
+  title: 'The Architecture Blog',
+  tagline: "Architecture d'entreprise, intégration et systèmes agentiques",
+  favicon: 'img/favicon.svg',
+
+  stylesheets: [
+    {
+      href: 'https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap',
+      type: 'text/css',
+    },
+  ],
   url: 'https://kaabimohamed.github.io',
   baseUrl: '/my-agentic-architect-blog/',
   organizationName: 'KaabiMohamed',
@@ -101,7 +109,8 @@ const config = {
         maxHeadingLevel: 3,
       },
       navbar: {
-        title: 'Agentic Architecture',
+        title: 'The Architecture Blog',
+        logo: {alt: 'The Architecture Blog', src: 'img/logo.svg', width: 28, height: 28},
         items: [
           {type: 'docSidebar', sidebarId: 'concepts', position: 'left', label: 'Concepts'},
           {type: 'docSidebar', sidebarId: 'casUsage', position: 'left', label: "Cas d'usage"},
