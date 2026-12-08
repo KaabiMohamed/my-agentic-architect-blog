@@ -66,6 +66,10 @@ L'[ADR-001](./adr-001-agent-ou-workflow.md) fixe ce qui est exposé : deux lectu
 
 Le noyau applicatif (cas d'usage search, reprice, booking) est unique. Le MCP server et l'API REST en sont deux **adapters** au sens de l'[architecture hexagonale](../conception/architecture-hexagonale.md). A2A sera étudié pour le servicing (rebooking après un vol annulé, voir [A2A](../protocoles/a2a.md)).
 
+[![Deux agents reliés entre eux par A2A, chacun relié à ses propres outils par MCP](/img/schemas/a2a-mcp.drawio.svg)](pathname:///img/schemas/a2a-mcp.drawio.svg)
+
+*MCP entre un agent et des outils, A2A entre agents : search et booking sont des outils, le rebooking est une mission.*
+
 | Avantages | Inconvénients |
 | --- | --- |
 | Les assistants ont des outils agent-ready, les partenaires gardent leur API | Deux surfaces à versionner, documenter et tester |

@@ -38,6 +38,10 @@ Le parcours de réservation a deux natures. La première moitié est **conversat
 
 La fiche [Agent ou workflow](../fondamentaux/agent-ou-workflow.md) pose la question qui tranche : **où vit le plan ?** Pour la lecture, le plan peut vivre dans le modèle. Pour l'écriture, il doit vivre dans le code.
 
+[![Comparaison de l'emplacement du plan : dans un graphe, le plan est dans le code et le modèle ne choisit qu'aux embranchements prévus ; dans un agent ouvert, le plan est dans le modèle, guidé par des instructions, et encadré par des permissions et des hooks](/img/schemas/anatomie-plan.drawio.svg)](pathname:///img/schemas/anatomie-plan.drawio.svg)
+
+*Où vit le plan : dans le modèle pour la conversation, dans le code pour les écritures.*
+
 ## Options considérées
 
 ### Option A : agent ouvert de bout en bout
