@@ -15,7 +15,7 @@ export default function FooterWrapper(props) {
     <>
       <div className="coecriture-ia">
         <span className="coecriture-ia__auteur">Mohamed Kaabi</span>
-        <small className="coecriture-ia__mention">co-écrit avec l'IA · {modele}</small>
+        <small className="coecriture-ia__mention">co-écrit avec {modele}</small>
       </div>
       <Footer {...props} />
     </>

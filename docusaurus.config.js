@@ -183,7 +183,7 @@ const config = {
             items: [{label: 'GitHub', href: 'https://github.com/KaabiMohamed'}],
           },
         ],
-        copyright: `© ${new Date().getFullYear()} Mohamed Kaabi · contenu co-écrit avec l'IA (Claude, Anthropic)`,
+        copyright: `© ${new Date().getFullYear()} Mohamed Kaabi · contenu co-écrit avec Claude (Anthropic)`,
       },
       prism: {
         theme: prismThemes.github,
