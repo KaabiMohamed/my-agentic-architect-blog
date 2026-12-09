@@ -1,5 +1,8 @@
 mohamed:
   name: Mohamed Kaabi
-  title: Architecte d'intégration
   url: https://github.com/KaabiMohamed
   image_url: https://github.com/KaabiMohamed.png
+claude:
+  name: Claude (Anthropic)
+  title: co-écriture IA
+  url: https://www.anthropic.com/claude

@@ -1,6 +1,6 @@
 ---
 title: Cas pré-consultation, fiches de conception et articles de fond
-authors: mohamed
+authors: [mohamed, claude]
 tags: [conception, cadres]
 ---
 

@@ -1,6 +1,6 @@
 ---
 title: Portfolio, sécurité des agents, intégration Kafka et Temporal
-authors: mohamed
+authors: [mohamed, claude]
 tags: [portfolio, securite, integration, fiabilite]
 ---
 

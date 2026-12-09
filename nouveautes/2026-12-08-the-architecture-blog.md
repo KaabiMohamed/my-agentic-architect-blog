@@ -1,6 +1,6 @@
 ---
 title: Le site devient The Architecture Blog
-authors: mohamed
+authors: [mohamed, claude]
 tags: [site]
 ---
 

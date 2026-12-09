@@ -1,6 +1,6 @@
 ---
 title: Une documentation par catégories, des schémas draw.io
-authors: mohamed
+authors: [mohamed, claude]
 tags: [site]
 ---
 

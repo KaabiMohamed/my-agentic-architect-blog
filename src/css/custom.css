@@ -283,3 +283,13 @@ pre code {
   font-size: 0.8rem;
   color: var(--site-muted);
 }
+
+/* Mention de co-écriture avec l'IA, sous chaque fiche */
+.coecriture-ia {
+  margin-top: 2.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--site-border);
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.8rem;
+  color: var(--site-muted);
+}

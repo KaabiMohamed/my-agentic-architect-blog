@@ -1,6 +1,6 @@
 ---
 title: Interfaces agent-ready, cas e-commerce et recherche de produits
-authors: mohamed
+authors: [mohamed, claude]
 tags: [protocoles, e-commerce]
 ---
 
