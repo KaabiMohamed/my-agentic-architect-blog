@@ -69,7 +69,7 @@ Les termes techniques restent en anglais sur ce site (voir les conventions de la
 ## O
 
 - **Observabilité** : Capacité à comprendre l'état d'un système à partir de ses traces, métriques et logs. Pour un agent : spans par appel au modèle et par tool call, coût et tokens. Voir [observabilité des agents](fiabilite-evals/observabilite-agents.md).
-- **OpenTelemetry** : Standard ouvert de collecte de traces, métriques et logs, avec des conventions sémantiques dédiées à l'IA générative. Voir [observabilité des agents](fiabilite-evals/observabilite-agents.md).
+- **OpenTelemetry** : Standard ouvert de production et de transport des traces, métriques et logs (API, SDK, protocole OTLP, Collector), avec des conventions sémantiques, dont certaines dédiées à l'IA générative. Voir [OpenTelemetry](fiabilite-evals/opentelemetry.md) et [observabilité des agents](fiabilite-evals/observabilite-agents.md).
 - **Orchestration et chorégraphie** : Orchestration : un coordinateur central pilote les étapes. Chorégraphie : chaque service réagit aux événements des autres, sans chef d'orchestre. Voir l'[ADR-004](portfolio/adr-004-orchestration-durable.md).
 - **Outbox (pattern)** : Écrire l'événement à publier dans la même transaction que la donnée métier, puis le publier de façon asynchrone, pour ne jamais perdre ni inventer d'événement. Voir [outbox et idempotence](conception/outbox-idempotence.md).
 

@@ -1,7 +1,7 @@
 ---
 title: "Observabilité des agents : traces, coût, latence"
 sidebar_label: Observabilité des agents
-sidebar_position: 4
+sidebar_position: 5
 description: "Tracer un agent de bout en bout avec OpenTelemetry, mesurer latence, tokens, coût et succès métier, masquer les PII, et poser des SLO adaptés."
 ---
 
@@ -229,6 +229,7 @@ Le panneau Versions est souvent oublié. Sans lui, une dégradation après un ch
 
 ## Voir aussi
 
+- [OpenTelemetry : instrumenter, collecter, propager](./opentelemetry.md) : le socle (Collector, propagation, sampling, Java et Spring).
 - [Evals : jeux de test et LLM-as-judge](./evals-llm-as-judge.md) : les traces de production nourrissent le golden dataset.
 - [Deterministic simulation testing](./deterministic-simulation-testing.md) : rejouer ce que la trace a révélé.
 - [Intégrer un MCP server aux systèmes existants](../protocoles/integration-mcp-server.md) : où la trace traverse le MCP server et les adapters.

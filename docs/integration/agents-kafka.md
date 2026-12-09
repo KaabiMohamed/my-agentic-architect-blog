@@ -406,6 +406,7 @@ Le principal compromis est à l'étape 4 : relire le PNR coûte un appel par dos
 
 ## Voir aussi
 
+- [OpenTelemetry](../fiabilite-evals/opentelemetry.md) : propager le contexte de trace dans les headers Kafka.
 - [Exécution durable : Temporal et les workflows d'agents](./execution-durable-temporal.md)
 - [Outbox et idempotence](../conception/outbox-idempotence.md)
 - [Intégrer un MCP server aux systèmes existants](../protocoles/integration-mcp-server.md)
