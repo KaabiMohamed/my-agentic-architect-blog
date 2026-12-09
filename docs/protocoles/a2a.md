@@ -172,6 +172,9 @@ Les acteurs du voyage envisagent des agent mesh, avec A2A en interne et, quand c
 
 ## Voir aussi
 
+- [Agents et Kafka](../integration/agents-kafka.md) : le vol annulé comme événement.
+- [Identité des agents et délégation](../securite-identite/identite-agents-delegation.md).
+- [ADR-002 : MCP, REST ou A2A](../portfolio/adr-002-exposition-mcp-rest-a2a.md).
 - [mTLS](../securite-identite/mtls.md) : l'un des security schemes déclarables dans une Agent Card.
 - [Agent loop et harness](../fondamentaux/agent-loop-et-harness.md) : ce qui tourne à l'intérieur d'un A2A server.
 - [Cas d'usage : assistant de voyage](../cas-usage-voyage/index.md)

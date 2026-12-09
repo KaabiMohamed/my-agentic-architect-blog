@@ -226,6 +226,7 @@ L'assistant **n'en a pas besoin** pour les red flags : aucun tour n'attend un hu
 
 ## Voir aussi
 
+- [Exécution durable avec Temporal](../integration/execution-durable-temporal.md).
 - [Agent ou workflow](./agent-ou-workflow.md)
 - [Le LLM propose, le code décide](./llm-propose-code-decide.md)
 - [Guardrails et escalade](../securite-identite/guardrails-et-escalade.md)

@@ -7,11 +7,11 @@ description: "TOGAF, le cadre d'architecture d'entreprise de l'Open Group : l'AD
 
 # TOGAF : la méthode pour penser l'architecture d'une entreprise entière
 
-*7 décembre 2026 · article de fond, en marge des sujets 18 (gouvernance) et de l'ADR-001 de la [carte](../parcours/carte-des-sujets.md)*
+*Article de fond, en marge du sujet gouvernance de la [carte des sujets](../parcours/carte-des-sujets.md).*
 
 TOGAF (*The Open Group Architecture Framework*) est le cadre de référence de l'Open Group pour l'**architecture d'entreprise**. Il ne dit pas quelle technologie choisir : il dit comment s'organiser pour que, sur plusieurs années, les choix techniques restent alignés avec la stratégie.
 
-Cet article fait le tour du cadre, avec un fil conducteur : à quoi il me sert, à moi, architecte solution qui veut devenir architecte IA agentique.
+Cet article fait le tour du cadre, avec un fil conducteur : ce qu'il apporte à un architecte solution qui évolue vers l'architecture de systèmes agentiques.
 
 :::tip En une phrase
 TOGAF, c'est un **cycle discipliné** (l'ADM) qui part d'une vision métier, décrit l'existant et la cible sur quatre domaines, planifie la transition par paliers, puis **gouverne** la mise en œuvre. Pas une usine à documents.
@@ -19,7 +19,7 @@ TOGAF, c'est un **cycle discipliné** (l'ADM) qui part d'une vision métier, dé
 
 ---
 
-## 1. Trois niveaux d'architecture
+## Trois niveaux d'architecture
 
 Avant TOGAF, il faut situer les rôles. Le mot « architecte » recouvre trois métiers qui ne regardent pas à la même distance.
 
@@ -31,7 +31,7 @@ Avant TOGAF, il faut situer les rôles. Le mot « architecte » recouvre trois m
 
 TOGAF vise surtout le premier niveau. L'architecte solution intervient dans les dernières phases du cycle, et il doit en parler la langue. C'est l'objet de cet article.
 
-## 2. Ce qu'est le standard aujourd'hui
+## Ce qu'est le standard aujourd'hui
 
 La version actuelle est la **10ᵉ édition**, publiée en 2022. Elle a été réorganisée en deux blocs : un socle stable, et des guides pratiques qui évoluent plus vite.
 
@@ -43,25 +43,13 @@ La version actuelle est la **10ᵉ édition**, publiée en 2022. Elle a été r�
 
 Ce découpage est utile pour réviser : la certification Foundation porte surtout sur le Fundamental Content. Les Series Guides servent sur le terrain, par exemple le guide sur l'agilité quand on travaille avec des équipes Scrum.
 
-## 3. Le cœur : l'ADM
+## Le cœur : l'ADM
 
 L'ADM (*Architecture Development Method*) est un cycle de phases. On le parcourt pour chaque grande transformation, et on peut le relancer partiellement quand quelque chose change.
 
-```mermaid
-flowchart TB
-    P["Préliminaire<br/>Préparer la capacité d'architecture"]
-    A["A · Vision"]
-    B["B · Architecture métier"]
-    C["C · Architecture des SI<br/>données + applications"]
-    D["D · Architecture technique"]
-    E["E · Opportunités et solutions"]
-    F["F · Planification de la migration"]
-    G["G · Gouvernance de la mise en œuvre"]
-    H["H · Gestion du changement"]
-    R(("Gestion des<br/>exigences"))
-    P --> A --> B --> C --> D --> E --> F --> G --> H --> A
-    R --- A & B & C & D & E & F & G & H
-```
+[![Le cycle ADM : phase préliminaire, puis phases A à H en boucle de la vision à la gestion du changement, avec la gestion des exigences au centre reliée à chaque phase](/img/schemas/fond-togaf-adm.drawio.svg)](pathname:///img/schemas/fond-togaf-adm.drawio.svg)
+
+*Le cycle ADM : neuf phases et la gestion des exigences, au centre, qui les relie toutes.*
 
 ### Phase par phase
 
@@ -89,7 +77,7 @@ C'est le point qui rend l'ADM facile à mémoriser. Pour chaque domaine, on fait
 
 L'analyse d'écarts est souvent une simple matrice : existant en lignes, cible en colonnes. Ce qui est dans l'existant et pas dans la cible est à retirer ; ce qui est dans la cible et pas dans l'existant est à construire.
 
-## 4. Les concepts qu'il faut savoir expliquer
+## Les concepts qu'il faut savoir expliquer
 
 ### Building blocks
 
@@ -120,10 +108,9 @@ Le **référentiel d'architecture** (*Architecture Repository*) range tout ce qu
 
 L'**Enterprise Continuum** est une façon de classer ce contenu du plus générique au plus spécifique :
 
-```mermaid
-flowchart LR
-    F["Fondation<br/>générique à tout SI"] --> S["Systèmes communs<br/>ex. sécurité, réseau"] --> I["Industrie<br/>ex. normes du voyage"] --> O["Organisation<br/>propre à l'entreprise"]
-```
+[![L'Enterprise Continuum en quatre étapes : fondation, systèmes communs, industrie, organisation](/img/schemas/fond-togaf-continuum.drawio.svg)](pathname:///img/schemas/fond-togaf-continuum.drawio.svg)
+
+*Du plus générique au plus spécifique : fondation, systèmes communs, industrie, organisation.*
 
 L'idée est simple : avant d'inventer, on réutilise. Une architecture de référence du secteur (par exemple les standards NDC du transport aérien) vaut mieux qu'une page blanche.
 
@@ -157,7 +144,7 @@ Le **comité d'architecture** (*Architecture Board*) garantit que les projets re
 
 Bien faite, la gouvernance n'est pas un frein : c'est ce qui empêche un projet pressé de recréer un quatrième référentiel client.
 
-## 5. Un exemple complet : ouvrir la plateforme de voyage aux agents IA
+## Un exemple complet : ouvrir la plateforme de voyage aux agents IA
 
 Reprenons le [cas d'usage fil rouge](../cas-usage-voyage/index.md) et déroulons un cycle.
 
@@ -169,24 +156,21 @@ Reprenons le [cas d'usage fil rouge](../cas-usage-voyage/index.md) et déroulons
 
 **C · Données et applications.** Trois constats : les offres sont calculées par le moteur de tarification, mais le cache de prix est rafraîchi par un batch toutes les heures ; le consentement du voyageur n'est stocké nulle part de façon exploitable ; aucune API n'est documentée pour un consommateur externe.
 
-**D · Technique.** On a une passerelle API, mais pas de gestion d'identité pour des agents (OAuth2 avec délégation). On a Kafka en interne, utile pour propager les changements de disponibilité.
+**D · Technique.** L'entreprise dispose d'une API gateway, mais pas de gestion d'identité pour des agents (OAuth2 avec délégation). Kafka est déjà en place en interne, utile pour propager les changements de disponibilité.
 
-**E · Solutions.** L'analyse d'écarts donne quatre lots : un serveur MCP en lecture seule devant les services de recherche et de prix ; la gestion du consentement ; l'identité déléguée pour les agents ; l'ouverture de la réservation avec confirmation explicite.
+**E · Solutions.** L'analyse d'écarts donne quatre lots : un MCP server en lecture seule devant les services de recherche et de prix ; la gestion du consentement ; l'identité déléguée pour les agents ; l'ouverture de la réservation avec confirmation explicite.
 
 **F · Migration.** Trois architectures de transition :
 
-```mermaid
-flowchart LR
-    T0["Existant<br/>API internes, pas d'agents"] --> T1["Transition 1<br/>MCP lecture seule<br/>recherche + prix"]
-    T1 --> T2["Transition 2<br/>identité déléguée<br/>consentement"]
-    T2 --> T3["Cible<br/>réservation par agent<br/>avec confirmation"]
-```
+[![Trois paliers entre l'existant et la cible : MCP lecture seule, puis identité déléguée et consentement, puis réservation par agent avec confirmation](/img/schemas/fond-togaf-transitions.drawio.svg)](pathname:///img/schemas/fond-togaf-transitions.drawio.svg)
+
+*Les architectures de transition, de l'existant sans agents à la réservation par agent avec confirmation.*
 
 **G · Gouvernance.** Une équipe propose que l'agent lise directement la base des PNR « pour aller plus vite ». Le comité refuse : cela contredit deux principes. Il accepte en revanche une dérogation temporaire sur le cache de prix horaire, à condition que l'outil MCP renvoie la date de validité du prix.
 
 **H · Changement.** Six mois plus tard, un nouveau règlement impose de tracer chaque action d'un agent. On ne relance pas tout le cycle : on refait un passage ciblé sur les phases C, D et G.
 
-## 6. TOGAF et l'agilité
+## TOGAF et l'agilité
 
 L'objection classique : « TOGAF, c'est du cycle en V ». Ce n'est pas ce que dit le standard, mais c'est souvent ce que font les organisations.
 
@@ -199,26 +183,28 @@ L'objection classique : « TOGAF, c'est du cycle en V ». Ce n'est pas ce que di
 
 Une organisation qui marche bien ressemble à ceci : l'architecture d'entreprise fixe la cible et les principes, les architectes solution traduisent en décisions de projet (ADR, diagrammes C4), et les équipes Scrum construisent sprint après sprint. La gouvernance vérifie à intervalles réguliers que la trajectoire tient.
 
-## 7. Et pour l'IA agentique ?
+## Et pour l'IA agentique ?
 
-TOGAF n'a pas été écrit pour les agents, mais ses mécanismes s'y appliquent bien. Trois exemples concrets pour mon parcours :
+TOGAF n'a pas été écrit pour les agents, mais ses mécanismes s'y appliquent bien. Trois exemples concrets :
 
 - **Un agent est un building block.** L'ABB est la capacité (« qualifier une demande de voyage »), le SBB est l'implémentation (un agent Spring AI avec trois outils MCP). Cette séparation évite de figer le choix du modèle ou du framework dans l'architecture.
 - **Les principes cadrent l'autonomie.** « Le système de référence décide » est un principe d'architecture au sens TOGAF. Il produit des implications vérifiables en revue de conformité.
-- **La gouvernance s'étend aux agents.** Un registre des agents et des outils exposés, leurs droits, leurs évaluations : c'est le prolongement naturel du référentiel d'architecture. Le comité d'architecture devient le lieu où l'on décide qu'un agent peut passer de la lecture à l'écriture.
+- **La gouvernance s'étend aux agents.** Un registre des agents, un tool registry des outils exposés, leurs droits, leurs évaluations : c'est le prolongement naturel du référentiel d'architecture. Le comité d'architecture devient le lieu où l'on décide qu'un agent peut passer de la lecture à l'écriture.
 
-Pour EIMP, mon projet de portfolio, c'est aussi une grille de lecture : la découverte de l'existant TIBCO correspond à la *baseline*, la cible Spring Boot et Kafka à la *target*, et le plan de décommissionnement à la phase F.
+### Application : une migration TIBCO vers Spring Boot et Kafka
 
-## 8. Ce que l'architecte solution doit en retenir
+Le cadre sert aussi de grille de lecture pour un projet de migration TIBCO vers Spring Boot et Kafka : la découverte de l'existant TIBCO correspond à la *baseline*, la cible Spring Boot et Kafka à la *target*, et le plan de décommissionnement à la phase F.
 
-Je n'ai pas besoin de piloter un cycle ADM complet. J'ai besoin de :
+## Ce que l'architecte solution doit en retenir
 
-1. **savoir lire** une vision, des principes et une feuille de route, et en tirer les contraintes de mon projet ;
+Un architecte solution n'a pas besoin de piloter un cycle ADM complet. Il a besoin de :
+
+1. **savoir lire** une vision, des principes et une feuille de route, et en tirer les contraintes de son projet ;
 2. **parler la langue** : ABB/SBB, analyse d'écarts, architecture de transition, contrat d'architecture, dérogation ;
-3. **préparer une revue de conformité** : montrer comment ma solution respecte chaque principe, et justifier les écarts ;
+3. **préparer une revue de conformité** : montrer comment sa solution respecte chaque principe, et justifier les écarts ;
 4. **remonter les exigences** qui remettent en cause la cible (phase H).
 
-## 9. La certification
+## La certification
 
 La certification se passe en deux niveaux.
 
@@ -229,7 +215,7 @@ La certification se passe en deux niveaux.
 | Ce qui est testé | Le vocabulaire et la structure | L'application à des situations réalistes |
 | Préparation estimée | 2 à 4 semaines | 4 à 6 semaines de plus |
 
-Les deux niveaux peuvent se passer ensemble lors d'un examen combiné, et la certification n'expire pas. Pour moi, Foundation suffit à court terme : un signal sur le CV pour les grands comptes. Le Practitioner devient utile si je vise un poste d'architecte d'entreprise.
+Les deux niveaux peuvent se passer ensemble lors d'un examen combiné, et la certification n'expire pas. Pour un architecte solution, Foundation suffit souvent à court terme : un signal sur le CV pour les grands comptes. Le Practitioner devient utile pour viser un poste d'architecte d'entreprise.
 
 ---
 
@@ -251,13 +237,20 @@ Les deux niveaux peuvent se passer ensemble lors d'un examen combiné, et la cer
 
 ## Exercice (1 h)
 
-Pour EIMP, rédiger en une page :
+Pour un projet de migration TIBCO vers Spring Boot et Kafka, rédiger en une page :
 
 1. trois principes d'architecture avec énoncé, justification et implications ;
 2. une matrice d'écarts simple : composants TIBCO existants en lignes, composants cibles en colonnes ;
 3. deux architectures de transition entre l'existant et la cible.
 
-Ces trois éléments alimenteront directement l'ADR-001 et le dossier [arc42](arc42.md) du portfolio.
+Ces trois éléments alimentent directement un premier ADR et le dossier [arc42](arc42.md) du projet.
+
+## Voir aussi
+
+- [Le modèle C4](modele-c4.md) et [arc42](arc42.md), les deux autres articles de fond.
+- [ADR](../conception/adr.md) : consigner les décisions prises pendant l'ADM.
+- [Gouvernance, audit et multi-tenancy des agents](../securite-identite/gouvernance-audit-multitenancy.md) : la gouvernance d'architecture appliquée aux agents.
+- [Portfolio](../portfolio/index.md) : des ADR et un threat model sur le cas voyage.
 
 ## Sources
 

@@ -216,6 +216,8 @@ Le rapport donne aussi, par persona, l'issue de chaque répétition, la latence 
 
 ## Voir aussi
 
+- [Evals et LLM-as-judge](evals-llm-as-judge.md).
+- [Observabilité des agents](observabilite-agents.md).
 - [Deterministic simulation testing](./deterministic-simulation-testing.md) : rejouer l'orchestration, là où les evals mesurent le modèle
 - [Guardrails et escalade](../securite-identite/guardrails-et-escalade.md)
 - [Extraction puis rédaction](../fondamentaux/extraction-puis-redaction.md)

@@ -7,7 +7,7 @@ description: "arc42 en profondeur : les douze sections, comment s'en servir sans
 
 # arc42 : un plan en douze tiroirs pour documenter une architecture
 
-*7 décembre 2026 · article de fond, structure du dossier d'architecture EIMP de la [carte](../parcours/carte-des-sujets.md)*
+*Article de fond, en complément de la [carte des sujets](../parcours/carte-des-sujets.md).*
 
 arc42 est un **modèle de document d'architecture** en douze sections. Il a été créé par Gernot Starke et Peter Hruschka, publié en 2005, et il est open source. Il est très répandu dans les pays germanophones, et de plus en plus ailleurs.
 
@@ -19,7 +19,7 @@ arc42 est une **armoire à douze tiroirs** : chaque type d'information d'archite
 
 ---
 
-## 1. Pourquoi un modèle de document ?
+## Pourquoi un modèle de document ?
 
 Un dossier d'architecture sans structure commune pose toujours les mêmes problèmes : chaque projet invente son plan, les lecteurs ne savent pas où trouver les décisions, et les informations importantes (exigences de qualité, risques) sont oubliées parce qu'aucune section ne les réclame.
 
@@ -31,32 +31,13 @@ arc42 apporte trois choses :
 
 La version actuelle est la **9.1** (fin 2026). La structure en douze sections n'a pas bougé depuis plus de dix ans ; les dernières versions ont surtout précisé la section sur la qualité, qui s'appuie maintenant sur la norme ISO 25010:2023 et sur le modèle de qualité **Q42** du projet. Il existe une version française.
 
-## 2. Les douze sections
+## Les douze sections
 
 Les sections vont du plus général au plus détaillé, et se regroupent en trois familles.
 
-```mermaid
-flowchart LR
-    subgraph EX["Exigences et cadre"]
-        S1["1 · Introduction et objectifs"]
-        S2["2 · Contraintes"]
-        S3["3 · Contexte et périmètre"]
-    end
-    subgraph ST["Solution et structures"]
-        S4["4 · Stratégie de solution"]
-        S5["5 · Vue en blocs"]
-        S6["6 · Vue d'exécution"]
-        S7["7 · Vue de déploiement"]
-        S8["8 · Concepts transverses"]
-    end
-    subgraph DE["Décisions, qualité, risques"]
-        S9["9 · Décisions d'architecture"]
-        S10["10 · Exigences de qualité"]
-        S11["11 · Risques et dette technique"]
-        S12["12 · Glossaire"]
-    end
-    EX --> ST --> DE
-```
+[![Les douze sections arc42 réparties en trois familles : exigences et cadre (1 à 3), solution et structures (4 à 8), décisions, qualité et risques (9 à 12)](/img/schemas/fond-arc42-sections.drawio.svg)](pathname:///img/schemas/fond-arc42-sections.drawio.svg)
+
+*Les douze sections, du cadre vers la solution puis vers les décisions, la qualité et les risques.*
 
 ### Section 1 · Introduction et objectifs
 
@@ -98,16 +79,16 @@ Le format le plus efficace est un tableau qui relie chaque objectif de qualité 
 | Objectif de qualité | Approche |
 |---|---|
 | Exactitude des prix | L'agent ne calcule jamais un prix : il appelle la tarification et reçoit une durée de validité |
-| Sécurité des données | Jeton délégué limité au voyageur, données personnelles masquées dans les traces |
-| Traçabilité | Chaque appel d'outil est journalisé avec l'identité de l'agent et du voyageur |
+| Sécurité des données | Token délégué limité au voyageur, données personnelles masquées dans les traces |
+| Traçabilité | Chaque tool call est journalisé avec l'identité de l'agent et du voyageur |
 | Temps de réponse | Cache des offres, recherche asynchrone pour les itinéraires complexes |
 
 ### Section 5 · Vue en blocs
 
 La **structure statique** : comment le système se décompose. On procède par niveaux, comme un zoom :
 
-- **niveau 1** : les grands blocs du système (c'est le diagramme de conteneurs C4) ;
-- **niveau 2** : l'intérieur des blocs qui le méritent (diagrammes de composants C4) ;
+- **niveau 1** : les grands blocs du système (c'est le diagramme de containers C4) ;
+- **niveau 2** : l'intérieur des blocs qui le méritent (diagrammes de components C4) ;
 - chaque bloc est décrit comme une **boîte noire** (responsabilité, interfaces) puis, si besoin, comme une **boîte blanche** (son contenu).
 
 C'est la section la plus volumineuse, et la seule où C4 et arc42 se recouvrent vraiment.
@@ -120,15 +101,15 @@ Format : un diagramme de séquence ou un diagramme dynamique C4, plus quelques l
 
 ### Section 7 · Vue de déploiement
 
-L'**infrastructure** : où tournent les blocs, sur quels environnements, avec quelle topologie. Clusters Kubernetes, régions, réseaux, environnements (développement, recette, production), et le placement de chaque conteneur.
+L'**infrastructure** : où tournent les blocs, sur quels environnements, avec quelle topologie. Clusters Kubernetes, régions, réseaux, environnements (développement, recette, production), et le placement de chaque container.
 
 ### Section 8 · Concepts transverses
 
 Les sujets qui touchent **plusieurs blocs à la fois** et qu'on ne veut pas répéter partout. C'est souvent la section la plus précieuse, parce qu'elle explique comment l'équipe a décidé de travailler.
 
-Exemples typiques : modèle de domaine, sécurité et autorisation, gestion des erreurs, journalisation et observabilité, persistance, transactions, internationalisation, tests.
+Exemples typiques : modèle de domaine, sécurité et autorisation, gestion des erreurs, logs et observabilité, persistance, transactions, internationalisation, tests.
 
-*Pour un système agentique*, c'est ici qu'on documente : la gestion du contexte et de la mémoire des agents, les garde-fous (validation des entrées, contrôle des sorties), l'approbation humaine, l'évaluation continue, la protection contre l'injection de prompt.
+*Pour un système agentique*, c'est ici qu'on documente : la gestion du contexte et de la mémoire des agents, les guardrails (validation des entrées, contrôle des sorties), l'approval humaine, l'évaluation continue, la protection contre la prompt injection.
 
 ### Section 9 · Décisions d'architecture
 
@@ -160,9 +141,9 @@ Les problèmes connus, classés par priorité, avec les mesures prévues. C'est 
 
 ### Section 12 · Glossaire
 
-Les termes métier et techniques, avec leur définition. Dans le voyage : PNR, NDC, servicing, look-to-book. Dans l'agentique : outil, harnais, garde-fou, LLM-as-judge. Un glossaire évite des réunions entières de malentendus.
+Les termes métier et techniques, avec leur définition. Dans le voyage : PNR, NDC, servicing, look-to-book. Dans l'agentique : outil, harness, guardrail, LLM-as-judge. Un glossaire évite des réunions entières de malentendus.
 
-## 3. Comment s'en servir sans se noyer
+## Comment s'en servir sans se noyer
 
 Les auteurs mettent eux-mêmes en garde contre les « zombies du modèle » : prendre arc42 pour un formulaire et remplir chaque case. Quelques règles pratiques :
 
@@ -177,7 +158,7 @@ Les auteurs mettent eux-mêmes en garde contre les « zombies du modèle » : pr
 
 Le volume visé par les auteurs est souvent de **quelques dizaines de pages**, pas de centaines.
 
-## 4. La documentation comme du code
+## La documentation comme du code
 
 arc42 est publié en AsciiDoc et en Markdown, et se prête très bien à l'approche *docs-as-code* :
 
@@ -200,7 +181,7 @@ docs/architecture/
 ├── 08-concepts/
 │   ├── securite.md
 │   ├── observabilite.md
-│   └── garde-fous-agents.md
+│   └── guardrails-agents.md
 ├── 09-decisions/
 │   ├── index.md
 │   ├── adr-001-agent-ou-workflow.md
@@ -214,7 +195,7 @@ docs/architecture/
 
 Le projet ne génère plus de fichiers pour Confluence. Il recommande de publier depuis AsciiDoc avec docToolchain, qui sait aussi pousser vers Confluence.
 
-## 5. arc42, C4, TOGAF : qui fait quoi
+## arc42, C4, TOGAF : qui fait quoi
 
 Les trois sont souvent cités ensemble. Ils ne jouent pas au même niveau.
 
@@ -222,20 +203,17 @@ Les trois sont souvent cités ensemble. Ils ne jouent pas au même niveau.
 |---|---|---|---|
 | Nature | Méthode et cadre d'architecture d'entreprise | Modèle de document | Méthode de diagrammes |
 | Périmètre | L'entreprise, plusieurs années | Un système | Un système, ou un paysage |
-| Répond à | Comment conduire la transformation du SI ? | Où ranger chaque information sur mon architecture ? | Comment dessiner mon architecture à chaque niveau ? |
+| Répond à | Comment conduire la transformation du SI ? | Où ranger chaque information sur une architecture ? | Comment dessiner une architecture à chaque niveau ? |
 | Livrable | Vision, cible, feuille de route, gouvernance | Un dossier d'architecture | Des diagrammes |
 | Utilisateur principal | Architecte d'entreprise | Architecte solution, équipe | Architecte solution, développeurs |
 
 La combinaison la plus courante pour un architecte solution :
 
-```mermaid
-flowchart LR
-    T["TOGAF<br/>principes, cible, contraintes"] -->|alimente la section 2| A["Dossier arc42"]
-    C["Diagrammes C4"] -->|"remplissent les sections 3, 5, 6, 7"| A
-    R["ADR"] -->|remplissent la section 9| A
-```
+[![TOGAF alimente la section 2 du dossier arc42, les diagrammes C4 remplissent les sections 3, 5, 6 et 7, les ADR la section 9](/img/schemas/fond-arc42-combinaison.drawio.svg)](pathname:///img/schemas/fond-arc42-combinaison.drawio.svg)
 
-## 6. Et pour l'IA agentique ?
+*Chaque source alimente des sections précises du dossier arc42.*
+
+## Et pour l'IA agentique ?
 
 arc42 n'a besoin d'aucune section nouvelle pour un système à base d'agents, mais certaines prennent plus de poids.
 
@@ -243,13 +221,15 @@ arc42 n'a besoin d'aucune section nouvelle pour un système à base d'agents, ma
 |---|---|
 | **1 · Objectifs** | La part d'autonomie acceptée : ce que l'agent peut faire seul, ce qui exige un humain |
 | **2 · Contraintes** | Règlement européen sur l'IA, résidence des données, fournisseurs de modèles autorisés |
-| **3 · Contexte** | Le fournisseur de modèle comme système externe ; les serveurs MCP et les agents partenaires (A2A) |
-| **6 · Exécution** | La boucle d'agent, les validations humaines, les reprises après échec |
-| **8 · Concepts** | Gestion du contexte, garde-fous, autorisation des outils, évaluations, observabilité des traces |
+| **3 · Contexte** | Le fournisseur de modèle comme système externe ; les MCP servers et les agents partenaires (A2A) |
+| **6 · Exécution** | La boucle d'agent, les approvals humaines, les reprises après échec |
+| **8 · Concepts** | Gestion du contexte, guardrails, autorisation des outils, évaluations, observabilité des traces |
 | **10 · Qualité** | Des scénarios mesurables sur l'exactitude, le taux d'hallucination, le coût par tâche |
-| **11 · Risques** | Injection de prompt, dérive du modèle, coût incontrôlé, dépendance à un fournisseur |
+| **11 · Risques** | Prompt injection, dérive du modèle, coût incontrôlé, dépendance à un fournisseur |
 
-Pour EIMP, c'est la structure du dossier du portfolio : arc42 en Markdown dans le dépôt, diagrammes C4 en Structurizr, et les 8 à 12 ADR prévus dans la section 9.
+### Application : une migration TIBCO vers Spring Boot et Kafka
+
+Pour un projet de migration TIBCO vers Spring Boot et Kafka outillé par des agents, une structure type tient en trois choix : arc42 en Markdown dans le dépôt, diagrammes C4 en Structurizr, et 8 à 12 ADR indexés dans la section 9.
 
 ---
 
@@ -267,14 +247,14 @@ Pour EIMP, c'est la structure du dossier du portfolio : arc42 en Markdown dans l
 2. Quelle différence entre la stratégie de solution (section 4) et les décisions d'architecture (section 9) ?
 3. Donnez un exemple de scénario de qualité mesurable pour un assistant IA.
 4. Comment évitez-vous que la documentation d'architecture devienne obsolète ?
-5. Où placeriez-vous la description des garde-fous d'un agent dans un dossier arc42 ?
+5. Où placeriez-vous la description des guardrails d'un agent dans un dossier arc42 ?
 
 ## Exercice (1 h)
 
-Créer le squelette du dossier arc42 d'EIMP dans le dépôt du portfolio :
+Créer le squelette du dossier arc42 d'un projet de migration TIBCO vers Spring Boot et Kafka, dans le dépôt du projet :
 
 1. section 1 : trois à cinq objectifs de qualité classés ;
-2. section 3 : le contexte (diagramme C4 de l'[article précédent](modele-c4.md)) et le tableau des interfaces ;
+2. section 3 : le contexte (diagramme C4, voir [Le modèle C4 en profondeur](modele-c4.md)) et le tableau des interfaces ;
 3. section 10 : quatre scénarios de qualité mesurables ;
 4. section 11 : les trois principaux risques.
 

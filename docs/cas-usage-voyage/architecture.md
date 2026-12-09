@@ -56,6 +56,8 @@ Chaque ADR suit le même plan : contexte, décision, options, avantages et incon
 
 ## Voir aussi
 
+- [Portfolio](../portfolio/index.md) : les ADR du cas voyage.
+- [Patterns multi-agent](../fondamentaux/patterns-multi-agent.md).
 - [Vue d'ensemble du cas d'usage](./index.md)
 - [Booking saga](./booking-saga.md)
 - [Sécurité et délégation](./securite.md)

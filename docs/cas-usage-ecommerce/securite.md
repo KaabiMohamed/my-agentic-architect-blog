@@ -53,6 +53,8 @@ Le token de l'agent est échangé (token exchange) contre un token court par bac
 
 ## Voir aussi
 
+- [Prompt injection et exfiltration](../securite-identite/prompt-injection.md).
+- [Threat model voyage](../portfolio/threat-model-voyage.md) : la même démarche sur le cas voyage.
 - [Sécurité et délégation du cas voyage](../cas-usage-voyage/securite.md)
 - [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md)
 - [mTLS](../securite-identite/mtls.md)

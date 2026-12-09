@@ -231,6 +231,7 @@ L'assistant ne promet donc jamais une réponse humaine en temps réel : le messa
 
 ## Voir aussi
 
+- [Prompt injection et exfiltration](prompt-injection.md).
 - [Le LLM propose, le code décide](../fondamentaux/llm-propose-code-decide.md)
 - [Assistant de pré-consultation : sécurité](../cas-usage-pre-consultation/securite.md)
 - [Assistant de pré-consultation : exigences](../cas-usage-pre-consultation/exigences.md)

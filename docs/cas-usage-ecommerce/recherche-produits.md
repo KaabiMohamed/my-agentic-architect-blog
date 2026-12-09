@@ -131,6 +131,8 @@ Avant la production, un jeu de demandes réelles (avec la recherche attendue pou
 
 ## Voir aussi
 
+- [Context engineering et RAG](../fondamentaux/rag-context-engineering.md).
+- [Evals et LLM-as-judge](../fiabilite-evals/evals-llm-as-judge.md).
 - [IA généraliste ou agent dédié](../fondamentaux/generaliste-ou-agent-dedie.md) : qui pilote la conversation, et ce que ça change pour le guidage.
 - [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) : le contrat complet de `search_products`.
 - [Checkout saga](checkout-saga.md) : la suite du parcours, du panier à la commande.

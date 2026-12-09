@@ -144,6 +144,8 @@ Résultat visé : un agent dont les échecs sont reproductibles, auditables et c
 
 ## Voir aussi
 
+- [Evals et LLM-as-judge](evals-llm-as-judge.md).
+- [Observabilité des agents](observabilite-agents.md).
 - [Agent loop et harness](../fondamentaux/agent-loop-et-harness.md)
 - [Booking saga](../cas-usage-voyage/booking-saga.md)
 

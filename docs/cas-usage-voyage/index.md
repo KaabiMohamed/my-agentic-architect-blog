@@ -60,6 +60,7 @@ La lecture d'abord (search, pricing), les opérations engageantes ensuite.
 
 ## Voir aussi
 
+- [Portfolio](../portfolio/index.md) : ADR, threat model et PoC du cas voyage.
 - [Architecture C4](./architecture.md)
 - [Booking saga](./booking-saga.md)
 - [Sécurité et délégation](./securite.md)

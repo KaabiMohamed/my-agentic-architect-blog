@@ -32,6 +32,10 @@ La sécurité des agents externes repose sur des identités distinctes et une au
 
 ## Voir aussi
 
+- [Threat model voyage](../portfolio/threat-model-voyage.md).
+- [Identité des agents et délégation](../securite-identite/identite-agents-delegation.md).
+- [Prompt injection et exfiltration](../securite-identite/prompt-injection.md).
+- [Sécurité et autorisation MCP](../securite-identite/mcp-authorization.md).
 - [Vue d'ensemble du cas d'usage](./index.md)
 - [Architecture C4](./architecture.md)
 - [Booking saga](./booking-saga.md)

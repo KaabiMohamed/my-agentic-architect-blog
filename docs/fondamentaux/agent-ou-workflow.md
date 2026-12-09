@@ -108,6 +108,8 @@ La limite d'environ 100 Ko côté ChatGPT est rapportée par des développeurs, 
 
 ## Voir aussi
 
+- [ADR-001 : agent ou workflow](../portfolio/adr-001-agent-ou-workflow.md), appliqué au cas voyage.
+- [Patterns multi-agent](patterns-multi-agent.md).
 - [Agent loop et harness](./agent-loop-et-harness.md)
 - [Sessions et subagents](./sessions-et-subagents.md)
 - [Carte des sujets](../parcours/carte-des-sujets.md) : agent contre workflow (sujet 4), MCP (sujet 9)
