@@ -1,0 +1,20 @@
+# Un seul jar, trois rôles : le profil Spring choisit le service (booking, pricing, notification).
+spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    consumer:
+      group-id: notification
+      auto-offset-reset: earliest
+logging:
+  pattern:
+    level: "%5p"
+---
+spring.config.activate.on-profile: booking
+server.port: 8081
+app.pricing-url: ${PRICING_URL:http://localhost:8082}
+---
+spring.config.activate.on-profile: pricing
+server.port: 8082
+---
+spring.config.activate.on-profile: notification
+server.port: 8083
