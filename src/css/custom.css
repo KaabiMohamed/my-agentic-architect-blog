@@ -283,3 +283,23 @@ pre code {
   font-size: 0.8rem;
   color: var(--site-muted);
 }
+
+/* Signature sous chaque fiche : le nom, puis la co-écriture avec l'IA en petit */
+.coecriture-ia {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  margin-top: 2.5rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed var(--site-border);
+}
+.coecriture-ia__auteur {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--site-ink);
+}
+.coecriture-ia__mention {
+  font-family: var(--ifm-font-family-monospace);
+  font-size: 0.75rem;
+  color: var(--site-muted);
+}

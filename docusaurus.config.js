@@ -23,6 +23,11 @@ const config = {
 
   onBrokenLinks: 'throw',
 
+  customFields: {
+    // Modèle d'IA affiché sous chaque fiche ; une fiche peut le préciser avec `modele_ia` en front matter.
+    modeleIaParDefaut: 'Claude (Anthropic)',
+  },
+
   i18n: {
     defaultLocale: 'fr',
     locales: ['fr'],
@@ -178,7 +183,7 @@ const config = {
             items: [{label: 'GitHub', href: 'https://github.com/KaabiMohamed'}],
           },
         ],
-        copyright: `© ${new Date().getFullYear()} Mohamed Kaabi`,
+        copyright: `© ${new Date().getFullYear()} Mohamed Kaabi · contenu co-écrit avec Claude (Anthropic)`,
       },
       prism: {
         theme: prismThemes.github,
