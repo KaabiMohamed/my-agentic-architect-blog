@@ -13,9 +13,10 @@ export default function FooterWrapper(props) {
   const modele = frontMatter.modele_ia || siteConfig.customFields.modeleIaParDefaut;
   return (
     <>
-      <p className="coecriture-ia">
-        Rédigé par Mohamed Kaabi, co-écrit avec l'IA · modèle : <strong>{modele}</strong>
-      </p>
+      <div className="coecriture-ia">
+        <span className="coecriture-ia__auteur">Mohamed Kaabi</span>
+        <small className="coecriture-ia__mention">co-écrit avec l'IA · {modele}</small>
+      </div>
       <Footer {...props} />
     </>
   );

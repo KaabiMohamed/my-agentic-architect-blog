@@ -1,8 +1,5 @@
 mohamed:
   name: Mohamed Kaabi
+  title: co-écrit avec l'IA · Claude (Anthropic)
   url: https://github.com/KaabiMohamed
   image_url: https://github.com/KaabiMohamed.png
-claude:
-  name: Claude (Anthropic)
-  title: co-écriture IA
-  url: https://www.anthropic.com/claude
