@@ -1,0 +1,15 @@
+# Backend d'observabilité tout-en-un (Grafana, Tempo, Loki, Prometheus, Pyroscope, Collector OTel)
+# et un broker Kafka en mode KRaft. Les trois services Java tournent sur la machine hôte (lancer.sh).
+services:
+  lgtm:
+    image: grafana/otel-lgtm:0.42.0
+    container_name: lgtm
+    ports:
+      - "3000:3000"   # Grafana
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+  kafka:
+    image: apache/kafka:3.9.1
+    container_name: kafka
+    ports:
+      - "9092:9092"

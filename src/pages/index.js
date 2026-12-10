@@ -15,7 +15,7 @@ const SECTIONS = [
       {titre: 'Protocoles', lien: '/docs/protocoles', texte: 'Tool contracts agent-ready pour MCP, intégration d’un MCP server, A2A.'},
       {titre: 'Sécurité et identité', lien: '/docs/securite-identite', texte: 'mTLS, OAuth2 et token exchange, prompt injection, autorisation MCP, gouvernance et audit.'},
       {titre: 'Intégration et événements', lien: '/docs/integration', texte: 'Agents sur Kafka et les systèmes existants, exécution durable avec Temporal.'},
-      {titre: 'Fiabilité et evals', lien: '/docs/fiabilite-evals', texte: 'Deterministic simulation testing, evals et LLM-as-judge, observabilité des agents.'},
+      {titre: 'Fiabilité et evals', lien: '/docs/fiabilite-evals', texte: 'Deterministic simulation testing, evals et LLM-as-judge, OpenTelemetry et observabilité des agents.'},
       {titre: 'Articles de fond', lien: '/docs/articles-de-fond', texte: 'TOGAF, le modèle C4 et arc42 en profondeur.'},
     ],
   },

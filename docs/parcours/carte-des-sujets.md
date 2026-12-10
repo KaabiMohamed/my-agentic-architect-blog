@@ -28,7 +28,7 @@ Diagnostic (10-11 déc.) : noter chaque sujet de 0 à 3, puis choisir l'ordre de
 | 12 | 01/12 | Durable execution avec Temporal |  | [Exécution durable avec Temporal](../integration/execution-durable-temporal.md) · [ADR-004](../portfolio/adr-004-orchestration-durable.md) |
 | 13 | 02/12 | Agents avec Kafka et intégration legacy |  | [Agents et Kafka](../integration/agents-kafka.md) |
 | 14 | 03/12 | Evals : jeux de test, LLM-as-judge |  | [Evals et LLM-as-judge](../fiabilite-evals/evals-llm-as-judge.md) · [DST](../fiabilite-evals/deterministic-simulation-testing.md) · [Evals par personas simulés](../fiabilite-evals/evals-personas-simules.md) |
-| 15 | 04/12 | Observabilité : traces, coût, latence |  | [Observabilité des agents](../fiabilite-evals/observabilite-agents.md) · [Du pilote à la production](../veille/agents-pilote-production.md) |
+| 15 | 04/12 | Observabilité : traces, coût, latence |  | [OpenTelemetry](../fiabilite-evals/opentelemetry.md) · [Observabilité des agents](../fiabilite-evals/observabilite-agents.md) · [Du pilote à la production](../veille/agents-pilote-production.md) |
 | 16 | 07/12 | Prompt injection et exfiltration de données |  | [Prompt injection et exfiltration](../securite-identite/prompt-injection.md) · [Threat model voyage](../portfolio/threat-model-voyage.md) · [Guardrails et escalade](../securite-identite/guardrails-et-escalade.md) |
 | 17 | 08/12 | Identité des agents : OAuth2, permissions déléguées |  | [Identité des agents et délégation](../securite-identite/identite-agents-delegation.md) · [mTLS](../securite-identite/mtls.md) |
 | 18 | 09/12 | Gouvernance, audit et multi-tenancy |  | [Gouvernance, audit et multi-tenancy](../securite-identite/gouvernance-audit-multitenancy.md) |
