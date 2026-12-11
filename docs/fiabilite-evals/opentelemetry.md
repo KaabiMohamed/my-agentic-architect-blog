@@ -65,7 +65,7 @@ Une **trace** est un arbre de **spans**. Un span représente une opération chro
 | attribut | paire clé-valeur portée par un span, une métrique ou un log |
 | span link | lien vers un span d'une autre trace, utilisé quand une opération a plusieurs causes (un batch de messages) |
 | exemplar | référence, portée par un point de métrique, vers une trace représentative |
-| semantic conventions | les noms standard des attributs et des spans (`http.request.method`, `db.system`, `messaging.system`, `gen_ai.request.model`…) |
+| semantic conventions | les noms standard des attributs et des spans (`http.request.method`, `db.system`, `messaging.system`, `gen_ai.request.model`…) ; les conventions GenAI sont détaillées dans [Observabilité des agents](./observabilite-agents.md#opentelemetry-et-les-conventions-genai) |
 
 ### Span, attribut ou événement
 
@@ -434,7 +434,7 @@ La partie propre aux appels de modèle et aux tool calls (spans `chat` et `execu
 
 ## Voir aussi
 
-- [Observabilité des agents](./observabilite-agents.md) : conventions GenAI, tokens, coût par tâche, SLO d'un système agentique.
+- [Observabilité des agents](./observabilite-agents.md) : ce que cette page devient pour un agent : spans d'un tour, conventions GenAI, tokens, TTFT, coût par tâche, PII dans le contenu des échanges, échantillonnage et SLO d'un système agentique.
 - [Agents et Kafka](../integration/agents-kafka.md) : headers, outbox et audit dans une architecture événementielle.
 - [Exécution durable avec Temporal](../integration/execution-durable-temporal.md) : tracer les étapes d'une saga.
 - [Intégration d'un MCP server](../protocoles/integration-mcp-server.md) : une seule trace de l'appel MCP au backend.

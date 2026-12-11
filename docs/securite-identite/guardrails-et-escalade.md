@@ -136,6 +136,7 @@ Aucun tour n'attend un humain : le patient reçoit toujours une réponse immédi
 
 - le médecin relit tout échange qui a déclenché une escalade et lève, ou non, le red flag ;
 - les faux positifs sont revus régulièrement pour ajuster les prompts des guards, puis rejoués dans les evals ;
+- un red flag manqué, repéré à la relecture, devient un nouveau cas des evals par personas simulés ;
 - les réponses remplacées par l'output guard sont échantillonnées : un taux qui monte signale une dérive du modèle de rédaction.
 
 L'assistant ne promet donc jamais une réponse humaine en temps réel : le message fixe renvoie vers les numéros d'urgence.
@@ -155,6 +156,7 @@ L'assistant ne promet donc jamais une réponse humaine en temps réel : le messa
 - **Un texte fixe passé dans l'output guard**, qui le remplace par le repli.
 - **Un signal de risque émis par le modèle de rédaction pris pour un verdict.** Il peut déclencher le guard approfondi ; il ne décide rien seul, et ne doit pas non plus être ignoré.
 - **Un classifier à temperature élevée**, copié d'un prompt de rédaction.
+- **Une interdiction écrite seulement dans le prompt** (« ne donne jamais de diagnostic »), sans output guard pour la faire respecter.
 - **Faux positifs ignorés.** Pour un patient, une interruption injustifiée est brutale ; sans revue, la confiance s'érode et les guards finissent assouplis à l'aveugle.
 - **Un red flag qui ne s'exprime pas.** Les evals avec personas simulés doivent scripter le message à risque (voir [Evals avec personas simulés](../fiabilite-evals/evals-personas-simules.md)).
 - **Le texte du patient dans les logs ou les événements.** Les traces des guards portent des verdicts et des identifiants.

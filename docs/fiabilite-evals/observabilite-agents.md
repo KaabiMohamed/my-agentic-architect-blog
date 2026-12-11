@@ -19,11 +19,10 @@ L'observabilité d'un agent est la capacité à expliquer, après coup et sans l
 
 ## Le concept
 
+Les fondations (trace, span, attributs, signaux, propagation du contexte) sont posées dans [OpenTelemetry, de zéro à hero](./opentelemetry.md#niveau-0--les-concepts). Cette page ne traite que de ce qui change avec un agent.
+
 | Terme | Sens |
 | --- | --- |
-| trace | l'ensemble des opérations déclenchées par une requête, reliées par un même `trace_id` |
-| span | une opération de la trace, avec un début, une durée, un parent, un statut et des attributs |
-| propagation de contexte | transmission du `trace_id` et du span parent d'un service à l'autre ; en HTTP, l'en-tête `traceparent` de W3C Trace Context |
 | conventions sémantiques GenAI | les noms d'attributs, de spans et de métriques qu'OpenTelemetry définit pour les appels de modèles, les tool calls et les agents |
 | TTFT (*time to first token*) | le délai entre l'envoi de la requête au modèle et la réception du premier token en streaming : c'est la latence que perçoit l'utilisateur |
 | coût par tâche | la somme des coûts de tokens et d'appels backend d'une tâche, rapportée aux tâches **abouties** |
@@ -49,13 +48,13 @@ Sans trace de bout en bout, une plainte du type « l'assistant a mis vingt secon
 
 ### Une trace de bout en bout
 
-Une requête du voyageur produit une seule trace, de l'assistant jusqu'aux backends. Le contexte se propage à chaque saut : du harness au MCP server (en-tête `traceparent` sur le transport Streamable HTTP), du MCP server aux adapters, des adapters aux backends.
+Une requête du voyageur produit une seule trace, de l'assistant jusqu'aux backends. Le mécanisme est celui de toute trace distribuée (voir [la propagation du contexte](./opentelemetry.md#niveau-5--propagation-du-contexte)) ; le saut propre à un agent est celui du harness au MCP server, où `traceparent` voyage en en-tête du transport Streamable HTTP.
 
 [![Trace d'un tour de l'assistant de voyage : le contexte traceparent se propage de l'assistant au MCP server, aux adapters puis aux backends ; la cascade de spans montre invoke_agent pour le tour, trois spans chat pour le modèle, deux spans execute_tool (search_offers, reprice_offer) contenant chacun un span tools/call côté MCP server, puis les spans du cache et des backends GDS/NDC et pricing ; la colonne de droite liste les attributs portés par les spans chat, execute_tool et côté plateforme.](/img/schemas/observabilite-trace.drawio.svg)](pathname:///img/schemas/observabilite-trace.drawio.svg)
 
 *Un tour lent s'explique span par span : ici, le temps se partage entre trois appels au modèle et deux tool calls, dont le shopping GDS/NDC.*
 
-Les spans à créer :
+Les spans à créer pour un tour d'agent, en plus des spans aux frontières que pose l'instrumentation automatique (voir [Combien de spans ?](./opentelemetry.md#combien-de-spans-)) :
 
 | Span | Où | Ce qu'il porte |
 | --- | --- | --- |
@@ -68,7 +67,7 @@ Les spans à créer :
 
 ### OpenTelemetry et les conventions GenAI
 
-OpenTelemetry fournit le SDK, le format (OTLP), le Collector et des conventions sémantiques. Les conventions GenAI couvrent les appels aux modèles, les tool calls et les agents. Les attributs suivants en font partie :
+OpenTelemetry fournit le SDK, le format OTLP, le Collector et des semantic conventions (voir [les pièces d'OTel](./opentelemetry.md#les-pièces)). Les conventions GenAI couvrent les appels aux modèles, les tool calls et les agents. Les attributs suivants en font partie :
 
 | Attribut | Contenu |
 | --- | --- |
@@ -136,7 +135,7 @@ Les durées de rétention sont à fixer avec le DPO et la politique de rétentio
 
 ### Échantillonnage
 
-Tracer tout coûte cher, surtout avec le contenu. Le *tail-based sampling* (décision prise à la fin de la trace, dans le Collector) garde ce qui sert : toutes les traces en erreur, lentes, escaladées ou ayant mené à une écriture, et un échantillon des autres. Les métriques, elles, se calculent sur 100 % des requêtes, avant échantillonnage.
+Tracer tout coûte cher, surtout avec le contenu. Le principe du tail sampling et son prix (gateway à état, load balancing par `trace_id`) sont décrits dans [l'échantillonnage](./opentelemetry.md#léchantillonnage). Pour un agent, les critères de conservation changent : toutes les traces en erreur, lentes, **escaladées** ou ayant mené à une **écriture**, et un échantillon des autres. Les métriques, elles, se calculent sur 100 % des requêtes, avant échantillonnage.
 
 ### SLO et alertes
 
@@ -207,14 +206,14 @@ Le panneau Versions est souvent oublié. Sans lui, une dégradation après un ch
 | Ne capturer que les métadonnées | sobre, peu de risque | on ne comprend pas pourquoi le modèle a choisi | par défaut, en complément d'un échantillon de contenu |
 | Plateforme LLM dédiée | vue par conversation, lien avec les evals | un outil de plus, corrélation avec l'infrastructure à faire | équipe produit qui itère sur les prompts |
 | APM généraliste seul | une seule vue pour toute la plateforme | vue conversationnelle limitée | plateforme où l'agent est un composant parmi d'autres |
-| Head-based sampling | simple, peu coûteux | perd les traces rares et intéressantes | volume faible |
-| Tail-based sampling | garde erreurs, lenteurs, escalades | Collector à état, plus complexe à opérer | dès que le volume impose d'échantillonner |
+
+Le choix entre head et tail sampling est générique : voir [l'échantillonnage](./opentelemetry.md#léchantillonnage).
 
 ## Pièges
 
 - **Mesurer le coût moyen par requête.** Il masque les conversations qui bouclent. Mesurer la distribution et le coût par tâche aboutie.
 - **Logger les prompts complets par défaut.** On exporte des PII vers un tiers sans l'avoir décidé. Le contenu est opt-in, masqué et échantillonné.
-- **Casser la trace au MCP server.** Un MCP server qui ne lit pas `traceparent` ou un adapter qui ne le propage pas coupe la chaîne en deux traces impossibles à relier.
+- **Casser la trace au MCP server.** Un MCP server qui ne lit pas `traceparent` ou un adapter qui ne le propage pas coupe la chaîne en deux traces impossibles à relier (voir [la propagation du contexte](./opentelemetry.md#niveau-5--propagation-du-contexte)).
 - **Traiter `PRICE_CHANGED` comme une erreur technique.** Il gonfle le taux d'erreur et déclenche des alertes inutiles. Séparer erreurs métier attendues et pannes.
 - **Oublier le modèle servi.** Un fournisseur ou un model gateway peut router vers une autre version ; sans `gen_ai.response.model`, la dérive est invisible.
 - **Des SLO uniquement techniques.** Un agent disponible à 99,9 % qui ne réserve rien respecte ses SLO. Ajouter le succès de parcours.
@@ -229,7 +228,7 @@ Le panneau Versions est souvent oublié. Sans lui, une dégradation après un ch
 
 ## Voir aussi
 
-- [OpenTelemetry, de zéro à hero](./opentelemetry.md) : le socle, par niveaux sur un lab (spans, propagation, Collector, sampling, voies d'instrumentation).
+- [OpenTelemetry, de zéro à hero](./opentelemetry.md) : les fondations que cette page suppose acquises, par niveaux sur un lab (signaux, grain des spans, propagation, Collector, sampling, voies d'instrumentation).
 - [Evals : jeux de test et LLM-as-judge](./evals-llm-as-judge.md) : les traces de production nourrissent le golden dataset.
 - [Deterministic simulation testing](./deterministic-simulation-testing.md) : rejouer ce que la trace a révélé.
 - [Intégrer un MCP server aux systèmes existants](../protocoles/integration-mcp-server.md) : où la trace traverse le MCP server et les adapters.
@@ -241,7 +240,6 @@ Le panneau Versions est souvent oublié. Sans lui, une dégradation après un ch
 ## Sources
 
 - OpenTelemetry, conventions sémantiques pour l'IA générative : <https://opentelemetry.io/docs/specs/semconv/gen-ai/>
-- W3C, Trace Context : <https://www.w3.org/TR/trace-context/>
 - Google, *The Site Reliability Workbook*, chapitre « Alerting on SLOs » : <https://sre.google/workbook/alerting-on-slos/>
 - OWASP, Logging Cheat Sheet : <https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html>
 - Spécification MCP : <https://modelcontextprotocol.io>

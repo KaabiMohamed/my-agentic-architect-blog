@@ -52,20 +52,11 @@ Les vues C4 de l'assistant de pré-consultation, le graphe d'un tour, le découp
 
 ## Le graphe d'un tour
 
-[![Graphe LangGraph d'un tour : input_guard, puis extract_slots, apply_turn (validation par le code), write_reply et reply_guard ; un red flag ou une panne de guard mène à escalate et à un message fixe ; une réponse non conforme est remplacée par une réponse de repli fixe](/img/schemas/preconsult-graphe-tour.drawio.svg)](pathname:///img/schemas/preconsult-graphe-tour.drawio.svg)
+Dans le runtime d'agents, chaque message du patient traverse une fois un petit graphe d'états. Le modèle y propose des slots et un texte ; le code valide, fait progresser l'étape et décide de l'escalade. Les nœuds, les branches et l'état sont détaillés dans [State graphs](../fondamentaux/state-graphs-langgraph.md#le-graphe-dun-tour).
 
-*Un tour : le modèle propose (slots, texte), le code valide et décide.*
+[![Graphe d'un tour dans le runtime d'agents : input_guard, puis extract_slots, apply_turn (validation par le code), write_reply et reply_guard ; un red flag ou une panne de guard mène à escalate et à un message fixe ; une réponse non conforme est remplacée par une réponse de repli fixe](/img/schemas/preconsult-graphe-tour.drawio.svg)](pathname:///img/schemas/preconsult-graphe-tour.drawio.svg)
 
-| Nœud | Nature | Ce qu'il fait |
-| --- | --- | --- |
-| `input_guard` | Modèle (classifier, temperature 0) | Rend `none`, `ambiguous` ou `red_flag`. Si `ambiguous`, un guard approfondi tranche. Panne = `red_flag`. |
-| `escalate` | Code | Suspend le parcours, affiche le message fixe, émet `red_flag.detected`. |
-| `extract_slots` | Modèle (structured output) | Propose des slots, chacun avec sa citation. Ne rédige rien. |
-| `apply_turn` | Code | `validate_slots` : vérifie les preuves, applique les invariants, fait progresser l'étape. |
-| `write_reply` | Modèle | Rédige la réponse à partir de la décision du code (étape, slots manquants). |
-| `reply_guard` | Modèle et règles | Refuse diagnostic, traitement, posologie, promesse ; sinon réponse de repli fixe. |
-
-L'état du graphe est typé ; le checkpointer PostgreSQL garde un thread par pré-consultation. Voir [State graphs](../fondamentaux/state-graphs-langgraph.md).
+*Le graphe d'un tour, au cœur du runtime d'agents : un thread par pré-consultation, journalisé dans PostgreSQL.*
 
 ## Ports et adaptateurs
 

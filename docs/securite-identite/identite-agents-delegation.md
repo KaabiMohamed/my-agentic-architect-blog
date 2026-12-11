@@ -45,14 +45,37 @@ La workload identity répond à « quel code tourne ici ». Elle ne dit rien de 
 | --- | --- |
 | OAuth 2.0 / 2.1 | cadre d'autorisation déléguée. OAuth 2.1, en cours de standardisation à l'IETF, consolide les bonnes pratiques : PKCE obligatoire, plus de flux implicite ni de mot de passe transmis au client. |
 | OIDC | couche d'identité au-dessus d'OAuth. L'**ID token** est destiné au client ; il n'est jamais présenté à une API. |
+| Rôles | l'**authorization server** (l'identity provider) authentifie l'utilisateur, recueille le consentement et émet les tokens ; le **resource server** (l'API) valide les tokens et n'en émet jamais ; le **client** obtient le token et le présente. |
+| Client public ou confidentiel | un client confidentiel (un backend) garde un secret ; un client public (application de bureau, CLI, application mobile) ne le peut pas. |
+| Authorization code + PKCE | flux standard quand un utilisateur est en jeu : le client reçoit un code à usage unique, puis l'échange contre un token. PKCE (RFC 7636) lie la demande initiale à cet échange : un code intercepté est inutilisable. Obligatoire en OAuth 2.1, indispensable pour un client public. |
+| Métadonnées de l'authorization server | document publié par l'authorization server (RFC 8414) : endpoints `authorize` et `token`, méthodes supportées. Le client s'y configure sans réglage manuel. |
 | Scope | ce que le token permet : `trips.read`, `trips.book`. Un scope par outil ou par capacité. |
-| Audience (`aud`) | le service qui doit accepter le token. Le paramètre `resource` (RFC 8707) la demande explicitement. |
+| Audience (`aud`) | le service qui doit accepter le token (claim JWT, RFC 7519). Le client la demande explicitement par un **resource indicator**, le paramètre `resource` (RFC 8707) : l'URI de la ressource devient l'audience du token. |
+| Refresh token | token de longue durée qui permet au client d'obtenir de nouveaux access tokens sans redemander le consentement. Il reste chez le client. |
 | Consentement | l'accord de l'utilisateur pour un client et des scopes ; il se donne à l'identity provider, pas dans la conversation. |
 | Short-lived token | token de quelques minutes : une fuite a une portée limitée dans le temps. Durée à calibrer selon la latence des parcours. |
 | Token exchange (RFC 8693) | échange d'un token contre un autre, plus étroit, auprès d'un Security Token Service (STS). |
 | `act` | claim qui identifie l'acteur courant ; des `act` imbriqués gardent la trace des acteurs précédents. |
 | `may_act` | claim d'un token d'utilisateur qui désigne qui a le droit d'agir en son nom. |
 | CIBA | flux OpenID où le client demande une authentification ou un accord, et l'utilisateur répond sur un autre appareil. |
+
+### Valider un access token
+
+Un resource server vérifie chaque token, à chaque requête. Le token voyage dans le header `Authorization: Bearer`, jamais dans l'URL : une URL finit dans les logs, l'historique et les proxies.
+
+| Contrôle | Ce qu'il écarte | Réponse en cas d'échec |
+| --- | --- | --- |
+| Signature et émetteur (`iss`), via les clés publiées (JWKS) de l'authorization server, ou introspection pour un token opaque | token forgé, token d'un autre identity provider | `401` |
+| Expiration (`exp`) | token périmé ou rejoué tardivement | `401` |
+| Audience (`aud`) égale à l'URI du service | token émis pour un autre service | `401` |
+| Scope requis par l'opération appelée | droit non accordé | `403`, `insufficient_scope` |
+
+Le contrôle d'audience est celui qu'on oublie le plus. Sans lui, n'importe quel token valide du même identity provider ouvre le service.
+
+| Format du token | Compromis | Quand |
+| --- | --- | --- |
+| JWT validé localement, JWKS en cache | aucun appel à l'identity provider par requête ; un token reste valide jusqu'à son expiration, même révoqué | cas par défaut, avec des durées de vie courtes |
+| Token opaque et introspection | révocation immédiate ; un appel réseau par requête, ou un cache qui réintroduit un délai | révocation instantanée exigée, volume d'appels modéré |
 
 ## Le problème résolu
 
@@ -78,7 +101,7 @@ T1 porte `aud = https://mcp.voyage.example`, `sub = u-123`, `client_id = assista
 
 ### 2. Le token exchange au saut suivant
 
-Le MCP server valide T1 (signature, `iss`, `aud`, `exp`, scope de l'outil appelé). Pour appeler la Booking API, il n'envoie pas T1 : il l'échange auprès du STS, en s'authentifiant avec sa propre identité.
+Le MCP server valide T1 (signature, `iss`, `aud`, `exp`, scope de l'outil appelé : voir [Valider un access token](#valider-un-access-token)). Pour appeler la Booking API, il n'envoie pas T1 : il l'échange auprès du STS, en s'authentifiant avec sa propre identité.
 
 | Paramètre | Rôle | Pourquoi |
 | --- | --- | --- |
@@ -150,7 +173,7 @@ Le scénario de référence du [cas d'usage voyage](../cas-usage-voyage/index.md
 Décisions et justifications :
 
 - **Un scope par outil** (voir [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md)) : un assistant qui n'a obtenu que `trips.read` peut chercher et revalider des prix, jamais réserver.
-- **Le MCP server est resource server pour T1 et client du STS pour T2** (voir [Intégrer un MCP server](../protocoles/integration-mcp-server.md)). La spécification MCP interdit de relayer au backend le token reçu du client (*token passthrough*).
+- **Le MCP server est resource server pour T1 et client du STS pour T2** (voir [Intégrer un MCP server](../protocoles/integration-mcp-server.md)). La spécification MCP interdit de relayer au backend le token reçu du client (*token passthrough*, voir [pourquoi](./mcp-authorization.md#pourquoi-le-token-passthrough-est-interdit)).
 - **`payments.charge` n'est jamais demandé au consentement initial.** Il n'apparaît qu'après une approval CIBA, dans un token de quelques minutes, lié au montant via `authorization_details`. Si le repricing change le prix, l'approval ne vaut plus.
 - **Voyageur d'entreprise et agence (TMC)** : un agent de l'agence peut agir pour plusieurs voyageurs. Le claim `may_act` du token du voyageur, ou la politique du STS, dit quel acteur est autorisé ; le token résultant porte le voyageur en `sub` et l'agent en `act`.
 - **Durées** : quelques minutes pour T2 et T3, à calibrer sur la durée réelle d'un tool call ; le MCP server peut mettre en cache un token échangé par couple (sujet, audience, scope) jusqu'à peu avant son expiration, pour ne pas solliciter le STS à chaque appel.
@@ -175,6 +198,7 @@ Le token exchange n'est pas gratuit : un aller-retour au STS par saut, un STS à
 ## Pièges
 
 - **Valider la signature mais pas l'audience.** Un token valide pour un autre service est alors accepté : c'est exactement ce que l'audience empêche.
+- **Mettre le token dans l'URL ou dans les logs.** Il fuit par les proxies, l'historique et les traces.
 - **Présenter l'ID token à une API.** Il atteste une authentification auprès du client ; il n'autorise rien.
 - **Des scopes larges « pour simplifier »** (`trips:*`). Un agent compromis hérite de tout. Un scope par capacité, et le droit d'écrire séparé du droit de lire.
 - **Un refresh token long donné à l'agent.** L'agent garde alors l'accès bien après la tâche. Préférer des tokens courts, re-dérivés à chaque mission.
@@ -207,6 +231,8 @@ Le token exchange n'est pas gratuit : un aller-retour au STS par saut, un STS à
 
 - RFC 8693, *OAuth 2.0 Token Exchange* : <https://www.rfc-editor.org/rfc/rfc8693>
 - RFC 8707, *Resource Indicators for OAuth 2.0* : <https://www.rfc-editor.org/rfc/rfc8707>
+- RFC 7636, *Proof Key for Code Exchange (PKCE)* : <https://www.rfc-editor.org/rfc/rfc7636>
+- RFC 8414, *OAuth 2.0 Authorization Server Metadata* : <https://www.rfc-editor.org/rfc/rfc8414>
 - RFC 9068, *JWT Profile for OAuth 2.0 Access Tokens* : <https://www.rfc-editor.org/rfc/rfc9068>
 - RFC 9700, *Best Current Practice for OAuth 2.0 Security* : <https://www.rfc-editor.org/rfc/rfc9700>
 - RFC 9396, *OAuth 2.0 Rich Authorization Requests* : <https://www.rfc-editor.org/rfc/rfc9396>
