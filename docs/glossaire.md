@@ -11,6 +11,7 @@ Les termes techniques restent en anglais sur ce site (voir les conventions de la
 ## A
 
 - **A2A (Agent2Agent)** : Protocole ouvert d'échange entre agents de systèmes différents : un agent publie une Agent Card qui décrit ses capacités, un autre lui délègue une tâche et en suit l'avancement. Voir [A2A](protocoles/a2a.md).
+- **ACP (Agentic Commerce Protocol)** : Protocole ouvert maintenu par OpenAI et Stripe qui standardise l'achat mené par un agent IA chez un marchand : checkout session (create, update, complete, cancel) et paiement délégué par un token à usage unique, borné par une allowance. Le marchand reste merchant of record. À ne pas confondre avec l'Agent Communication Protocol d'IBM, fusionné dans A2A. Voir [ACP](protocoles/acp.md).
 - **ADR (Architecture Decision Record)** : Document court qui consigne une décision d'architecture : contexte, options, décision, conséquences. Voir [ADR](conception/adr.md) et le [portfolio](portfolio/index.md).
 - **Agent** : Système où un LLM décide lui-même, à chaque tour, de l'étape suivante (appeler un outil, répondre, s'arrêter) dans une boucle. S'oppose au workflow, où le code fixe l'enchaînement. Voir [agent ou workflow](fondamentaux/agent-ou-workflow.md).
 - **Agent loop** : La boucle d'un agent : appel au modèle, exécution des tool calls demandés, réinjection des résultats, jusqu'à une réponse finale ou une limite. Voir [agent loop et harness](fondamentaux/agent-loop-et-harness.md).
@@ -104,6 +105,10 @@ Les termes techniques restent en anglais sur ce site (voir les conventions de la
 - **Tool contract** : Description d'un outil exposé à un agent : nom, description, schéma d'entrée et de sortie, erreurs, garanties (idempotence, approval). Voir [interfaces agent-ready](protocoles/interfaces-agent-ready.md).
 - **Tool poisoning** : Une description d'outil malveillante contient des instructions qui détournent le modèle. Voir [sécurité et autorisation MCP](securite-identite/mcp-authorization.md).
 - **Trust boundary** : Frontière entre deux zones de confiance différentes ; chaque donnée qui la traverse doit être authentifiée et validée. Voir le [threat model voyage](portfolio/threat-model-voyage.md).
+
+## U
+
+- **UCP (Universal Commerce Protocol)** : Standard ouvert de commerce agentique : le marchand publie un profil sur `/.well-known/ucp`, la platform (agent, app) négocie les capabilities (catalog, cart, checkout, order) et passe commande sans intégration dédiée ; le paiement passe par des payment handlers, la reprise par l'humain par un `continue_url`. Voir [UCP](protocoles/ucp.md).
 
 ## W
 

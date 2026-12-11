@@ -61,4 +61,6 @@ Un agent ne transforme jamais une intention ambiguë en commande. Sans accord du
 - [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) : le contrat de `place_order`.
 - [Intégrer un MCP server aux systèmes existants](../protocoles/integration-mcp-server.md) : l'orchestrator et l'idempotency store.
 - [Booking saga](../cas-usage-voyage/booking-saga.md) : la saga équivalente côté voyage.
+- [UCP (Universal Commerce Protocol)](../protocoles/ucp.md) : exposer ce checkout aux agents du marché, devant la même saga.
+- [ACP (Agentic Commerce Protocol)](../protocoles/acp.md) : le même checkout exposé par un second adaptateur fin.
 - [Deterministic simulation testing](../fiabilite-evals/deterministic-simulation-testing.md) : rejouer les échecs de la saga.

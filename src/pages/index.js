@@ -12,7 +12,7 @@ const SECTIONS = [
     cartes: [
       {titre: 'Fondamentaux des agents', lien: '/docs/fondamentaux', texte: 'Agent loop et harness, agent ou workflow, context engineering et RAG, patterns multi-agent.'},
       {titre: 'Conception et méthode', lien: '/docs/conception', texte: 'arc42, C4, TOGAF, ADR, DDD, architecture hexagonale, outbox, ateliers de découverte du besoin.'},
-      {titre: 'Protocoles', lien: '/docs/protocoles', texte: 'Tool contracts agent-ready pour MCP, intégration d’un MCP server, A2A.'},
+      {titre: 'Protocoles', lien: '/docs/protocoles', texte: 'Tool contracts agent-ready pour MCP, intégration d’un MCP server, A2A, commerce agentique avec UCP et ACP.'},
       {titre: 'Sécurité et identité', lien: '/docs/securite-identite', texte: 'mTLS, OAuth2 et token exchange, prompt injection, autorisation MCP, gouvernance et audit.'},
       {titre: 'Intégration et événements', lien: '/docs/integration', texte: 'Agents sur Kafka et les systèmes existants, exécution durable avec Temporal.'},
       {titre: 'Fiabilité et evals', lien: '/docs/fiabilite-evals', texte: 'Deterministic simulation testing, evals et LLM-as-judge, OpenTelemetry et observabilité des agents.'},
