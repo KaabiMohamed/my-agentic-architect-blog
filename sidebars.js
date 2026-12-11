@@ -20,7 +20,7 @@ const sidebars = {
     'glossaire',
     categorie('Fondamentaux des agents', 'fondamentaux', "Ce qu'est un agent, comment tourne sa boucle, et quand préférer un workflow."),
     categorie('Conception et méthode', 'conception', 'arc42, C4, TOGAF, ADR, DDD, architecture hexagonale, outbox, et les ateliers de découverte du besoin.'),
-    categorie('Protocoles', 'protocoles', 'Tool contracts agent-ready, intégration d’un MCP server, A2A.'),
+    categorie('Protocoles', 'protocoles', 'Tool contracts agent-ready, intégration d’un MCP server, A2A, UCP et ACP.'),
     categorie('Sécurité et identité', 'securite-identite', "Authentifier les machines et les agents, déléguer les droits, se défendre contre la prompt injection, gouverner."),
     categorie('Intégration et événements', 'integration', 'Brancher des agents sur Kafka et les systèmes existants, exécuter des workflows durables avec Temporal.'),
     categorie('Fiabilité et evals', 'fiabilite-evals', 'Rendre un agent testable, rejouable, observable et mesurable.'),
