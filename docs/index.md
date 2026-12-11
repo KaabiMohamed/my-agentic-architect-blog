@@ -28,6 +28,6 @@ Documentation de référence sur l'architecture de systèmes agentiques d'entrep
 
 - **Vocabulaire** : la prose est en français, les termes techniques restent en anglais (harness, token, handshake, root CA…).
 - **Schémas** : fichiers `.drawio.svg`, cliquables pour les agrandir et modifiables directement dans draw.io depuis le [dépôt](https://github.com/KaabiMohamed/my-agentic-architect-blog/tree/main/static/img/schemas).
-- **Co-écriture** : les fiches sont rédigées par Mohamed Kaabi avec l'aide de l'IA ; le modèle utilisé est indiqué en bas de chaque fiche.
+- **Co-écriture** : les fiches sont rédigées par Mohamed Kaabi avec l'aide de l'intelligence artificielle, mention rappelée en bas de chaque fiche.
 - **Réserves** : ce qui n'est pas confirmé est signalé dans un encadré « À vérifier ».
 - **Suivre les ajouts** : la page [Nouveautés](/nouveautes) et son flux RSS.
