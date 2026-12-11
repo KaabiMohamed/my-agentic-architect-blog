@@ -106,6 +106,11 @@ const config = {
           {from: '/parcours/cas-usage-voyage', to: '/docs/cas-usage-voyage'},
           {from: '/parcours/references', to: '/docs/parcours/references'},
           {from: '/a-propos', to: '/'},
+          // Ancienne catégorie « Articles de fond », fusionnée dans Conception et méthode.
+          {from: '/docs/articles-de-fond', to: '/docs/conception'},
+          {from: '/docs/articles-de-fond/modele-c4', to: '/docs/conception/c4'},
+          {from: '/docs/articles-de-fond/arc42', to: '/docs/conception/arc42'},
+          {from: '/docs/articles-de-fond/togaf', to: '/docs/conception/togaf'},
         ],
       },
     ],

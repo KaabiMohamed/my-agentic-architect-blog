@@ -1,13 +1,13 @@
 ---
 title: "TOGAF"
 sidebar_label: TOGAF
-sidebar_position: 1
+sidebar_position: 2.5
 description: "TOGAF, le cadre d'architecture d'entreprise de l'Open Group : l'ADM, les building blocks, la gouvernance, et ce qu'un architecte solution doit en retenir."
 ---
 
 # TOGAF : la méthode pour penser l'architecture d'une entreprise entière
 
-*Article de fond, en marge du sujet gouvernance de la [carte des sujets](../parcours/carte-des-sujets.md).*
+*En marge du sujet gouvernance de la [carte des sujets](../parcours/carte-des-sujets.md).*
 
 TOGAF (*The Open Group Architecture Framework*) est le cadre de référence de l'Open Group pour l'**architecture d'entreprise**. Il ne dit pas quelle technologie choisir : il dit comment s'organiser pour que, sur plusieurs années, les choix techniques restent alignés avec la stratégie.
 
@@ -122,7 +122,7 @@ TOGAF reprend la norme ISO/IEC/IEEE 42010 :
 - un **point de vue** (*viewpoint*) est le modèle d'une vue qui répond à ces préoccupations ;
 - une **vue** est son application à un système donné.
 
-C'est le même principe que les niveaux de zoom du [modèle C4](modele-c4.md) : on ne montre pas le même schéma au comité de direction et à l'équipe de développement.
+C'est le même principe que les niveaux de zoom du [modèle C4](c4.md) : on ne montre pas le même schéma au comité de direction et à l'équipe de développement.
 
 ### Les principes d'architecture
 
@@ -247,8 +247,8 @@ Ces trois éléments alimentent directement un premier ADR et le dossier [arc42]
 
 ## Voir aussi
 
-- [Le modèle C4](modele-c4.md) et [arc42](arc42.md), les deux autres articles de fond.
-- [ADR](../conception/adr.md) : consigner les décisions prises pendant l'ADM.
+- [Le modèle C4](c4.md) et [arc42](arc42.md) : les deux autres cadres de documentation de Conception et méthode.
+- [ADR](adr.md) : consigner les décisions prises pendant l'ADM.
 - [Gouvernance, audit et multi-tenancy des agents](../securite-identite/gouvernance-audit-multitenancy.md) : la gouvernance d'architecture appliquée aux agents.
 - [Portfolio](../portfolio/index.md) : des ADR et un threat model sur le cas voyage.
 
