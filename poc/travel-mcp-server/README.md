@@ -7,7 +7,9 @@ PoC qui implémente les trois tool contracts du cas voyage décrits dans la fich
 idempotency store avec empreinte du payload, approval hors du modèle en deux appels avec la même clé,
 erreurs actionnables (`code`, `retryable`, `hint`) et statut `IN_PROGRESS`.
 
-Page de documentation associée : `docs/portfolio/poc-travel-mcp-server.md`.
+Page de documentation associée : [PoC : MCP server de réservation de voyage](../../docs/portfolio/poc-travel-mcp-server.md).
+Elle porte ce que le PoC prouve, ses choix et compromis, le tableau « contrat → preuve » et ce qui manque
+pour accepter l'ADR-004. Ce README garde ce qui sert à lancer et à lire le code.
 
 ## Versions
 
@@ -38,6 +40,14 @@ curl -X POST http://localhost:8080/simulation/approvals/<idempotencyKey>/deny
 ```
 
 Cet endpoint n'est pas un outil MCP : le modèle ne peut pas s'approuver lui-même.
+
+## Tests
+
+| Classe | Tests | Ce qu'elle couvre |
+|---|---|---|
+| `application/TravelBookingServiceTest` | 22 | Les trois cas d'usage en JUnit pur, horloge injectée : statuts, erreurs, idempotence, approval, timeout, concurrence |
+| `application/PayloadFingerprintTest` | 2 | La forme canonique de l'empreinte (`450` = `450.00`, ordre des passagers) |
+| `adapter/in/mcp/McpServerIntegrationTest` | 3 | Un vrai client MCP : catalogue `tools/list`, parcours complet avec approval hors MCP, erreur en `isError` |
 
 ## Architecture (hexagonale)
 

@@ -114,7 +114,7 @@ Lecture : Kafka gagne sur l'exploitation et les compétences, et c'est un argume
 
 La booking saga est **orchestrée par Temporal** : un workflow par intention de réserver, démarré après l'approval, avec `workflowId` = idempotency key K. Chaque étape est une activity idempotente vers un adapter backend ; les compensations sont codées dans le workflow. **Kafka reste le canal des événements de domaine** publiés à la frontière (réservation confirmée, annulée, remboursée) pour les consommateurs aval (notifications, analytics), avec des consommateurs idempotents.
 
-Cette décision reste **proposée** jusqu'aux mesures du PoC ([PoC : travel MCP server](./poc-travel-mcp-server.md)) :
+Cette décision reste **proposée** jusqu'aux mesures du PoC ([PoC : MCP server de réservation de voyage](./poc-travel-mcp-server.md)) :
 
 1. arrêt d'un worker au milieu de la saga : reprise sans second PNR ;
 2. paiement refusé après réservation : PNR annulé par compensation ;

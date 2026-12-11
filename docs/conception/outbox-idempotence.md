@@ -14,7 +14,8 @@ Quand un changement d'état doit être suivi d'une réaction (rédiger la synth�
 - L'outbox les ramène à une seule transaction : l'état et l'événement sont écrits ensemble, ou pas du tout.
 - La livraison est *at-least-once* : on accepte les doublons, jamais les pertes.
 - Chaque réaction enregistre `(event_id, handler)` ; un identifiant d'événement déterministe rend la déduplication possible.
-- Un effet externe (une notification) ne se dédoublonne pas par `on conflict` : on enregistre l'intention avant d'agir.
+- Un effet externe (une notification) ne se dédoublonne pas par une contrainte d'unicité : on enregistre l'intention avant d'agir.
+- Un red flag passe aussi par l'outbox, avec un relais réveillé au commit et une priorité : un seul chemin, durable.
 :::
 
 ## Le concept
@@ -30,7 +31,7 @@ Trois notions vont ensemble.
 | Moyen | Principe |
 | --- | --- |
 | Table de déduplication | on enregistre `(event_id, handler)` une fois le traitement fait ; un doublon est ignoré |
-| Écritures idempotentes par construction | `insert … on conflict do nothing`, upsert sur une clé naturelle, vérification de l'état avant d'agir |
+| Écritures idempotentes par construction | insertion ignorée si la clé existe déjà, upsert sur une clé naturelle, vérification de l'état avant d'agir |
 
 Pour que la déduplication marche, l'identifiant de l'événement doit être **déterministe** : la même étape rejouée produit le même `event_id`.
 
@@ -44,172 +45,89 @@ Le *dual write* : écrire en base puis publier dans une file, ou appeler un serv
 | Réaction, puis base | arrêt entre les deux : la réaction a eu lieu pour un changement qui **n'existe pas** |
 | Les deux dans un `try` | ne résout rien : le processus peut s'arrêter n'importe où |
 
-Version la plus naïve : lancer la réaction dans une tâche asyncio « fire-and-forget » après le commit. Un redéploiement au mauvais moment, et la synthèse n'est jamais rédigée. Le médecin ouvre la consultation sans rien. Pire : le red flag a été affiché au patient, mais le cabinet n'a jamais été notifié.
+Version la plus naïve : lancer la réaction dans une tâche de fond « fire-and-forget » après le commit. Un redéploiement au mauvais moment, et la synthèse n'est jamais rédigée. Le médecin ouvre la consultation sans rien. Pire : le red flag a été affiché au patient, mais le cabinet n'a jamais été notifié.
 
 ## Application à l'assistant de pré-consultation
 
 Produit fictif, conçu pour illustrer des patterns d'architecture. Ce n'est ni un dispositif médical ni un avis médical.
 
-### Les réactions
+### Les réactions et leur latence acceptable
 
-| Événement | Réaction | Ce qui la rend idempotente |
+| Événement | Réaction | Latence acceptable |
 | --- | --- | --- |
-| `pre_consultation.completed` | rédiger la synthèse | ne fait rien si une synthèse existe déjà pour cette pré-consultation |
-| `red_flag.detected` | notifier le cabinet | intention enregistrée avec une clé unique avant l'envoi ; clé d'idempotence transmise au service de notification |
-| `pre_consultation.expired` | purger les données | une suppression rejouée ne supprime rien de plus |
+| `pre_consultation.completed` | rédiger la synthèse | quelques minutes : la synthèse doit être prête avant l'ouverture de la consultation ; un rapprochement alerte si elle manque |
+| `red_flag.detected` | notifier le cabinet | quelques dizaines de secondes au plus ; au-delà, alerte d'exploitation |
+| `pre_consultation.expired` | purger les données | des heures : seule compte la garantie que la purge a lieu |
+
+La sécurité du patient ne dépend d'aucune de ces réactions : le message d'urgence est affiché pendant le tour lui-même, de façon synchrone. La notification du cabinet vient en second, mais elle ne doit jamais se perdre.
+
+### Red flag : par l'outbox ou en direct ?
+
+| Option | Latence | Risque | Quand |
+| --- | --- | --- | --- |
+| Appel direct pendant le tour, sans outbox | la plus faible | *dual write* : un arrêt au mauvais moment perd la notification | jamais pour un red flag |
+| Appel direct, plus l'outbox en filet | faible | deux chemins à tenir ; doublon possible, absorbé par la clé d'idempotence | si le sondage du relais ne tient pas l'objectif de latence |
+| Outbox seule, relais réveillé à chaque commit et red flags traités en priorité | quelques secondes | aucun chemin de plus ; dépend de la santé du relais, donc surveillée | **retenu** |
+
+Le choix retenu garde un seul chemin, durable. Deux conditions le rendent acceptable : le relais est réveillé dès le commit plutôt qu'au prochain sondage, et un arriéré de synthèses ne retarde jamais un red flag. L'âge du plus vieil événement `red_flag.detected` non distribué est une métrique d'alerte.
 
 ### 1. L'agrégat enregistre, le dépôt écrit tout ensemble
 
-L'agrégat `PreConsultation` accumule ses événements (voir [DDD tactique](./ddd-tactique.md)). Le dépôt les retire et les écrit avec l'état, dans une transaction, avec un contrôle de version optimiste :
+L'agrégat `PreConsultation` accumule ses événements (voir [DDD tactique](./ddd-tactique.md)). Le dépôt les récupère et les écrit avec l'état, dans une transaction, avec un contrôle de version optimiste.
 
-```python
-import json
+[![Séquence d'une sauvegarde. Le nœud du graphe envoie appliquer_tour à l'agrégat, en version 4, qui enregistre step.completed avec pour clé le nom de l'étape. Le nœud demande au dépôt de sauvegarder l'agrégat ; le dépôt récupère les événements enregistrés. Dans une seule transaction : il écrit l'état seulement si la version est toujours 4, et la passe à 5 ; si aucune ligne n'est touchée, c'est un conflit de version et tout est annulé. Puis il écrit les événements dans l'outbox ; un event_id déjà présent est ignoré. Enfin, commit.](/img/schemas/conception-outbox-transaction.drawio.svg)](pathname:///img/schemas/conception-outbox-transaction.drawio.svg)
 
-import asyncpg
+*L'état et ses événements sont écrits ensemble, ou pas du tout.*
 
-from preconsultation.domain import DomainEvent, PreConsultation
+Deux garde-fous dans la même transaction :
 
-
-class ConflitDeVersion(Exception):
-    pass
-
-
-class PostgresPreConsultationRepository:
-    def __init__(self, pool: asyncpg.Pool) -> None:
-        self.pool = pool
-
-    async def save(self, pc: PreConsultation) -> None:
-        events = pc.pull_events()
-        async with self.pool.acquire() as conn, conn.transaction():
-            status = await conn.execute(
-                "update pre_consultations set etat = $1::jsonb, statut = $2, "
-                "version = version + 1 where id = $3 and version = $4",
-                serialiser(pc), pc.statut, pc.id, pc.version,
-            )
-            if status == "UPDATE 0":
-                raise ConflitDeVersion(pc.id)
-            await conn.executemany(
-                "insert into outbox (event_id, type, pre_consultation_id, occurred_at, data) "
-                "values ($1, $2, $3, $4, $5::jsonb) on conflict (event_id) do nothing",
-                [(e.event_id, e.type, e.pre_consultation_id, e.occurred_at, json.dumps(e.data))
-                 for e in events],
-            )
-        pc.version += 1
-```
-
-(L'insertion initiale d'une nouvelle pré-consultation et `serialiser` sont omis.)
-
-Le `on conflict (event_id) do nothing` dédoublonne **à l'émission** : un nœud du graphe rejoué après une reprise réécrit le même événement, qui est ignoré.
+- **le contrôle de version** refuse d'écrire un état calculé sur une version périmée : deux tours concurrents ne s'écrasent pas, le second est rejoué ;
+- **l'unicité de l'`event_id`** dédoublonne **à l'émission** : un nœud du graphe rejoué après une reprise réécrit le même événement, qui est ignoré.
 
 ### 2. L'identifiant est déterministe
 
-```python
-@property
-def event_id(self) -> str:
-    return f"{self.type}:{self.pre_consultation_id}:{self.key}"
+L'identifiant d'un événement est un contrat entre l'agrégat, l'outbox et chaque abonné :
+
+```text
+<type>:<pre_consultation_id>:<key>
 ```
 
-La clé vient de l'agrégat : `"0"` pour `pre_consultation.started`, le nom de l'étape pour `step.completed`, le compteur de red flags pour `red_flag.detected`. Un `uuid4()` ici casserait toute la chaîne : chaque rejeu produirait un nouvel événement.
+La clé vient de l'agrégat : `0` pour un événement unique (`pre_consultation.started`, `pre_consultation.completed`), le nom de l'étape pour `step.completed`, le rang du red flag pour `red_flag.detected`. Un identifiant aléatoire ici casserait toute la chaîne : chaque rejeu produirait un nouvel événement.
 
 ### 3. Le relais suit chaque abonné
 
-```python
-import logging
-from collections.abc import Awaitable, Callable
-from typing import Protocol
+[![Diagramme d'états d'un événement dans l'outbox. Au commit, l'événement est à distribuer ; un relais le lit avec un verrou par ligne. Le relais appelle les abonnés non encore traités ; chaque abonné réussi est enregistré avec l'event_id. Si tous ont réussi, l'événement est distribué et gardé jusqu'à la purge. Si un abonné échoue, l'échec est compté et l'événement est rejoué au passage suivant. Au N-ième échec, il part en dead letter : plus de rejeu automatique, une alerte ; un rejeu manuel est possible après correction.](/img/schemas/conception-outbox-etats-evenement.drawio.svg)](pathname:///img/schemas/conception-outbox-etats-evenement.drawio.svg)
 
-log = logging.getLogger(__name__)
-
-Handler = Callable[[DomainEvent], Awaitable[None]]
-MAX_TENTATIVES = 5
-
-
-class OutboxStore(Protocol):
-    async def non_distribues(self, limite: int) -> list[DomainEvent]: ...
-    async def deja_traite(self, event_id: str, handler: str) -> bool: ...
-    async def marquer_traite(self, event_id: str, handler: str) -> None: ...
-    async def marquer_distribue(self, event_id: str) -> None: ...
-    async def compter_echec(self, event_id: str) -> int: ...
-    async def vers_dead_letter(self, event_id: str) -> None: ...
-
-
-class Relais:
-    def __init__(self, store: OutboxStore, abonnes: dict[str, list[tuple[str, Handler]]]) -> None:
-        self.store = store
-        self.abonnes = abonnes
-
-    async def relayer(self, limite: int = 100) -> int:
-        echecs = 0
-        for event in await self.store.non_distribues(limite):
-            complet = True
-            for nom, handler in self.abonnes.get(event.type, []):
-                if await self.store.deja_traite(event.event_id, nom):
-                    continue
-                try:
-                    await handler(event)
-                except Exception:
-                    log.exception("réaction %s en échec pour %s", nom, event.event_id)
-                    complet, echecs = False, echecs + 1
-                    continue
-                await self.store.marquer_traite(event.event_id, nom)
-            if complet:
-                await self.store.marquer_distribue(event.event_id)
-            elif await self.store.compter_echec(event.event_id) >= MAX_TENTATIVES:
-                await self.store.vers_dead_letter(event.event_id)
-        return echecs
-```
+*Un événement est suivi abonné par abonné, jusqu'à la distribution ou la dead letter.*
 
 Quatre propriétés :
 
 - un abonné en échec **n'empêche pas les autres** ;
-- un abonné réussi **n'est pas rejoué** (`deja_traite`) ;
+- un abonné réussi **n'est pas rejoué** : le couple (événement, abonné) est enregistré ;
 - l'événement **reste dans l'outbox** tant qu'un abonné n'a pas réussi ;
-- au-delà de cinq échecs, l'événement part en **dead letter** : il cesse d'être rejoué, et une alerte se déclenche. Sans cette limite, un handler qui échoue toujours serait rappelé sans fin.
+- au-delà de N échecs (cinq ici), l'événement part en **dead letter** : il cesse d'être rejoué, et une alerte se déclenche. Sans cette limite, un abonné qui échoue toujours serait rappelé sans fin.
 
-`marquer_traite` est appelé **après** le handler, hors de sa transaction. Un arrêt entre les deux rejoue le handler : c'est pourquoi chaque handler doit être idempotent par construction.
+Le marquage « traité » a lieu **après** l'appel de l'abonné, hors de sa transaction. Un arrêt entre les deux rappelle l'abonné : c'est pourquoi chaque abonné doit être idempotent par construction.
 
-Avec plusieurs relais en parallèle, `non_distribues` lit avec `select … for update skip locked` : deux relais ne prennent pas la même ligne en même temps.
+Avec plusieurs relais en parallèle, chacun pose un verrou par ligne et saute les lignes déjà verrouillées : deux relais ne prennent pas le même événement en même temps.
 
 ### 4. Des réactions idempotentes
 
-```python
-class Reactions:
-    def __init__(self, repo, syntheses, notifications, writer: "SummaryWriter") -> None:
-        self.repo, self.syntheses = repo, syntheses
-        self.notifications, self.writer = notifications, writer
+| Réaction | Stratégie d'idempotence | Pourquoi |
+| --- | --- | --- |
+| Rédiger la synthèse | vérifier qu'aucune synthèse n'existe avant d'appeler le modèle ; insérer seulement si absente | idempotent n'est pas déterministe : rejouée sans vérification, la réaction rappellerait le modèle et remplacerait la synthèse par un autre texte, peut-être pendant que le médecin la lit |
+| Notifier le cabinet | enregistrer l'intention avec une clé unique (l'`event_id`) avant d'agir ; envoyer avec la même clé comme idempotency key ; marquer envoyé à l'accusé de réception | un effet externe ne se défait pas et ne se dédoublonne pas dans notre base ; l'intention enregistrée permet aussi le rapprochement |
+| Purger les données | supprimer ce qui existe encore | une suppression rejouée ne supprime rien de plus |
 
-    async def rediger_synthese(self, event: DomainEvent) -> None:
-        if await self.syntheses.existe(event.pre_consultation_id):
-            return  # rejeu : la synthèse déjà rédigée n'est pas remplacée
-        pc = await self.repo.get(event.pre_consultation_id)
-        texte = await self.writer.rediger(pc)
-        await self.syntheses.inserer_si_absente(pc.id, texte)
-
-    async def notifier_cabinet(self, event: DomainEvent) -> None:
-        # 1. l'intention, avec une clé unique : insert ... on conflict do nothing
-        await self.notifications.enregistrer(cle=event.event_id, pre_consultation_id=event.pre_consultation_id)
-        # 2. l'envoi, avec la même clé comme idempotency key côté service ;
-        #    envoyer() marque la notification comme envoyée une fois l'accusé reçu
-        if not await self.notifications.deja_envoyee(event.event_id):
-            await self.notifications.envoyer(cle=event.event_id)
-```
-
-`rediger_synthese` mérite une remarque. Rejouée sans la vérification `existe`, elle rappellerait le modèle et **remplacerait** la synthèse par un autre texte : l'état resterait unique, mais le contenu changerait, peut-être pendant que le médecin la lit. Idempotent n'est pas déterministe. D'où la vérification avant d'agir, et `inserer_si_absente` pour le cas où deux relais passent en même temps.
+L'insertion « seulement si absente » couvre aussi le cas où deux relais traitent le même événement en même temps.
 
 ### 5. Le test qui le prouve
 
-```python
-async def test_un_arret_entre_handler_et_marquage_ne_duplique_rien(monde) -> None:
-    await monde.terminer_pre_consultation("pc-1")
-    await monde.relais.relayer()
-    # Arrêt simulé entre un handler et son marquage : tout est rejoué.
-    monde.store.traites.clear()
-    monde.store.distribues.clear()
-    assert await monde.relais.relayer() == 0
-    assert len(await monde.syntheses.pour("pc-1")) == 1
-```
+| Étant donné | Quand | Alors |
+| --- | --- | --- |
+| une pré-consultation terminée, et un relais qui a déjà tout distribué | on simule un arrêt entre les appels et leurs marquages, en effaçant les marques « traité » et « distribué », puis le relais repasse | aucun abonné n'échoue, et il existe toujours une seule synthèse pour cette pré-consultation |
 
-C'est un [test d'acceptance](./tests-acceptance.md) avec le dépôt en mémoire et un `SummaryWriter` factice. La version d'intégration fait la même chose avec Postgres et un relais arrêté brutalement.
+C'est un [test d'acceptance](./tests-acceptance.md) avec le dépôt en mémoire et un rédacteur de synthèse factice. La version d'intégration fait la même chose avec PostgreSQL et un relais arrêté brutalement.
 
 ## Compromis et alternatives
 
@@ -224,16 +142,17 @@ C'est un [test d'acceptance](./tests-acceptance.md) avec le dépôt en mémoire 
 Autres options :
 
 - **Change data capture** (Debezium) : le relais lit le journal de réplication de PostgreSQL au lieu d'interroger la table. Moins de charge, plus d'infrastructure.
-- **`LISTEN / NOTIFY`** pour réveiller le relais : réduit la latence du sondage, sans remplacer l'outbox (les notifications ne sont pas durables).
+- **Les notifications de PostgreSQL** (`LISTEN / NOTIFY`) pour réveiller le relais au commit : réduit la latence du sondage, sans remplacer l'outbox (les notifications ne sont pas durables). C'est ce qui tient l'objectif de latence du red flag.
 - **Un bus de messages** (Redis Streams, Kafka) derrière le relais, quand d'autres équipes doivent s'abonner. L'outbox reste la source.
 - **Un moteur d'exécution durable** (Temporal) si les réactions deviennent des processus longs. Voir aussi les sagas du [cas voyage](../cas-usage-voyage/booking-saga.md).
 
 ## Pièges
 
-- **Un identifiant non déterministe.** `uuid4()` ou un horodatage pris au moment de l'écriture rendent la déduplication inopérante.
-- **Une réaction idempotente mais non déterministe.** Voir `rediger_synthese` : vérifier « déjà fait ? » avant d'agir quand le contenu compte.
+- **Un identifiant non déterministe.** Un identifiant aléatoire ou un horodatage pris au moment de l'écriture rendent la déduplication inopérante.
+- **Une réaction idempotente mais non déterministe.** Voir la rédaction de la synthèse : vérifier « déjà fait ? » avant d'agir quand le contenu compte.
 - **Un effet externe sans intention enregistrée.** Une notification ne se défait pas. Enregistrer l'intention avec une clé unique, puis envoyer avec cette clé comme idempotency key.
 - **Pas de limite de tentatives.** Un handler toujours en échec est rejoué sans fin et bloque l'observabilité. Dead letter et alerte.
+- **Une seule file pour toutes les réactions.** Un arriéré de synthèses retarde la notification d'un red flag. Priorité, ou relais dédié, et une alerte sur l'âge du plus vieil événement non distribué.
 - **Deux stockages sans transaction commune.** L'état du graphe (checkpointer) et l'agrégat (dépôt) sont écrits séparément. Un arrêt entre les deux rejoue le nœud ; l'outbox absorbe l'événement en double, mais le nœud lui-même doit tolérer d'être rejoué.
 - **Mettre le texte du patient dans l'événement.** Les événements ne portent que des identifiants ; l'abonné relit avec ses propres droits.
 - **Compter sur l'ordre.** Deux relais peuvent traiter des événements dans le désordre. Un abonné qui suppose « `step.completed` arrive avant `pre_consultation.completed` » doit relire l'état plutôt que compter sur l'ordre.

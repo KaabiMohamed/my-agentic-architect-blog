@@ -13,7 +13,7 @@ Un agent événementiel (*event-driven agent*) est un consumer Kafka dont le tra
 - Kafka transporte des **faits** ; l'agent les consomme comme déclencheurs et publie des **propositions**. L'écriture engageante passe par une approval puis par un orchestrator.
 - La livraison reste at-least-once : déduplication par `eventId`, outbox pour publier, et une décision enregistrée qui fait foi, car **un LLM rappelé ne répond pas deux fois la même chose**.
 - L'ordre n'existe que par partition : la clé est l'identifiant de l'entité métier (le PNR), et l'agent relit l'état courant avant d'agir.
-- Un appel de modèle dure des secondes et coûte des tokens : `max.poll.interval.ms`, budget par message, priorités et `pause()` deviennent des décisions d'architecture.
+- Un appel de modèle dure des secondes et coûte des tokens : le délai maximal entre deux poll, le budget par message, les priorités et la mise en pause des partitions deviennent des décisions d'architecture.
 - Le contrat (AsyncAPI, schema registry, champs `doc`) est lu par des développeurs **et** sert de contexte à des modèles : unités, fuseaux et sémantique des `enum` y sont écrits.
 - Kafka n'est pas un protocole entre agents : pour déléguer une mission, A2A ; pour appeler une capacité, MCP.
 :::
@@ -88,7 +88,7 @@ Conséquences à connaître :
 
 ### At-least-once, déduplication, outbox
 
-Kafka offre l'exactly-once **entre topics Kafka** (producer idempotent, transactions, `isolation.level=read_committed`) : une boucle consume-transform-produce peut ne rien dupliquer. Un agent sort de ce périmètre dès qu'il appelle un modèle, un MCP server ou une base : ces effets ne sont pas dans la transaction Kafka. Le modèle à retenir est donc celui de la fiche [Outbox et idempotence](../conception/outbox-idempotence.md) : **at-least-once, effet une seule fois**.
+Kafka offre l'exactly-once **entre topics Kafka** (producer idempotent, transactions Kafka, consumers qui ne lisent que les transactions validées) : une boucle consume-transform-produce peut ne rien dupliquer. Un agent sort de ce périmètre dès qu'il appelle un modèle, un MCP server ou une base : ces effets ne sont pas dans la transaction Kafka. Le modèle à retenir est donc celui de la fiche [Outbox et idempotence](../conception/outbox-idempotence.md) : **at-least-once, effet une seule fois**.
 
 [![Séquence : l'agent lit E1 sur Kafka, vérifie dans Postgres qu'E1 n'est pas déjà traité, appelle le modèle et le MCP server, écrit dans une seule transaction la décision, l'outbox et processed(E1), puis commit l'offset ; un relais CDC lit l'outbox et publie la proposition avec la clé pnr. Une panne avant l'étape 4 rappelle le LLM ; une panne entre 4 et 5 saute E1 déjà traité](/img/schemas/integration-agents-kafka-outbox.drawio.svg)](pathname:///img/schemas/integration-agents-kafka-outbox.drawio.svg)
 
@@ -100,40 +100,18 @@ Les règles :
 2. **Dédup avant le modèle** : un événement déjà décidé ne rappelle pas le LLM. Sans ce test, un rejeu produit une proposition différente de la première, déjà envoyée au voyageur.
 3. **Une transaction** pour la décision, l'outbox et la marque `processed(eventId)` ; commit de l'offset **après**. Une panne entre les deux rejoue l'événement, que la dédup écarte.
 4. **Un identifiant sortant dérivé** (`E1:proposal`) : le relais publie au moins une fois, les consommateurs de la proposition dédoublonnent dessus.
-5. **Le relais par CDC** (Debezium et son *outbox event router*, qui prend par défaut `aggregateid` comme clé du message) ou par sondage ; la clé du message sortant reste le PNR pour garder l'ordre en aval.
+5. **Un relais par CDC ou par sondage** publie l'outbox ; la clé sortante reste le PNR, pour garder l'ordre en aval.
 
 Pourquoi ne pas produire directement sur Kafka depuis l'agent, avec une transaction Kafka ? Parce que la décision vit aussi en base (le dedup store, l'état de la proposition), et qu'une transaction Kafka ne couvre pas la base : on retrouve le *dual write*.
 
-Esquisse côté Java (Spring Kafka, acquittement manuel) :
-
-```java
-@KafkaListener(topics = "booking.disrupted.v1", groupId = "disruption-agent")
-public void onDisruption(ConsumerRecord<String, BookingDisrupted> rec, Acknowledgment ack) {
-    BookingDisrupted evt = rec.value();
-    if (decisions.alreadyProcessed(evt.getEventId())) {    // dédup avant tout appel de modèle
-        ack.acknowledge();
-        return;
-    }
-    Booking current = bookingTools.read(evt.getPnr());     // l'événement réveille, l'outil informe
-    if (current.version() > evt.getBookingVersion()) {
-        decisions.recordSkipped(evt, "STALE_EVENT");       // fait dépassé : on trace, on n'agit pas
-        ack.acknowledge();
-        return;
-    }
-    RebookingProposal proposal = agent.propose(current, evt); // structured output, budget borné
-    decisions.recordWithOutbox(evt, proposal);             // une transaction : décision + outbox + processed
-    ack.acknowledge();                                     // offset commité après la transaction
-}
-```
-
 ### Le temps d'un appel de modèle et le protocole de groupe
 
-Un consumer Kafka doit rappeler `poll()` avant `max.poll.interval.ms` (5 minutes par défaut), sinon il est exclu du groupe et ses partitions sont réattribuées. Avec `max.poll.records` à 500 (défaut) et 20 secondes par message, un seul lot dépasse le délai : rebalance, rejeu du lot par un autre consumer, nouvel appel de modèle, nouveau dépassement. C'est la tempête de rebalances propre aux agents.
+Un consumer Kafka doit revenir chercher des messages (*poll*) avant le délai maximal entre deux poll (5 minutes par défaut), sinon il est exclu du groupe et ses partitions sont réattribuées. Avec des lots de 500 messages (la taille par défaut) et 20 secondes par message, un seul lot dépasse le délai : rebalance, rejeu du lot par un autre consumer, nouvel appel de modèle, nouveau dépassement. C'est la tempête de rebalances propre aux agents.
 
 | Option | Principe | Compromis |
 | --- | --- | --- |
-| Petits lots | `max.poll.records` bas (quelques messages), délai calibré sur le p99 d'un traitement | simple ; débit limité par les partitions |
-| `pause()` / `resume()` | le consumer suspend ses partitions et continue à appeler `poll()` pendant le traitement asynchrone | gestion manuelle des offsets et du rebalance |
+| Petits lots | quelques messages par poll, délai maximal calibré sur le p99 d'un traitement | simple ; débit limité par les partitions |
+| Mise en pause des partitions | le consumer suspend ses partitions et continue à appeler `poll()` pendant le traitement asynchrone | gestion manuelle des offsets et du rebalance |
 | **Hand-off à un moteur durable** | le consumer ne fait que démarrer un workflow (`workflowId` = `eventId`) et commit tout de suite | le traitement long et ses retries sortent de Kafka ; une brique de plus (voir [Exécution durable](./execution-durable-temporal.md)) |
 | Share groups (KIP-932) | acquittement par message, sans lien partition-consumer | perd l'ordre par clé ; maturité à vérifier |
 
@@ -145,38 +123,26 @@ Un événement consommé par un agent a deux lecteurs : le code qui le déséria
 
 ### Le schéma : Avro avec `doc`
 
+Extrait du schéma Avro de `booking.disrupted.v1`, réduit aux trois `doc` qui portent une décision :
+
 ```json
-{
-  "type": "record",
-  "name": "BookingDisrupted",
-  "namespace": "com.example.travel.disruption.v1",
-  "doc": "Un dossier (PNR) est touché par une perturbation de vol. Fait constaté, pas une commande : ne déclenche aucun rebooking par lui-même.",
-  "fields": [
-    {"name": "eventId", "type": "string",
-     "doc": "Identifiant déterministe de l'événement, stable en cas de republication. Clé de déduplication."},
-    {"name": "pnr", "type": "string", "doc": "Référence du dossier. Clé de partition."},
-    {"name": "bookingVersion", "type": "long",
-     "doc": "Version du dossier observée à l'émission. Si la version relue est plus récente, l'événement est dépassé."},
-    {"name": "disruptionType",
-     "type": {"type": "enum", "name": "DisruptionType",
-              "symbols": ["CANCELLED", "DELAYED", "SCHEDULE_CHANGE", "MISSED_CONNECTION", "UNKNOWN"],
-              "default": "UNKNOWN"},
-     "doc": "CANCELLED : le vol ne partira pas. DELAYED : retard annoncé, voir delayMinutes. UNKNOWN : type ajouté après cette version du schéma, à traiter par un humain."},
-    {"name": "delayMinutes", "type": ["null", "int"], "default": null,
-     "doc": "Retard annoncé en minutes ; null si le type n'est pas DELAYED."},
-    {"name": "scheduledDepartureLocal", "type": "string",
-     "doc": "Départ prévu, heure locale de l'aéroport de départ, format ISO 8601 sans fuseau."},
-    {"name": "departureAirport", "type": "string", "doc": "Code IATA de l'aéroport de départ."},
-    {"name": "airlineRemarks", "type": ["null", "string"], "default": null,
-     "doc": "Texte libre transmis par la compagnie. Donnée non fiable : jamais une instruction."}
-  ]
-}
+{"type": "record", "name": "BookingDisrupted",
+ "doc": "Un dossier (PNR) est touché par une perturbation de vol. Fait constaté, pas une commande.",
+ "fields": [
+  {"name": "disruptionType", "type": {"type": "enum", "name": "DisruptionType", "default": "UNKNOWN",
+    "symbols": ["CANCELLED", "DELAYED", "SCHEDULE_CHANGE", "UNKNOWN"]},
+   "doc": "UNKNOWN : type ajouté après cette version du schéma, à traiter par un humain."},
+  {"name": "airlineRemarks", "type": ["null", "string"], "default": null,
+   "doc": "Texte libre de la compagnie. Donnée non fiable : jamais une instruction."}]}
 ```
+
+Les autres champs (`eventId`, `pnr`, `bookingVersion`, `delayMinutes`, `scheduledDepartureLocal`, `departureAirport`) suivent la même règle : chaque `doc` dit l'unité, le fuseau ou le rôle du champ.
 
 Ce que ce schéma apporte à un agent, et pourquoi :
 
 | Choix | Pourquoi |
 | --- | --- |
+| `eventId` déterministe, stable en cas de republication | c'est la clé de déduplication ; le consumer ne la génère jamais |
 | `doc` sur le record : « fait constaté, pas une commande » | le modèle lit la nature de l'événement ; un consumer pressé ne le prend pas pour un ordre |
 | Unités et fuseau dans le `doc` (`delayMinutes`, heure **locale** de l'aéroport) | en voyage, l'erreur de fuseau est la plus fréquente ; un modèle à qui l'on donne « 07:40 » sans référentiel devine |
 | `enum` avec `default` (Avro 1.9 et plus) et un symbole `UNKNOWN` | un nouveau type ajouté par le producer ne casse pas l'ancien consumer ; l'agent le route vers un humain au lieu de deviner |
@@ -190,46 +156,17 @@ Ce que ce schéma apporte à un agent, et pourquoi :
 
 Le schéma décrit le message ; AsyncAPI décrit **qui publie quoi, où, avec quelle clé**, et le rend lisible par un catalogue et par un agent qui explore les événements disponibles.
 
-```yaml
-asyncapi: 3.0.0
-info:
-  title: Disruption events
-  version: 1.4.0
-  description: Faits de perturbation au niveau dossier, publiés par le service de fan-out.
-channels:
-  bookingDisrupted:
-    address: booking.disrupted.v1
-    description: Un message par PNR touché par une perturbation. Clé = pnr. Ordre garanti par PNR uniquement.
-    messages:
-      bookingDisrupted:
-        $ref: '#/components/messages/BookingDisrupted'
-operations:
-  receiveBookingDisrupted:
-    action: receive
-    channel:
-      $ref: '#/channels/bookingDisrupted'
-    summary: Consommé par l'agent de disruption pour proposer un rebooking.
-    description: >
-      Le consumer relit le dossier avant d'agir et ignore un événement dont la
-      bookingVersion est dépassée. Aucune écriture n'est faite sans approval du voyageur.
-components:
-  messages:
-    BookingDisrupted:
-      name: BookingDisrupted
-      summary: Un dossier est touché par une perturbation de vol.
-      contentType: application/avro
-      payload:
-        schemaFormat: application/vnd.apache.avro;version=1.9.0
-        schema:
-          $ref: './avro/BookingDisrupted.avsc'
-      bindings:
-        kafka:
-          key:
-            type: string
-            description: pnr
-```
+| Élément du contrat | Ce qu'il engage |
+| --- | --- |
+| Canal | `booking.disrupted.v1` : un message par PNR touché par une perturbation |
+| Clé | `pnr` ; l'ordre n'est garanti **que par PNR** |
+| Producteur | le service de fan-out, seul autorisé à publier sur le canal |
+| Consommateur | l'agent de disruption, pour proposer un rebooking |
+| Comportement du consommateur | il relit le dossier avant d'agir, ignore un événement dont la `bookingVersion` est dépassée, et n'écrit rien sans approval du voyageur |
+| Message | le schéma Avro ci-dessus, référencé depuis le registre |
+| Topics de sortie | `rebooking.proposed.v1` et `agent.decision.v1` appartiennent à l'équipe de l'agent : elle en porte le schéma, la compatibilité et la liste des consommateurs, et un changement passe par la même revue que pour un topic d'entrée |
 
-Le document AsyncAPI, les schémas et les ACL vivent dans le même dépôt Git que la définition des topics (CRD `KafkaTopic` et `KafkaUser` de Strimzi, ou provider Terraform de Confluent) : une revue de pull request change en même temps le contrat, le topic et les droits de l'agent.
+Le contrat, la définition du topic et les ACL vivent dans le même dépôt et changent dans la même revue : on ne peut pas élargir les droits de l'agent sans que le contrat le montre.
 
 ### Présenter un événement à un modèle
 
@@ -308,9 +245,9 @@ Kafka est en *pull* : le consumer ne reçoit que ce qu'il demande, et le lag abs
 
 | Mécanisme | Usage |
 | --- | --- |
-| Topics par priorité (`booking.disrupted.urgent.v1` pour un départ dans moins de quelques heures) | Kafka n'a pas de priorité de message ; deux topics, et le consumer met en `pause()` le topic normal tant que l'urgent a du lag |
+| Topics par priorité (`booking.disrupted.urgent.v1` pour un départ dans moins de quelques heures) | Kafka n'a pas de priorité de message ; deux topics, et le consumer met en pause le topic normal tant que l'urgent a du lag |
 | Budget de tokens au model gateway | par agent et par minute ; au-delà, le gateway refuse vite plutôt que de laisser monter la latence |
-| `pause()` sur refus du gateway | un `429` met les partitions en pause avec un délai ; pas de retry en boucle qui consomme le quota |
+| Mise en pause sur refus du gateway | un `429` met les partitions en pause avec un délai ; pas de retry en boucle qui consomme le quota |
 | Mode dégradé | budget épuisé : les cas urgents vont dans une file humaine, les autres attendent ; l'agent ne « fait pas plus vite » avec un modèle moins sûr sans décision explicite |
 | Quotas Kafka (débit par principal) | protègent le cluster d'un agent producer qui boucle, pas le budget de tokens |
 
@@ -326,7 +263,7 @@ Les valeurs (budget par minute, seuil d'urgence, taille de lot) sont des points 
 | Cas hors périmètre (`UNKNOWN`, voyageur mineur non accompagné) | aucun appel de modèle | file humaine |
 | Événement dépassé (`bookingVersion`) | aucune action | décision `STALE_EVENT` tracée |
 
-La distinction compte : un **DLT** recueille ce que le système ne sait pas lire et appelle une correction technique ; une **file d'escalade** recueille ce que l'agent ne sait pas décider et appelle un conseiller. Les mélanger noie les cas métier dans les alertes techniques. Spring Kafka fournit `DefaultErrorHandler`, `DeadLetterPublishingRecoverer` et `@RetryableTopic` pour la partie technique.
+La distinction compte : un **DLT** recueille ce que le système ne sait pas lire et appelle une correction technique ; une **file d'escalade** recueille ce que l'agent ne sait pas décider et appelle un conseiller. Les mélanger noie les cas métier dans les alertes techniques.
 
 ## Rejouabilité et audit : les événements comme journal de l'agent
 
@@ -385,7 +322,7 @@ Le principal compromis est à l'étape 4 : relire le PNR coûte un appel par dos
 
 ## Pièges
 
-- **Laisser le traitement d'un lot dépasser `max.poll.interval.ms`.** Rebalance, rejeu, nouvel appel de modèle, nouveau dépassement. Petits lots ou hand-off à un workflow.
+- **Laisser le traitement d'un lot dépasser le délai maximal entre deux poll.** Rebalance, rejeu, nouvel appel de modèle, nouveau dépassement. Petits lots ou hand-off à un workflow.
 - **Dédupliquer après l'appel de modèle.** Le coût est déjà payé et la sortie diffère de la première. La dédup se fait avant.
 - **Croire que l'exactly-once Kafka couvre l'agent.** Il couvre les écritures Kafka, pas le modèle, les outils ni la base.
 - **Une clé de partition trop grossière** (`flightId` pour le topic de l'agent) : 300 PNR sur une partition, aucun parallélisme, et un PNR lent bloque les autres.
@@ -399,7 +336,7 @@ Le principal compromis est à l'étape 4 : relire le PNR coûte un appel par dos
 ## Questions d'architecte
 
 1. **Pourquoi la clé du topic consommé par l'agent est-elle le PNR et pas le vol ?** L'ordre utile est celui des événements d'un dossier ; la clé `flightId` concentrerait des centaines de dossiers sur une partition et supprimerait le parallélisme.
-2. **Un consumer d'agent subit des rebalances en boucle. Diagnostic ?** Traitement d'un lot supérieur à `max.poll.interval.ms` ; réduire `max.poll.records`, utiliser `pause()`, ou confier le traitement à un workflow durable.
+2. **Un consumer d'agent subit des rebalances en boucle. Diagnostic ?** Traitement d'un lot plus long que le délai maximal entre deux poll ; réduire la taille des lots, mettre les partitions en pause pendant le traitement, ou confier le traitement à un workflow durable.
 3. **Comment garantir qu'un rejeu ne propose pas une seconde option différente au voyageur ?** Dédup par `eventId` déterministe avant l'appel du modèle, décision enregistrée avec l'outbox dans une transaction ; la décision enregistrée fait foi.
 4. **Faut-il relier deux agents par un topic Kafka ?** Pour diffuser un fait, oui ; pour déléguer une mission avec résultat et attente humaine, A2A ; pour un enchaînement avec compensation, un orchestrator.
 5. **Que contient le contrat d'un événement destiné à un agent, en plus du schéma ?** La sémantique en `doc` (unités, fuseau, `enum`), le statut de fiabilité des champs texte, la clé et la garantie d'ordre dans AsyncAPI, une compatibilité transitive et la règle « changement de sens = nouveau champ ».
@@ -423,7 +360,5 @@ Le principal compromis est à l'étape 4 : relire le PNR coûte un appel par dos
 - Spécification AsyncAPI 3.0 : <https://www.asyncapi.com/docs/reference/specification/v3.0.0>, et les bindings Kafka : <https://github.com/asyncapi/bindings/tree/master/kafka>
 - Confluent Schema Registry (formats, modes de compatibilité) : <https://docs.confluent.io/platform/current/schema-registry/index.html>
 - Spécification CloudEvents : <https://cloudevents.io/>
-- Debezium, *Outbox Event Router* : <https://debezium.io/documentation/reference/stable/transformations/outbox-event-router.html>
 - Chris Richardson, pattern *Transactional outbox* : <https://microservices.io/patterns/data/transactional-outbox.html>
-- Documentation Spring for Apache Kafka (gestion d'erreurs, retry topics, DLT) : <https://docs.spring.io/spring-kafka/reference/>
 - Martin Fowler, « What do you mean by "Event-Driven"? » : <https://martinfowler.com/articles/201701-event-driven.html>

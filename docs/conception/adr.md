@@ -117,14 +117,11 @@ L'ADR-PC-06 cite la mesure dans son contexte et le coût dans ses conséquences 
 
 ### La décision citée dans le code
 
-Une entrée du journal peut être citée par le code qu'elle gouverne :
+Une entrée du journal dit où elle s'applique, et le code qu'elle gouverne la cite par son identifiant :
 
-```python
-from datetime import timedelta
-
-# DL-03 : reprise possible pendant 7 jours après la dernière activité
-REPRISE_MAX = timedelta(days=7)
-```
+| Entrée | Réponse | Appliquée dans |
+| --- | --- | --- |
+| DL-03 | reprise possible pendant 7 jours après la dernière activité | la règle d'expiration de l'agrégat `PreConsultation`, dont la constante cite DL-03 |
 
 Un lecteur qui tombe sur la constante sait où chercher la raison. En retour, le journal indique où la décision s'applique. Le lien est bidirectionnel.
 

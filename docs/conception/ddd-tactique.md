@@ -2,19 +2,19 @@
 title: DDD tactique
 sidebar_label: DDD tactique
 sidebar_position: 5
-description: "Entités, objets-valeur, agrégats, invariants, événements de domaine : écrire le modèle dans le code. Application à l'agrégat PreConsultation de l'assistant, en Python."
+description: "Entités, objets-valeur, agrégats, invariants, événements de domaine : où vivent les règles métier et qui les garantit. Application à l'agrégat PreConsultation de l'assistant de pré-consultation."
 ---
 
 # DDD tactique
 
-Le DDD tactique fournit les briques pour écrire un modèle du domaine dans le code : entités, objets-valeur, agrégats, invariants, événements de domaine, dépôts.
+Le DDD tactique fournit les briques qui disent où vivent les règles métier et qui les garantit : entités, objets-valeur, agrégats, invariants, événements de domaine, dépôts.
 
 :::tip En bref
 - Un agrégat garantit ses invariants ; une transaction modifie un seul agrégat.
 - Les objets-valeur sont immuables et se valident à la construction (`Intensite` entre 0 et 10).
 - Le modèle de langage propose, l'agrégat dispose : toute sortie du modèle entre dans le domaine comme une proposition.
-- Un slot refusé n'est pas une exception, c'est un motif rendu au tour suivant ; une commande impossible, si.
-- L'agrégat enregistre ses événements avec une clé déterministe ; le dépôt les écrit dans l'outbox.
+- Un slot refusé n'est pas une erreur, c'est un motif rendu au tour suivant ; une commande impossible, si.
+- L'agrégat enregistre ses événements avec une clé déterministe ; le dépôt les écrit dans l'outbox, sous contrôle de version.
 :::
 
 ## Le concept
@@ -29,8 +29,8 @@ Les briques viennent d'Eric Evans (2003) ; Vaughn Vernon en a précisé les règ
 | Invariant | une règle métier toujours vraie, que l'agrégat garantit | une commande qui la violerait est refusée |
 | Commande | une intention adressée à un agrégat | `appliquer_tour`, `signaler_red_flag` |
 | Événement de domaine | un fait passé, enregistré par l'agrégat | `step.completed` |
-| Dépôt (*repository*) | ce qui charge et enregistre un agrégat entier | `PreConsultationRepository.save` |
-| Service de domaine | une règle qui n'appartient à aucun agrégat | `validate_slots` |
+| Dépôt (*repository*) | ce qui charge et enregistre un agrégat entier | le dépôt des pré-consultations, qui écrit aussi l'outbox |
+| Service de domaine | une règle qui n'appartient à aucun agrégat | la validation des slots proposés |
 
 Les quatre règles de conception d'agrégat de Vernon :
 
@@ -51,262 +51,91 @@ Principe directeur, détaillé dans [Le LLM propose, le code décide](../fondame
 
 Produit fictif, conçu pour illustrer des patterns d'architecture. Ce n'est ni un dispositif médical ni un avis médical.
 
-Le domaine est **pur** : aucune base, aucun réseau, aucun modèle de langage. Il n'importe ni LangGraph, ni LiteLLM, ni pilote Postgres. Un test d'architecture le vérifie (voir [Architecture hexagonale](./architecture-hexagonale.md)).
+Le domaine est **pur** : aucune base, aucun réseau, aucun modèle de langage. Il ne dépend ni du framework d'orchestration, ni de la model gateway, ni du pilote de base. Une règle de dépendance vérifiée en intégration continue le garantit (voir [Architecture hexagonale](./architecture-hexagonale.md)).
 
 ### Les objets-valeur
 
-```python
-import re
-from dataclasses import dataclass
-from enum import StrEnum
+Un objet-valeur porte une règle de validité, vérifiée à sa construction : une valeur invalide n'existe pas.
 
+| Objet-valeur | Règle de validité | Pourquoi immuable |
+| --- | --- | --- |
+| `Etape` | une valeur d'une liste fermée et ordonnée : motif, symptômes, traitements et allergies, antécédents, récapitulatif | l'ordre du parcours est une règle du domaine ; il ne se modifie pas en cours de route |
+| `Preuve` | cite au moins un mot du patient | une preuve corrigée est une autre preuve ; la remplacer laisse la trace du changement |
+| `Intensite` | un entier de 0 à 10 ; « 12 » est rejeté à la construction | une valeur partagée entre slots ne doit pas changer sous un autre lecteur |
+| `Slot` | un nom, une valeur et sa preuve, toujours ensemble | corriger un slot, c'est le remplacer : jamais de valeur sans sa citation |
 
-class Etape(StrEnum):
-    MOTIF = "motif"
-    SYMPTOMES = "symptomes"
-    TRAITEMENTS_ALLERGIES = "traitements_allergies"
-    ANTECEDENTS = "antecedents"
-    RECAPITULATIF = "recapitulatif"
+Les slots obligatoires de chaque étape sont une donnée du domaine, pas une consigne du prompt :
 
+| Étape | Slots obligatoires |
+| --- | --- |
+| motif | motif, depuis quand |
+| symptômes | localisation, intensité, évolution |
+| traitements et allergies | traitements, allergies (une liste vide est une réponse) |
+| antécédents | antécédents |
+| récapitulatif | confirmation du patient |
 
-SLOTS_OBLIGATOIRES: dict[Etape, tuple[str, ...]] = {
-    Etape.MOTIF: ("motif", "depuis_quand"),
-    Etape.SYMPTOMES: ("localisation", "intensite", "evolution"),
-    Etape.TRAITEMENTS_ALLERGIES: ("traitements", "allergies"),
-    Etape.ANTECEDENTS: ("antecedents",),
-    Etape.RECAPITULATIF: ("confirmation",),
-}
+### Le service de domaine : la validation des slots
 
+La règle de preuve n'appartient pas à un agrégat particulier : c'est le noyau partagé (voir [DDD stratégique](./ddd-strategique.md)). Elle prend la forme d'une fonction pure : l'étape courante, les slots proposés et les messages du patient en entrée ; les slots acceptés et les refus motivés en sortie.
 
-@dataclass(frozen=True)
-class Preuve:
-    citation: str
+[![Flux de validation : chaque slot proposé passe deux contrôles. S'il n'est pas attendu à l'étape courante, refus motivé « slot inconnu pour l'étape ». Si sa citation est absente des messages du patient, après normalisation de la casse, de la ponctuation et des nombres en lettres, refus motivé « citation absente ». Sinon il est accepté. Les refus sont rendus au rédacteur du tour suivant, qui relance le patient.](/img/schemas/conception-ddd-validation-slots.drawio.svg)](pathname:///img/schemas/conception-ddd-validation-slots.drawio.svg)
 
-    def __post_init__(self) -> None:
-        if not self.citation.strip():
-            raise ValueError("une preuve cite au moins un mot du patient")
+*La fonction trie les propositions ; elle ne lève pas d'exception et ne touche à rien.*
 
-
-@dataclass(frozen=True)
-class Intensite:
-    valeur: int
-
-    def __post_init__(self) -> None:
-        if not 0 <= self.valeur <= 10:
-            raise ValueError(f"intensité hors échelle : {self.valeur}")
-
-
-@dataclass(frozen=True)
-class Slot:
-    nom: str
-    valeur: object
-    preuve: Preuve
-```
-
-`Intensite(12)` lève une erreur à la construction : une valeur invalide n'existe pas. `Slot` est immuable et porte sa preuve ; corriger un slot, c'est le remplacer.
-
-### Le service de domaine : `validate_slots`
-
-La règle de preuve n'appartient pas à un agrégat particulier : c'est le noyau partagé (voir [DDD stratégique](./ddd-strategique.md)). Elle s'écrit comme une fonction pure.
-
-```python
-from collections.abc import Sequence
-
-NOMBRES = {
-    "zéro": "0", "un": "1", "deux": "2", "trois": "3", "quatre": "4", "cinq": "5",
-    "six": "6", "sept": "7", "huit": "8", "neuf": "9", "dix": "10",
-}
-
-
-def normaliser(texte: str) -> str:
-    """Casse, ponctuation et espaces ignorés ; nombres en lettres convertis."""
-    mots = re.findall(r"\w+", texte.lower())
-    return " " + " ".join(NOMBRES.get(m, m) for m in mots) + " "
-
-
-@dataclass(frozen=True)
-class Refus:
-    slot: str
-    motif: str
-
-
-def validate_slots(
-    etape: Etape, proposes: Sequence[Slot], messages_patient: Sequence[str]
-) -> tuple[list[Slot], list[Refus]]:
-    attendus = SLOTS_OBLIGATOIRES[etape]
-    corpus = [normaliser(m) for m in messages_patient]
-    acceptes: list[Slot] = []
-    refus: list[Refus] = []
-    for slot in proposes:
-        if slot.nom not in attendus:
-            refus.append(Refus(slot.nom, f"slot inconnu pour l'étape {etape}"))
-        elif not any(normaliser(slot.preuve.citation) in m for m in corpus):
-            refus.append(Refus(slot.nom, "citation absente des messages du patient"))
-        else:
-            acceptes.append(slot)
-    return acceptes, refus
-```
-
-Les espaces ajoutés autour du texte normalisé évitent qu'une citation « 1 » soit trouvée dans « 10 ». « Sept sur dix » et « 7/10 » deviennent tous deux « 7 sur 10 »… presque : `7/10` donne « 7 10 ». C'est le genre de détail qu'un exemple d'[example mapping](./example-mapping-bdd.md) fait apparaître, et qu'un test fige. Le détail de la règle est dans [Slots avec preuves](../fondamentaux/slots-avec-preuves.md).
+La comparaison se fait sur des textes normalisés, et sur des mots entiers : une citation « 1 » ne doit pas être trouvée dans « 10 ». « Sept sur dix » et « 7/10 » ne donnent pourtant pas le même texte normalisé. C'est le genre de détail qu'un exemple d'[example mapping](./example-mapping-bdd.md) fait apparaître, et qu'un test fige. Le détail de la règle est dans [Slots avec preuves](../fondamentaux/slots-avec-preuves.md).
 
 ### L'agrégat `PreConsultation`
 
-```python
-from dataclasses import field
-from datetime import datetime, timedelta
-from typing import Literal, Self
+L'agrégat est la racine de cohérence du parcours. Il porte l'étape courante, les slots acceptés par étape, un statut, un compteur de red flags, la date de dernière activité et un numéro de version. Il ne connaît le rendez-vous que par son identifiant.
 
-REPRISE_MAX = timedelta(days=7)
+[![Diagramme d'états de l'agrégat PreConsultation. demarrer crée une pré-consultation en_cours et émet pre_consultation.started. En en_cours, appliquer_tour accepte des slots et rend des refus motivés ; une étape complète émet step.completed et passe à l'étape suivante. signaler_red_flag mène à suspendue_red_flag et émet red_flag.detected ; lever_red_flag, réservé à un humain du cabinet, ramène à en_cours. Le récapitulatif confirmé mène à terminee et émet step.completed puis pre_consultation.completed. expirer, après 7 jours sans activité, mène d'en_cours ou de suspendue_red_flag à expiree et émet pre_consultation.expired. Une commande hors de propos est refusée ; expirer sur un état final est sans effet.](/img/schemas/conception-ddd-etats-agregat.drawio.svg)](pathname:///img/schemas/conception-ddd-etats-agregat.drawio.svg)
 
-EventType = Literal[
-    "pre_consultation.started",
-    "step.completed",
-    "red_flag.detected",
-    "pre_consultation.completed",
-    "pre_consultation.expired",
-    "summary.reviewed",
-]
+*Quatre états, cinq commandes. L'agrégat garde l'entrée de chaque commande et enregistre ses événements sans les publier.*
 
+Trois règles de comportement se lisent sur le diagramme.
 
-class Statut(StrEnum):
-    EN_COURS = "en_cours"
-    SUSPENDUE_RED_FLAG = "suspendue_red_flag"
-    TERMINEE = "terminee"
-    EXPIREE = "expiree"
+- **L'agrégat garde l'entrée de chaque commande.** Avant toute progression, il vérifie qu'il est actif : ni terminé, ni expiré, ni suspendu par un red flag. Une commande qui ne passe pas cette garde est refusée, quoi que le modèle ait écrit dans sa réponse.
+- **L'étape se clôt par la règle, pas par le texte.** `appliquer_tour` enregistre les slots acceptés, puis clôt l'étape si tous ses slots obligatoires sont présents. La réponse du modèle (« parfait, passons à vos traitements ») n'y est pour rien.
+- **L'agrégat enregistre ses événements, il ne les publie pas.** Chaque événement reçoit une clé déterministe : `0` pour un événement unique, le nom de l'étape pour `step.completed`, le rang du red flag pour `red_flag.detected`. L'agrégat ne reçoit jamais l'heure d'une horloge cachée : chaque commande reçoit l'instant courant en paramètre.
 
+Les invariants et ce qui les garantit :
 
-class DomainError(Exception):
-    """Une commande que l'agrégat refuse."""
-
-
-@dataclass(frozen=True)
-class DomainEvent:
-    type: EventType
-    pre_consultation_id: str
-    key: str
-    occurred_at: datetime
-    data: dict[str, str]  # identifiants seulement, jamais le texte du patient
-
-    @property
-    def event_id(self) -> str:
-        return f"{self.type}:{self.pre_consultation_id}:{self.key}"
-
-
-@dataclass(frozen=True)
-class ResultatTour:
-    acceptes: tuple[Slot, ...]
-    refus: tuple[Refus, ...]
-    etape_terminee: Etape | None
-
-
-ORDRE = list(Etape)
-
-
-@dataclass
-class PreConsultation:
-    id: str
-    rendez_vous_id: str
-    derniere_activite: datetime
-    etape: Etape = Etape.MOTIF
-    statut: Statut = Statut.EN_COURS
-    slots: dict[Etape, dict[str, Slot]] = field(default_factory=dict)
-    red_flags: int = 0
-    version: int = 0
-    _events: list[DomainEvent] = field(default_factory=list, init=False, repr=False)
-
-    @classmethod
-    def demarrer(cls, id: str, rendez_vous_id: str, now: datetime) -> Self:
-        pc = cls(id=id, rendez_vous_id=rendez_vous_id, derniere_activite=now)
-        pc._record("pre_consultation.started", now, key="0")
-        return pc
-
-    def appliquer_tour(
-        self, proposes: Sequence[Slot], messages_patient: Sequence[str], now: datetime
-    ) -> ResultatTour:
-        """Accepte ou refuse chaque slot, puis clôt l'étape si la règle passe,
-        quoi que le modèle ait écrit dans sa réponse."""
-        self._exiger_active(now)
-        acceptes, refus = validate_slots(self.etape, proposes, messages_patient)
-        remplis = self.slots.setdefault(self.etape, {})
-        for slot in acceptes:
-            remplis[slot.nom] = slot
-        self.derniere_activite = now
-        if any(nom not in remplis for nom in SLOTS_OBLIGATOIRES[self.etape]):
-            return ResultatTour(tuple(acceptes), tuple(refus), None)
-        terminee = self.etape
-        self._terminer_etape(now)
-        return ResultatTour(tuple(acceptes), tuple(refus), terminee)
-
-    def signaler_red_flag(self, now: datetime) -> None:
-        self._exiger_active(now)
-        self.statut = Statut.SUSPENDUE_RED_FLAG
-        self.red_flags += 1
-        self._record("red_flag.detected", now, key=str(self.red_flags), etape=self.etape)
-
-    def lever_red_flag(self, now: datetime) -> None:
-        """Commande réservée à un humain du cabinet."""
-        if self.statut is not Statut.SUSPENDUE_RED_FLAG:
-            raise DomainError("aucun red flag ouvert")
-        self.statut = Statut.EN_COURS
-        self.derniere_activite = now
-
-    def expirer(self, now: datetime) -> None:
-        if self.statut in (Statut.TERMINEE, Statut.EXPIREE):
-            return  # idempotent : un job rejoué n'écrit rien
-        if now - self.derniere_activite <= REPRISE_MAX:
-            raise DomainError("délai de reprise non écoulé")
-        self.statut = Statut.EXPIREE
-        self._record("pre_consultation.expired", now, key="0")
-
-    def pull_events(self) -> list[DomainEvent]:
-        events, self._events = self._events, []
-        return events
-
-    def _exiger_active(self, now: datetime) -> None:
-        if self.statut is Statut.TERMINEE:
-            raise DomainError("pré-consultation terminée : immuable")
-        if self.statut is Statut.EXPIREE or now - self.derniere_activite > REPRISE_MAX:
-            raise DomainError("pré-consultation expirée : pas de reprise")
-        if self.statut is Statut.SUSPENDUE_RED_FLAG:
-            raise DomainError("red flag ouvert : aucune progression")
-
-    def _terminer_etape(self, now: datetime) -> None:
-        self._record("step.completed", now, key=self.etape, etape=self.etape)
-        rang = ORDRE.index(self.etape)
-        if rang + 1 < len(ORDRE):
-            self.etape = ORDRE[rang + 1]
-        else:
-            self.statut = Statut.TERMINEE
-            self._record("pre_consultation.completed", now, key="0")
-
-    def _record(self, type: EventType, now: datetime, *, key: str, **data: str) -> None:
-        self._events.append(DomainEvent(type, self.id, key, now, dict(data)))
-```
-
-Les invariants et l'endroit où ils sont tenus :
-
-| Invariant | Où |
-| --- | --- |
-| Une étape n'est validée que si ses slots obligatoires ont une preuve valide | `appliquer_tour` → `validate_slots` → `_terminer_etape` |
-| Aucune progression tant que `suspendue_red_flag` | `_exiger_active` |
-| Pas de reprise après expiration (7 jours) | `_exiger_active`, `expirer` |
-| Une pré-consultation terminée est immuable | `_exiger_active` |
-| Les événements ne portent que des identifiants | `_record` n'accepte que des chaînes nommées ; la revue de code fait le reste |
+| Invariant | Garant | Type de garantie |
+| --- | --- | --- |
+| Une étape n'est validée que si ses slots obligatoires ont une preuve valide | la commande `appliquer_tour`, via le service de validation | règle de domaine, testée sans infrastructure |
+| Aucune progression tant que `suspendue_red_flag` | la garde d'entrée de l'agrégat ; le routage du graphe en plus | défense en profondeur : deux endroits |
+| Pas de reprise après expiration (7 jours) | la garde d'entrée de l'agrégat, et la commande `expirer` | règle de domaine, horloge passée en paramètre |
+| Une pré-consultation terminée est immuable | la garde d'entrée de l'agrégat | règle de domaine |
+| Deux tours concurrents ne s'écrasent pas | le dépôt, par le numéro de version | contrôle à l'écriture (concurrence optimiste) |
+| Les événements ne portent que des identifiants | l'agrégat n'accepte que des identifiants nommés ; la revue de code fait le reste | convention, tenue par la revue |
 
 Deux distinctions à retenir.
 
-- **Refus contre erreur.** Un slot refusé n'est pas une exception : c'est un `Refus` rendu dans le `ResultatTour`, que le nœud de rédaction utilise pour relancer le patient. Une commande impossible (un message après expiration) lève `DomainError`. Une proposition du modèle a le droit d'être mauvaise ; une commande de l'application, non.
-- **Enregistrer contre publier.** L'agrégat accumule ses événements ; il ne les publie pas. Le dépôt les retire avec `pull_events()` et les écrit dans l'outbox dans la même transaction que l'état. La clé (`key`) rend l'`event_id` déterministe : une étape rejouée réécrit le même événement, que l'outbox ignore. Voir [Outbox et idempotence](./outbox-idempotence.md).
+- **Refus contre erreur.** Un slot refusé n'est pas une erreur : c'est un refus motivé, rendu avec le résultat du tour, que le nœud de rédaction utilise pour relancer le patient. Une commande impossible (un message après expiration) est une erreur, que l'application traite comme telle. Une proposition du modèle a le droit d'être mauvaise ; une commande de l'application, non.
+- **Enregistrer contre publier.** L'agrégat accumule ses événements ; il ne les publie pas. Le dépôt les récupère et les écrit dans l'outbox dans la même transaction que l'état. La clé rend l'identifiant d'événement déterministe : une étape rejouée réécrit le même événement, que l'outbox ignore. Voir [Outbox et idempotence](./outbox-idempotence.md).
 
 `expirer` est **idempotent** : un job planifié qui tourne deux fois n'écrit rien la seconde fois. L'idempotence est une propriété du domaine, pas seulement de l'infrastructure.
+
+### Concurrence optimiste
+
+Le patient peut envoyer deux messages presque en même temps, depuis deux onglets ou après une coupure réseau. Deux tours chargent alors la même version de l'agrégat.
+
+| Étant donné | Quand | Alors |
+| --- | --- | --- |
+| deux tours chargent l'agrégat en version 4 | le dépôt sauvegarde le premier | l'écriture passe : l'agrégat passe en version 5, ses événements sont dans l'outbox |
+| le second tour a calculé sur la version 4 | le dépôt tente de le sauvegarder | le dépôt détecte le conflit : rien n'est écrit, ni état ni événement |
+| le second tour est en conflit | l'application le rejoue | il recharge la version 5 et réapplique le message ; un slot déjà accepté n'est pas dupliqué, une étape déjà close ne réémet rien |
+
+Le verrou pessimiste (verrouiller la ligne pendant tout le tour) bloquerait la base pendant l'appel au modèle, qui dure plusieurs secondes. La concurrence optimiste ne coûte qu'un rejeu, rare. Le rejeu est sûr parce que les commandes sont idempotentes et que les identifiants d'événements sont déterministes.
 
 ## Compromis et alternatives
 
 | Choix | Avantage | Coût |
 | --- | --- | --- |
 | Les slots dans l'agrégat | une transaction pour toute la pré-consultation ; invariants tenus localement | l'agrégat grossit avec le nombre d'étapes |
-| Agrégat en `dataclass` mutable | simple, lisible | rien n'empêche un appelant de modifier un champ sans passer par une commande |
-| Événements dans une liste de l'agrégat | l'agrégat reste pur ; l'outbox est remplie au bon moment | oublier `save` perd les événements avec le changement, ce qui est voulu |
+| Encapsulation par convention | modèle simple, lisible | l'encapsulation n'est pas garantie par le langage : rien n'empêche un appelant de modifier un champ sans passer par une commande ; c'est la revue de code qui la tient |
+| Événements enregistrés par l'agrégat | l'agrégat reste pur ; l'outbox est remplie au bon moment | un agrégat modifié mais jamais sauvegardé perd ses événements avec son changement, ce qui est voulu |
+| Concurrence optimiste (numéro de version) | aucun verrou pendant l'appel au modèle | un tour en conflit est rejoué ; les commandes doivent tolérer ce rejeu |
 | Le red flag comme statut de l'agrégat | la règle « aucune progression » est tenue par l'agrégat lui-même | le suivi détaillé d'un signalement (qui l'a levé, quand) demandera peut-être son propre agrégat |
 
 Alternatives :
@@ -317,19 +146,20 @@ Alternatives :
 
 ## Pièges
 
-- **Un invariant tenu par le routage seulement.** Si seul le graphe empêche de progresser pendant un red flag (parce qu'il route vers `escalate`), un autre point d'entrée qui oublie ce routage viole l'invariant. `_exiger_active` le tient aussi dans l'agrégat : défense en profondeur.
-- **Mettre le modèle dans l'agrégat.** Le domaine reçoit des `Slot` proposés, jamais un client LLM. C'est ce qui rend les [tests d'acceptance](./tests-acceptance.md) rapides et sans réseau.
-- **Des événements trop riches.** Mettre le motif du patient dans `data` est tentant pour la synthèse. C'est contraire à la règle « identifiants seulement » dès qu'un transport ou une rétention entre en jeu.
+- **Un invariant tenu par le routage seulement.** Si seul le graphe empêche de progresser pendant un red flag (parce qu'il route vers `escalate`), un autre point d'entrée qui oublie ce routage viole l'invariant. La garde d'entrée de l'agrégat le tient aussi : défense en profondeur.
+- **Mettre le modèle dans l'agrégat.** Le domaine reçoit des slots proposés, jamais un client de modèle. C'est ce qui rend les [tests d'acceptance](./tests-acceptance.md) rapides et sans réseau.
+- **Des événements trop riches.** Mettre le motif du patient dans l'événement est tentant pour la synthèse. C'est contraire à la règle « identifiants seulement » dès qu'un transport ou une rétention entre en jeu.
 - **Une règle métier dans un adaptateur.** Si le calcul du délai de reprise vit dans le dépôt Postgres, l'agrégat ne le connaît pas et les tests en mémoire ne le voient pas.
 - **Agréger par référence d'objet.** `PreConsultation` garde `rendez_vous_id`, pas un objet rendez-vous de l'Agenda (règle 3 de Vernon).
-- **Une horloge cachée.** Toutes les commandes reçoivent `now`. Un `datetime.now()` dans le domaine rend l'expiration intestable.
+- **Une horloge cachée.** Toutes les commandes reçoivent l'instant courant. Un domaine qui lit lui-même l'heure système rend l'expiration intestable.
+- **Un conflit de version traité comme une panne.** Un tour en conflit n'est pas une erreur à afficher au patient : il se rejoue sur la version à jour.
 
 ## Pour aller plus loin
 
 - Eric Evans, *Domain-Driven Design* (2003), partie II « The Building Blocks of a Model-Driven Design ».
 - Vaughn Vernon, « Effective Aggregate Design » (essai en trois parties, 2011), et *Implementing Domain-Driven Design* (2013).
 - Martin Fowler, articles « ValueObject », « AnemicDomainModel » et « DomainEvent » (martinfowler.com).
-- Harry Percival, Bob Gregory, *Architecture Patterns with Python* (O'Reilly, 2020) : agrégats, dépôts et événements en Python.
+- Harry Percival, Bob Gregory, *Architecture Patterns with Python* (O'Reilly, 2020) : agrégats, dépôts et événements.
 
 ## Voir aussi
 

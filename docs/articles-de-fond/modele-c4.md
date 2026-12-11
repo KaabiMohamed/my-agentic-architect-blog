@@ -140,29 +140,7 @@ On peut faire du C4 sur un tableau blanc. Mais pour un dossier vivant, l'approch
 
 La différence entre **modèle** et **dessin** est importante. Dans Structurizr, on déclare une fois que le service de réservation publie dans Kafka ; cette relation apparaît automatiquement dans toutes les vues concernées. Dans un outil de dessin, il faut la redessiner sur chaque schéma, et l'oubli est presque certain.
 
-Un extrait de DSL Structurizr pour le cas voyage :
-
-```text
-workspace "Plateforme de voyage" {
-    model {
-        voyageur = person "Voyageur"
-        assistant = softwareSystem "Assistant IA externe"
-        plateforme = softwareSystem "Plateforme de voyage" {
-            mcp = container "MCP server" "Expose les outils aux agents" "Spring AI"
-            resa = container "Service de réservation" "Crée et modifie les PNR" "Spring Boot"
-            bus = container "Bus d'événements" "Diffuse les changements" "Kafka"
-        }
-        voyageur -> assistant "Discute avec"
-        assistant -> mcp "Appelle les outils" "MCP/HTTPS"
-        mcp -> resa "Demande une réservation" "REST"
-        resa -> bus "Publie ReservationConfirmee"
-    }
-    views {
-        systemContext plateforme { include * autolayout }
-        container plateforme { include * autolayout }
-    }
-}
-```
+Pour le cas voyage, le modèle déclare une seule fois le voyageur, l'assistant externe, le MCP server, le service de réservation, le bus d'événements et leurs relations. Les vues de contexte et de containers, comme celles plus haut, en sont déduites au lieu d'être redessinées.
 
 ## Les erreurs fréquentes
 

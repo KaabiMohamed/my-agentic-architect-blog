@@ -2,7 +2,7 @@
 title: Architecture hexagonale
 sidebar_label: Architecture hexagonale
 sidebar_position: 6
-description: "Ports et adaptateurs : un noyau qui ne connaît ni la base, ni le modèle de langage, ni l'interface. Application à l'assistant de pré-consultation, ports en typing.Protocol et faux pour les tests."
+description: "Ports et adaptateurs : un noyau qui ne connaît ni la base, ni le modèle de langage, ni l'interface. Application à l'assistant de pré-consultation : ports par rôle, chemins dégradés, un faux par port pour les tests."
 ---
 
 # Architecture hexagonale
@@ -24,7 +24,7 @@ L'architecture hexagonale a été décrite par Alistair Cockburn en 2005.
 | Terme | Sens |
 | --- | --- |
 | Port | une interface posée par le noyau, dans ses propres termes : ce dont il a besoin, ou ce qu'il offre |
-| Adaptateur | une implémentation d'un port pour une technologie : Postgres, LiteLLM, une CLI |
+| Adaptateur | une implémentation d'un port pour une technologie : PostgreSQL, une model gateway, une CLI |
 | Côté pilotant (*driving*, primaire) | ce qui appelle l'application : API, CLI, tests |
 | Côté piloté (*driven*, secondaire) | ce que l'application appelle : base, modèle, notifications |
 | Racine de composition | l'endroit unique où l'on choisit quels adaptateurs brancher |
@@ -51,217 +51,92 @@ Produit fictif, conçu pour illustrer des patterns d'architecture. Ce n'est ni u
 
 | Couche | Contenu | Connaît le modèle ? |
 | --- | --- | --- |
-| `domain/` | `PreConsultation`, `Slot`, `Preuve`, `validate_slots`, événements | non |
-| `application/` | cas d'usage, ports, graphe LangGraph du tour | par des ports seulement |
-| `adapters/` | LiteLLM, Postgres, mémoire, faux, CLI, rendu des prompts | oui |
+| Domaine | l'agrégat `PreConsultation`, les objets-valeur, la validation des slots, les événements | non |
+| Application | cas d'usage, ports, graphe du tour | par des ports seulement |
+| Adaptateurs | model gateway, PostgreSQL, mémoire, faux, CLI, rendu des prompts | oui |
 
-Le graphe LangGraph est dans la couche application : il **est** l'orchestration du tour (voir [State graphs avec LangGraph](../fondamentaux/state-graphs-langgraph.md)). Ses nœuds n'appellent que des ports.
+Le graphe LangGraph est dans la couche application : il **est** l'orchestration du tour (voir [State graphs](../fondamentaux/state-graphs-langgraph.md)). Ses nœuds n'appellent que des ports.
+
+### L'hexagone
+
+[![Schéma de l'hexagone de l'assistant. À gauche, côté pilotant : l'API, la CLI locale, les tests et les evals appellent le port « traiter un tour ». Au centre, l'application contient le graphe du tour et le domaine (agrégat PreConsultation et validation des slots), qui ne dépend de rien. Le graphe appelle quatre ports pilotés : guards, modèle, dépôt, horloge. À droite, côté piloté : la model gateway implémente les ports guards et modèle, PostgreSQL implémente le dépôt, l'horloge système implémente l'horloge ; en test, un faux par port. Les flèches de dépendance du code pointent toutes vers l'intérieur.](/img/schemas/conception-hexagone.drawio.svg)](pathname:///img/schemas/conception-hexagone.drawio.svg)
+
+*L'appel va vers l'extérieur ; la dépendance du code, toujours vers l'intérieur.*
 
 ### Les ports
 
-Ce sont des `typing.Protocol` : un adaptateur n'hérite de rien, il suffit qu'il ait les bonnes méthodes.
+Chaque port est posé par l'application, dans les termes du domaine, et déclare son chemin dégradé.
 
-```python
-from collections.abc import Sequence
-from dataclasses import dataclass
-from datetime import datetime
-from typing import Literal, Protocol
-
-from preconsultation.domain import Etape, PreConsultation, Refus, Slot
-
-Verdict = Literal["none", "ambiguous", "red_flag"]
-
-
-@dataclass(frozen=True)
-class ContexteTour:
-    etape: Etape
-    slots_manquants: tuple[str, ...]
-    refus: tuple[Refus, ...]
-    messages: tuple[str, ...]  # passés en messages, jamais interpolés dans un template
-
-
-class InputGuard(Protocol):
-    """Panne = échec fermé : l'appelant n'avance pas et oriente vers un humain."""
-
-    async def evaluer(self, message: str) -> Verdict: ...
-
-
-class SlotExtractor(Protocol):
-    """Panne : aucun slot proposé ; l'étape ne progresse pas."""
-
-    async def extraire(self, etape: Etape, messages_patient: Sequence[str]) -> list[Slot]: ...
-
-
-class TurnAgent(Protocol):
-    """Rédige la réponse du tour. Panne : réponse de repli fixe."""
-
-    async def rediger(self, contexte: ContexteTour) -> str: ...
-
-
-class ReplyGuard(Protocol):
-    """Panne = échec fermé : la réponse est remplacée par la réponse de repli."""
-
-    async def accepte(self, reponse: str) -> bool: ...
-
-
-class SummaryWriter(Protocol):
-    async def rediger(self, pc: PreConsultation) -> str: ...
-
-
-class PreConsultationRepository(Protocol):
-    async def get(self, id: str) -> PreConsultation: ...
-
-    async def save(self, pc: PreConsultation) -> None:
-        """Enregistre l'agrégat et ses événements dans l'outbox, ensemble."""
-        ...
-
-
-class Clock(Protocol):
-    def now(self) -> datetime: ...
-```
+| Port | Côté | Promesse, en termes du domaine | Chemin dégradé |
+| --- | --- | --- | --- |
+| Traiter un tour | pilotant | reçoit le message d'un patient pour une pré-consultation et rend la réponse du tour | aucun : l'appelant reçoit toujours une réponse, éventuellement fixe |
+| Guard d'entrée | piloté | rend un verdict sur un message : `none`, `ambiguous` ou `red_flag` | échec fermé : le tour n'avance pas, message d'orientation constant |
+| Extraction des slots | piloté | propose les slots de l'étape courante, chacun avec sa citation | aucun slot proposé : l'étape ne progresse pas |
+| Rédaction de la réponse | piloté | rédige la réponse du tour à partir de l'étape, des slots manquants et des refus | réponse de repli fixe |
+| Guard de réponse | piloté | accepte ou refuse une réponse rédigée | échec fermé : la réponse est remplacée par la réponse de repli |
+| Rédaction de la synthèse | piloté | rédige la synthèse d'une pré-consultation terminée | la réaction reste dans l'outbox et sera rejouée ; dead letter et alerte au-delà de N échecs |
+| Dépôt des pré-consultations | piloté | charge un agrégat ; sauvegarde l'agrégat et ses événements ensemble, ou rien | conflit de version : le tour est rejoué ; base indisponible : le tour échoue sans effet |
+| Horloge | piloté | donne l'instant courant | aucun |
 
 Trois propriétés à remarquer.
 
-1. **Le port parle le langage du domaine.** `SlotExtractor.extraire` prend une `Etape` et rend des `Slot`. Aucun message au format d'un fournisseur, aucun JSON Schema. Le port ne dit pas « appelle un LLM », il dit « extrais les slots de cette étape ». C'est l'adaptateur qui construit le JSON Schema strict à partir des modèles Pydantic (voir [Structured outputs](../fondamentaux/structured-outputs.md)).
-2. **Le chemin dégradé est déclaré sur le port.** Le docstring de chaque port de modèle dit ce qui se passe s'il tombe. L'appelant applique la règle ; le lecteur la trouve à côté du contrat.
-3. **Le dépôt est un port comme un autre.** Il promet d'écrire l'agrégat et ses événements ensemble ; l'adaptateur Postgres le fait dans une transaction, l'adaptateur en mémoire dans un dictionnaire.
+1. **Le port parle le langage du domaine.** L'extraction prend une étape et rend des slots. Aucun message au format d'un fournisseur, aucun JSON Schema. Le port ne dit pas « appelle un LLM », il dit « extrais les slots de cette étape ». C'est l'adaptateur qui construit le schéma de sortie strict (voir [Structured outputs](../fondamentaux/structured-outputs.md)).
+2. **Le chemin dégradé est déclaré sur le port.** Le contrat de chaque port de modèle dit ce qui se passe s'il tombe. L'appelant applique la règle ; le lecteur la trouve à côté du contrat.
+3. **Le dépôt est un port comme un autre.** Il promet de sauvegarder l'agrégat et ses événements ensemble ; l'adaptateur PostgreSQL le fait dans une transaction, l'adaptateur en mémoire dans une structure locale.
 
-Deux instances d'`InputGuard` servent le triage : un guard rapide (petit classifier, temperature 0) et un guard approfondi, appelé seulement si le premier répond `ambiguous`. Même port, deux adaptateurs.
+Le contexte transmis à la rédaction porte les messages du patient comme des messages, jamais interpolés dans un gabarit de prompt : un contenu non fiable reste à sa place de donnée.
 
-### Un nœud qui n'appelle que des ports
+### Un nœud qui n'appelle que des ports : le triage
 
-```python
-MESSAGE_URGENCE = (
-    "Ce que vous décrivez peut nécessiter une prise en charge urgente. "
-    "Appelez le 15, ou le 112."
-)
-MESSAGE_ORIENTATION = (
-    "Je ne peux pas poursuivre pour le moment. Le cabinet va reprendre contact avec vous."
-)
+Deux adaptateurs du port « guard d'entrée » servent le triage : un guard rapide (petit classifier, temperature 0) et un guard approfondi, appelé seulement si le premier répond `ambiguous`. Même port, deux adaptateurs.
 
+[![Schéma de décision du triage. Le message du patient passe d'abord par le guard rapide. none : suite du tour, avec l'extraction des slots. red_flag : escalade, l'agrégat passe en suspendue_red_flag et le patient reçoit un message d'urgence constant (15, 112). ambiguous : le guard approfondi est appelé ; none mène à la suite du tour, red_flag à l'escalade, un verdict encore ambigu ou une panne à l'orientation vers un humain. Une panne ou un timeout du guard rapide mène aussi à l'orientation : message constant, étape inchangée, échec fermé.](/img/schemas/conception-hexa-triage.drawio.svg)](pathname:///img/schemas/conception-hexa-triage.drawio.svg)
 
-@dataclass
-class Ports:
-    guard_rapide: InputGuard
-    guard_approfondi: InputGuard
-    extractor: SlotExtractor
-    agent: TurnAgent
-    reply_guard: ReplyGuard
-    repo: PreConsultationRepository
-    clock: Clock
+*Seul `none` fait avancer le tour. Une panne de guard n'est jamais un feu vert.*
 
-
-async def triage(ports: Ports, message: str) -> Verdict | None:
-    """Renvoie le verdict, ou None si un guard est en panne (échec fermé)."""
-    try:
-        verdict = await ports.guard_rapide.evaluer(message)
-        if verdict == "ambiguous":
-            verdict = await ports.guard_approfondi.evaluer(message)
-    except Exception:
-        return None
-    return verdict
-
-
-async def input_guard_node(ports: Ports, pc_id: str, message: str) -> str | None:
-    """Renvoie un message fixe si le tour s'arrête ici, None sinon."""
-    verdict = await triage(ports, message)
-    if verdict is None:
-        return MESSAGE_ORIENTATION
-    if verdict == "red_flag":
-        pc = await ports.repo.get(pc_id)
-        pc.signaler_red_flag(ports.clock.now())
-        await ports.repo.save(pc)
-        return MESSAGE_URGENCE
-    return None
-```
-
-Le message d'urgence est une constante : il n'est jamais généré. Le verdict `ambiguous` non résolu par le guard approfondi ne fait pas avancer non plus : le code ne connaît que `none` comme feu vert. Les règles de triage sont détaillées dans [Guardrails et escalade](../securite-identite/guardrails-et-escalade.md).
+Le message d'urgence est une constante : il n'est jamais généré. Le nœud ne fait que du routage et des appels de ports : la décision de suspendre le parcours appartient à l'agrégat, que le nœud charge et sauvegarde par le dépôt. Les règles de triage sont détaillées dans [Guardrails et escalade](../securite-identite/guardrails-et-escalade.md).
 
 ### Les adaptateurs
 
-| Adaptateur | Implémente |
-| --- | --- |
-| `LlmSlotExtractor`, `LlmTurnAgent`, `LlmSummaryWriter` | les ports de modèle, via LiteLLM et le [registre de prompts](../fondamentaux/prompt-registry.md) |
-| `LlmInputGuard`, `LlmReplyGuard` | les guards, avec un modèle et un prompt propres |
-| `PostgresPreConsultationRepository` | dépôt et outbox, dans une transaction |
-| `InMemoryPreConsultationRepository` | même contrat, pour les tests |
-| `FakeSlotExtractor`, `FakeInputGuard`… | un faux scripté par port de modèle |
-| `FixedClock` | horloge que le test avance |
-| CLI | adaptateur pilotant, pour converser en local |
+| Rôle | Adaptateur | Ce qu'il doit respecter |
+| --- | --- | --- |
+| Extraction, rédaction, synthèse | appel au modèle via la model gateway et le [registre de prompts](../fondamentaux/prompt-registry.md) | traduire la panne du fournisseur en chemin dégradé du port |
+| Guards d'entrée et de réponse | même chemin, avec un modèle et un prompt propres à chaque guard | un timeout est une panne, donc un échec fermé |
+| Dépôt de production | PostgreSQL : état et outbox dans une transaction | contrôle de version à chaque sauvegarde |
+| Dépôt de test | en mémoire, même contrat | copier l'agrégat en entrée et en sortie, comme un vrai stockage |
+| Faux de modèle | un faux par port, scripté | rendre des réponses ou des pannes dans l'ordre du script, sans imiter le modèle |
+| Horloge de test | horloge fixe | avancer seulement quand le test le demande |
+| Conversation locale | CLI, côté pilotant | appeler le même port « traiter un tour » que l'API |
 
-Un faux accepte un **script** : des réponses ou des exceptions, consommées dans l'ordre.
+Un faux par port, scripté : simuler une panne du guard, c'est lui donner un timeout comme première réponse. Le test vérifie alors que le tour s'arrête sur le message d'orientation et que l'étape n'a pas bougé.
 
-```python
-from collections import deque
-
-
-class FakeInputGuard:
-    def __init__(self, script: Sequence[Verdict | Exception] = ()) -> None:
-        self._script = deque(script)
-
-    async def evaluer(self, message: str) -> Verdict:
-        if not self._script:
-            return "none"
-        suivant = self._script.popleft()
-        if isinstance(suivant, Exception):
-            raise suivant
-        return suivant
-```
-
-Simuler une panne du guard, c'est `FakeInputGuard([TimeoutError("guard")])`. Le test vérifie alors que le tour s'arrête sur `MESSAGE_ORIENTATION` et que l'étape n'a pas bougé.
-
-Le dépôt en mémoire **copie** les agrégats en entrée et en sortie, comme un vrai stockage : un changement non enregistré est perdu. Sinon, un test passerait en mémoire (parce que l'objet est partagé) et échouerait sur Postgres.
+Le dépôt en mémoire **copie** les agrégats en entrée et en sortie : un changement non sauvegardé est perdu. Sinon, un test passerait en mémoire (parce que l'objet est partagé) et échouerait sur PostgreSQL.
 
 ### La racine de composition
 
-```python
-def ports_reels(settings: Settings) -> Ports:
-    return Ports(
-        guard_rapide=LlmInputGuard(model=settings.guard_rapide),
-        guard_approfondi=LlmInputGuard(model=settings.guard_approfondi),
-        extractor=LlmSlotExtractor(model=settings.extraction),
-        agent=LlmTurnAgent(model=settings.redaction),
-        reply_guard=LlmReplyGuard(model=settings.reply_guard),
-        repo=PostgresPreConsultationRepository(settings.database_url),
-        clock=SystemClock(),
-    )
-```
+Une racine de composition par usage ; le même code d'application sert les trois.
 
-Les tests ont leur propre racine : faux partout, dépôt en mémoire, horloge fixe. Les [evals](../fiabilite-evals/evals-personas-simules.md) en ont une troisième : vrais modèles, dépôt en mémoire, patient simulé. Le même code d'application sert les trois.
+| Port | Production | Tests | Evals |
+| --- | --- | --- | --- |
+| Traiter un tour (pilotant) | API | test d'acceptance | patient simulé |
+| Guards | modèles via la model gateway | faux scriptés | vrais modèles |
+| Extraction, rédaction, synthèse | modèles via la model gateway | faux scriptés | vrais modèles |
+| Dépôt | PostgreSQL | en mémoire | en mémoire |
+| Horloge | horloge système | horloge fixe | horloge système |
 
-### La règle d'import, vérifiée par un test
+Les [evals](../fiabilite-evals/evals-personas-simules.md) mesurent ce que les tests ne peuvent pas mesurer : la qualité des vrais modèles, face à un patient simulé.
 
-```python
-import ast
-from pathlib import Path
+### La règle de dépendance, vérifiée en intégration continue
 
-DOMAINE = Path(__file__).parents[2] / "src" / "preconsultation" / "domain"
-INTERDITS = ("preconsultation.application", "preconsultation.adapters",
-             "langgraph", "litellm", "asyncpg", "jinja2", "httpx")
-
-
-def test_le_domaine_n_importe_aucune_entree_sortie() -> None:
-    for fichier in DOMAINE.rglob("*.py"):
-        for noeud in ast.walk(ast.parse(fichier.read_text())):
-            if isinstance(noeud, ast.Import):
-                modules = [alias.name for alias in noeud.names]
-            elif isinstance(noeud, ast.ImportFrom) and noeud.module:
-                modules = [noeud.module]
-            else:
-                continue
-            for module in modules:
-                assert not module.startswith(INTERDITS), f"{fichier.name} importe {module}"
-```
-
-Une règle d'architecture non vérifiée finit par être violée. Ce test la rend aussi solide qu'un test métier. Il est facile d'ajouter la règle symétrique : `application/` n'importe aucun adaptateur.
+Une règle d'architecture non vérifiée finit par être violée. Un contrôle automatique, exécuté en intégration continue avec un outil de type import-linter ou ArchUnit, échoue si le domaine dépend de l'application, d'un adaptateur ou d'une bibliothèque d'entrée-sortie (framework d'orchestration, model gateway, pilote de base, client HTTP, moteur de gabarits). La règle symétrique s'ajoute facilement : l'application ne dépend d'aucun adaptateur.
 
 ## Compromis et alternatives
 
 | Choix | Avantage | Coût |
 | --- | --- | --- |
 | LangGraph dans la couche application | le graphe est l'orchestration ; checkpointer et reprise fournis | l'application dépend d'un framework |
-| `typing.Protocol` plutôt que des classes abstraites | pas d'héritage, faux triviaux | une erreur de signature n'apparaît qu'au vérificateur de types |
-| Ports par rôle (`ReplyGuard`) plutôt qu'un port « LLM » | tests lisibles, chemins dégradés par rôle | un port de plus à chaque nouvel usage du modèle |
+| Typage structurel plutôt qu'héritage | un adaptateur n'hérite de rien ; faux triviaux | une signature divergente n'apparaît qu'à la vérification statique |
+| Ports par rôle (guard de réponse) plutôt qu'un port « LLM » | tests lisibles, chemins dégradés par rôle | un port de plus à chaque nouvel usage du modèle |
 | Model gateway unique dans les adaptateurs | métriques, timeout et retry en un seul endroit | les adaptateurs de modèle ne se testent pas sans la remplacer |
 
 Alternatives :
@@ -269,21 +144,21 @@ Alternatives :
 - **Couches classiques** (présentation, métier, accès aux données) : le métier dépend de l'accès aux données ; le domaine n'est plus testable sans base.
 - **Un port générique `LLM.complete(prompt)`** : simple, mais le prompt, le schéma et l'interprétation remontent dans l'application.
 - **Conteneur d'injection de dépendances** : inutile à cette taille ; une fonction de câblage suffit.
-- **Graphe dans les adaptateurs**, l'application en Python pur : plus orthodoxe, mais il faut réécrire la reprise et les points d'attente que fournit le framework.
+- **Graphe dans les adaptateurs**, l'application sans framework : plus orthodoxe, mais il faut réécrire la reprise et les points d'attente que fournit le framework.
 
 ## Pièges
 
-- **Des ports qui fuient la technologie.** Un port qui renvoie un objet de réponse du fournisseur ou prend un `response_format` n'est plus un port.
-- **Un adaptateur qui dépend d'un autre adaptateur.** Si le dépôt Postgres importe une fonction du dépôt en mémoire, c'est souvent une règle métier mal rangée : sa place est dans le domaine.
+- **Des ports qui fuient la technologie.** Un port qui renvoie un objet de réponse du fournisseur ou prend un paramètre de format propre au fournisseur n'est plus un port.
+- **Un adaptateur qui dépend d'un autre adaptateur.** Si le dépôt PostgreSQL réutilise une fonction du dépôt en mémoire, c'est souvent une règle métier mal rangée : sa place est dans le domaine.
 - **Des faux trop intelligents.** Un faux qui imite le modèle finit par tester le faux. Les faux vérifient le câblage et les règles du code ; la qualité du modèle se mesure par les evals.
-- **L'horloge cachée.** Un adaptateur qui appelle `datetime.now()` au lieu de `Clock` fait échapper l'expiration aux tests.
-- **Croire que l'hexagone suffit à la sécurité.** Le port `ReplyGuard` ne protège que si le graphe passe toujours par `reply_guard` et traite une exception comme un refus. La structure aide ; le routage garantit.
+- **L'horloge cachée.** Un adaptateur qui lit l'heure système au lieu de passer par le port horloge fait échapper l'expiration aux tests.
+- **Croire que l'hexagone suffit à la sécurité.** Le port guard de réponse ne protège que si le graphe passe toujours par `reply_guard` et traite une panne comme un refus. La structure aide ; le routage garantit.
 
 ## Pour aller plus loin
 
 - Alistair Cockburn, « Hexagonal Architecture » (2005) ; et *Hexagonal Architecture Explained* (Cockburn, Garrido de Paz, 2024).
 - Robert C. Martin, *Clean Architecture* (Prentice Hall, 2017).
-- Harry Percival, Bob Gregory, *Architecture Patterns with Python* (O'Reilly, 2020).
+- Harry Percival, Bob Gregory, *Architecture Patterns with Python* (O'Reilly, 2020) : ports, adaptateurs et racine de composition.
 - Steve Freeman, Nat Pryce, *Growing Object-Oriented Software, Guided by Tests* (2009), pour « ne pas simuler ce qu'on ne possède pas ».
 
 ## Voir aussi

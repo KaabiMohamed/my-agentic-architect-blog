@@ -63,19 +63,14 @@ Observation directe d'une session Claude Code dans le cloud, le 17 novembre 2026
 - ce que l'agent **dit de lui-même** à partir des outils qu'il reçoit ;
 - ce qui reste **inconnu** (le code source du harness, l'infrastructure).
 
-Processus observés dans le conteneur :
-
-```
-environment-manager task-run --session … --session-mode resume
-/opt/claude-code/bin/claude
-```
+Deux processus sont observés dans le conteneur : un gestionnaire d'environnement, lancé en mode reprise de session, et le programme Claude Code lui-même.
 
 | Élément | Rôle |
 |---|---|
-| `claude` | **Claude Code**, le même programme que la ligne de commande sur un poste : c'est le harness |
-| `environment-manager` | Couche cloud : prépare le conteneur, clone le dépôt, lance `claude` et le relie à l'app où l'utilisateur lit |
-| Fichier JSONL sous `~/.claude/projects/…` | Historique de la session, qui permet de la reprendre |
-| `~/.claude/stop-hook-git-check.sh` | Hook de fin de tour, qui vérifie l'état de Git |
+| Claude Code | Le même programme que la ligne de commande sur un poste : c'est le harness |
+| Gestionnaire d'environnement | Couche cloud : prépare le conteneur, clone le dépôt, lance le harness et le relie à l'app où l'utilisateur lit |
+| Journal de session, dans le répertoire de configuration de l'utilisateur | Historique de la session, qui permet de la reprendre |
+| Hook de fin de tour | Vérifie l'état de Git avant de rendre la main |
 | Fichier de sortie d'outil | Une sortie trop grosse est écrite dans un fichier ; le modèle n'en reçoit qu'un aperçu |
 
 :::caution À vérifier
@@ -98,8 +93,20 @@ Le **Claude Agent SDK** expose la même boucle en bibliothèque, pour construire
 | Subagent | Un autre `ChatClient` exposé comme outil | Subgraph |
 
 :::caution À vérifier
-Ce sont des analogies de rôle, pas des équivalences d'API : à confronter au mini-lab Spring AI (fondations, semaines 1–2).
+Ce sont des analogies de rôle, pas des équivalences d'API.
 :::
+
+## Exigences non fonctionnelles du harness
+
+Un harness qu'on construit soi-même (avec un SDK ou un framework) doit borner sa boucle. Ce sont des exigences à écrire, pas des réglages par défaut :
+
+| Exigence | Exemple de règle | Pourquoi |
+| --- | --- | --- |
+| budget de tours | au plus N tool calls par tâche, puis arrêt avec un compte rendu | une boucle sans fin coûte et ne rend rien |
+| budget de coût | plafond de tokens ou de dépense par tâche et par utilisateur | le coût d'un agent varie d'un ordre de grandeur d'une tâche à l'autre |
+| timeouts | un délai par appel de modèle, par outil, et un délai global de la tâche | un outil bloqué ne doit pas geler la session |
+| détection de boucle | même outil avec les mêmes arguments plusieurs fois de suite : arrêt ou changement de stratégie | le modèle répète souvent un appel qui échoue |
+| traçabilité | chaque tour journalisé (contexte envoyé, tool call, décision de permission, résultat) | expliquer après coup ce que l'agent a fait, et reprendre |
 
 ## Pièges et points d'attention
 

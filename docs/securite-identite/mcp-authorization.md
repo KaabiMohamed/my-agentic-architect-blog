@@ -89,10 +89,7 @@ L'authorization server doit connaître le client. Trois voies, selon la révisio
 
 ### 3. Autorisation : OAuth 2.1, authorization code et PKCE
 
-1. Le client génère un `code_verifier`, en dérive un `code_challenge` (méthode `S256`) et redirige l'utilisateur vers `authorize` avec `resource=https://mcp.voyage.example.com` et les scopes demandés.
-2. L'utilisateur s'authentifie et consent.
-3. Le client échange le code contre un token, en présentant le `code_verifier` et le même `resource`.
-4. L'authorization server émet un access token dont l'audience est le MCP server.
+L'utilisateur s'authentifie et consent auprès de l'authorization server ; le client demande le token avec le paramètre `resource`, qui désigne le MCP server, et les scopes voulus. PKCE lie la demande au code ; le token est émis pour le seul MCP server.
 
 PKCE est obligatoire : le client MCP est souvent un client public (application de bureau, CLI) qui ne peut pas garder de secret.
 

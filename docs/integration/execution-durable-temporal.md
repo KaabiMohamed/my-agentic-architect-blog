@@ -29,11 +29,19 @@ L'exécution durable (*durable execution*) garantit qu'un programme long reprend
 | **Signal** | message asynchrone envoyé à un workflow en cours (une approval) | enregistré dans l'historique ; aucune réponse à l'émetteur |
 | **Query** | lecture synchrone de l'état d'un workflow | ne modifie rien, ne bloque pas |
 | **Update** | écriture synchrone avec validation et réponse | quand l'appelant doit savoir si sa demande est acceptée |
-| **Timer** | attente durable (`Workflow.sleep`, `Workflow.await` avec délai) | survit aux redémarrages ; minutes ou mois |
+| **Timer** | attente durable, seule ou combinée à l'attente d'un signal | survit aux redémarrages ; minutes ou mois |
 | **Task queue** | file nommée sur laquelle les workers interrogent le service | sépare les charges : workflows, activities LLM, activities booking |
 | **Worker** | processus de l'application qui exécute workflows et activities | sans état ; on en ajoute pour monter en charge |
 
 Le service Temporal (serveur auto-hébergé ou Temporal Cloud) ne connaît pas le code : il stocke l'historique, distribue les tâches sur les task queues et tient les timers. Le code tourne dans les workers de l'équipe.
+
+Deux décisions d'exploitation se prennent dès le départ :
+
+| Décision | Option | Compromis | Quand |
+| --- | --- | --- | --- |
+| Hébergement du service | **Temporal Cloud** | rien à opérer, SLA du fournisseur ; coût à l'action, historiques hébergés hors de l'entreprise (d'où le chiffrement des payloads côté client) | équipe sans compétence d'exploitation de bases distribuées, pas d'obligation de localisation stricte |
+| Hébergement du service | Auto-hébergé | maîtrise des données et de la localisation ; un cluster et sa base de persistance à opérer, mettre à jour et sauvegarder | contrainte réglementaire, plateforme d'exploitation déjà en place |
+| Isolation des charges | **Task queues séparées par charge** (workflows, activities LLM, activities booking) | plus de déploiements de workers ; chaque pool se dimensionne, se limite et tombe sans entraîner les autres | dès qu'une charge est lente ou soumise à quota : une rafale d'appels de modèle ne doit pas affamer les écritures de booking |
 
 ## Le problème résolu
 
@@ -58,7 +66,7 @@ Le dernier point est propre aux agents : **rejouer un agent depuis le début ne 
 ### Le rejeu
 
 1. Un worker exécute le code du workflow. Chaque appel d'activity, timer ou attente produit une **commande** envoyée au service.
-2. Le service enregistre la commande (`ActivityTaskScheduled`), puis le résultat quand une activity se termine (`ActivityTaskCompleted`).
+2. Le service enregistre la commande, puis le résultat quand l'activity se termine.
 3. Le worker tombe. Un autre worker reprend l'exécution : il réexécute le code **depuis le début**, mais chaque appel d'activity déjà terminé reçoit son résultat depuis l'historique, sans être exécuté.
 4. Le code arrive au premier point sans résultat enregistré ; l'exécution réelle reprend là.
 
@@ -66,24 +74,23 @@ Le rejeu impose une contrainte forte : le code doit produire **les mêmes comman
 
 ### Les contraintes de déterminisme
 
-| Interdit dans le workflow | À utiliser (SDK Java) | Pourquoi |
-| --- | --- | --- |
-| `System.currentTimeMillis()`, `Instant.now()` | `Workflow.currentTimeMillis()` | l'heure du rejeu n'est pas celle de l'exécution initiale |
-| `UUID.randomUUID()`, `Random` | `Workflow.randomUUID()`, `Workflow.newRandom()` | valeurs fixées dans l'historique |
-| `Thread.sleep` | `Workflow.sleep(Duration)` | timer durable, enregistré |
-| Threads, `CompletableFuture` | `Async.function`, `Promise` | ordonnancement déterministe |
-| I/O, appel HTTP, base, LLM | une activity | effet de bord, donc hors du code rejoué |
-| Itération sur un `HashMap` non ordonné | collections ordonnées | l'ordre des commandes doit être stable |
+| Catégorie interdite dans le workflow | Pourquoi |
+| --- | --- |
+| Horloge système | l'heure du rejeu n'est pas celle de l'exécution initiale ; le SDK fournit une heure tirée de l'historique |
+| Hasard (identifiants aléatoires, tirages) | une valeur différente au rejeu change les commandes ; elle doit être fixée dans l'historique |
+| I/O : appel HTTP, base, modèle | effet de bord, donc hors du code rejoué : c'est une activity |
+| Concurrence libre (threads, attente active) | l'ordonnancement doit être reproductible ; le SDK fournit ses propres primitives et un timer durable |
+| Ordre non stable (itération sur une collection non ordonnée) | l'ordre des commandes doit être identique à chaque rejeu |
 
-**Faire évoluer le code.** Un workflow en cours depuis trois jours doit pouvoir être rejoué par la nouvelle version du worker. Une modification qui change la séquence de commandes se protège par `Workflow.getVersion("changeId", Workflow.DEFAULT_VERSION, 1)` : les anciennes exécutions suivent l'ancienne branche, les nouvelles la nouvelle. Le *worker versioning* (déploiements de workers épinglés par version) est l'autre approche. Le choix se formalise en ADR, car il conditionne les déploiements.
+**Faire évoluer le code.** Un workflow en cours depuis trois jours doit pouvoir être rejoué par la nouvelle version du worker. Deux approches : un **branchement versionné** dans le code (les anciennes exécutions suivent l'ancienne branche, les nouvelles la nouvelle), ou le **worker versioning** (chaque exécution reste épinglée aux workers de la version qui l'a démarrée). Le premier accumule des branches dans le code ; le second fait tourner plusieurs versions de workers en parallèle. Le choix se formalise en ADR, car il conditionne les déploiements.
 
 ### Activities : timeouts et retries
 
-Chaque activity a au moins un `StartToCloseTimeout` (durée d'une tentative) ou un `ScheduleToCloseTimeout` (durée totale, retries compris). La retry policy par défaut réessaie sans limite de tentatives, avec un backoff exponentiel ; pour un appel de modèle ou un backend payant, on la borne toujours.
+Chaque activity a au moins un timeout : durée d'une tentative, ou durée totale, retries compris. La retry policy par défaut réessaie sans limite de tentatives, avec un backoff exponentiel ; pour un appel de modèle ou un backend payant, on la borne toujours.
 
-| Activity | Timeout de départ | Retry | Erreurs non retryables |
+| Activity | Timeout par tentative, de départ | Retry | Erreurs non retryables |
 | --- | --- | --- | --- |
-| Appel de modèle | `StartToClose` de l'ordre de la minute | 3 tentatives, backoff ; `429` et `5xx` retryables | refus de contenu, structured output invalide après réparation |
+| Appel de modèle | de l'ordre de la minute | 3 tentatives, backoff ; `429` et `5xx` retryables | refus de contenu, structured output invalide après réparation |
 | Lecture MCP (reprice, PNR) | quelques secondes | 3 tentatives | `OFFER_NOT_FOUND` |
 | Écriture backend (PNR, paiement) | quelques dizaines de secondes | 5 tentatives, même idempotency key | `PAYMENT_DECLINED`, `FARE_NO_LONGER_AVAILABLE` |
 | Capture du paiement (après le pivot) | quelques dizaines de secondes | sans limite, intervalle maximal long, alerte au-delà d'un seuil | aucune : elle doit finir par réussir |
@@ -107,30 +114,11 @@ Dans une boucle d'agent (voir [Agent loop et harness](../fondamentaux/agent-loop
 | Approval d'une action engageante | signal, avec timer | l'attente dure des heures sans processus bloqué |
 | État visible par l'interface | query | « en attente de votre accord », « billet en cours d'émission » |
 
-```java
-public RebookingOutcome handle(DisruptionCase c) {
-    for (int turn = 0; turn < MAX_TURNS; turn++) {
-        // Le contexte de la conversation vit dans un store, pas dans l'historique : on passe des références.
-        LlmStep step = llm.nextStep(c.caseId(), turn, c.promptVersion());
-        if (step.isFinal()) {
-            proposal = step.proposal();                  // structured output revalidé dans l'activity
-            break;
-        }
-        for (ToolCall call : step.toolCalls()) {
-            if (!READ_ONLY_TOOLS.contains(call.name())) {
-                return RebookingOutcome.escalate("WRITE_TOOL_REQUESTED");  // le code décide, pas le modèle
-            }
-            tools.execute(c.caseId(), turn, call);       // activity ; résultat ajouté au store
-        }
-    }
-    if (proposal == null) return RebookingOutcome.escalate("MAX_TURNS");
-    status = Status.AWAITING_TRAVELER;
-    boolean answered = Workflow.await(Duration.ofHours(2), () -> choice != null);  // signal ou timer
-    ...
-}
-```
+[![Boucle d'agent dans un workflow : le cas de disruption entre dans un compteur de tours ; s'il reste des tours, l'appel du modèle est une activity dont la réponse est enregistrée et qui lit le contexte par référence dans un store de conversation ; selon la demande du modèle, une proposition finale mène à l'attente du voyageur (signal ou timer durable, puis saga en code), des outils de lecture s'exécutent chacun en activity, écrivent leur résultat dans le store et relancent un tour, et un outil d'écriture sort vers une escalade humaine ; la borne de tours atteinte mène aussi à l'escalade](/img/schemas/integ-temporal-boucle-agent.drawio.svg)](pathname:///img/schemas/integ-temporal-boucle-agent.drawio.svg)
 
-Trois décisions dans ce code :
+*Le modèle choisit l'outil, le workflow décide s'il s'exécute : lecture dans la boucle, écriture hors de la boucle, après l'accord.*
+
+Trois décisions dans cette boucle :
 
 - **Seuls des outils de lecture sont exécutables dans la boucle.** Une écriture demandée par le modèle sort de la boucle ; l'écriture engageante vient après l'approval, dans la saga, écrite en code.
 - **`promptVersion` est une entrée du workflow.** Changer le prompt modifie l'implémentation de l'activity, pas la séquence de commandes : le rejeu ne casse pas. Mais une exécution commencée avec la version 12 doit finir avec la version 12, pour que l'audit reste lisible (voir [Prompt registry](../fondamentaux/prompt-registry.md)).
@@ -149,7 +137,7 @@ Pour un agent, ces limites se rencontrent vite : prompts longs, résultats d'out
 | *Claim check* | l'activity écrit le contenu volumineux dans un store (objet, base) et renvoie une référence |
 | Continue-As-New | le workflow se termine et redémarre avec un état résumé et un historique vide, même `workflowId` |
 | Child workflows | un sous-agent ou une sous-tâche a son propre historique |
-| `PayloadCodec` | chiffrement et compression des payloads ; l'historique est lisible dans l'interface Temporal, donc les données personnelles et les prompts aussi, sans codec |
+| Codec de payload | chiffrement et compression des payloads côté client ; l'historique est lisible dans l'interface Temporal, donc les données personnelles et les prompts aussi, sans codec |
 
 Le streaming de tokens vers l'utilisateur ne passe pas par Temporal : l'activity diffuse sur un canal annexe et ne renvoie au workflow que le résultat final.
 
@@ -157,7 +145,7 @@ Le streaming de tokens vers l'utilisateur ne passe pas par Temporal : l'activity
 
 | Mécanisme | Quand | Compromis |
 | --- | --- | --- |
-| **Signal** `approve(decision)` + `Workflow.await(timeout, condition)` | l'approval service transmet l'accord ; personne n'attend de réponse synchrone | simple ; l'émetteur ne sait pas si l'accord a été pris en compte (une query le dit) |
+| **Signal** d'accord, attendu avec un timer | l'approval service transmet l'accord ; personne n'attend de réponse synchrone | simple ; l'émetteur ne sait pas si l'accord a été pris en compte (une query le dit) |
 | **Update** avec validateur | l'interface doit afficher tout de suite « accord refusé : le prix a changé » | réponse synchrone ; nécessite une version récente du serveur et du SDK |
 | Activity à complétion asynchrone | un système externe termine l'activity avec un task token | adapté à une intégration existante (outil de ticketing, BPM) ; plus de plomberie |
 
@@ -165,26 +153,7 @@ Dans tous les cas, l'accord porte sur une **empreinte du payload** (offre, prix)
 
 ### `workflowId` = idempotency key
 
-Démarrer un workflow avec un `workflowId` déjà en cours échoue (`WorkflowExecutionAlreadyStarted`) : deux appels `create_booking` avec la même clé ne lancent pas deux sagas.
-
-```java
-WorkflowOptions options = WorkflowOptions.newBuilder()
-    .setWorkflowId(idempotencyKey)
-    .setTaskQueue("booking-workflows")
-    .setWorkflowIdReusePolicy(WorkflowIdReusePolicy.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE)
-    .build();
-BookingWorkflow wf = client.newWorkflowStub(BookingWorkflow.class, options);
-try {
-    WorkflowClient.start(wf::book, request);
-} catch (WorkflowExecutionAlreadyStarted e) {
-    // même clé : on ne relance rien, on renvoie l'état de l'exécution existante (query)
-}
-```
-
-Deux nuances :
-
-- Le refus par défaut ne vaut que pour une exécution **en cours**. Pour refuser aussi une clé déjà terminée, il faut la *reuse policy* `REJECT_DUPLICATE`.
-- La garantie ne dure que pendant la **rétention** du namespace : passé ce délai, l'historique est supprimé et la clé redevient libre. L'idempotency store du MCP server reste donc la référence longue ; Temporal est la seconde barrière.
+Démarrer un workflow avec un `workflowId` déjà en cours est refusé : deux appels `create_booking` avec la même clé ne lancent pas deux sagas, et l'appelant reçoit l'état de l'exécution existante. Une *reuse policy* étend ce refus aux exécutions terminées, mais seulement pendant la **rétention** du namespace : passé ce délai, l'historique est supprimé et la clé redevient libre. L'idempotency store du MCP server reste donc la référence longue ; Temporal est la seconde barrière.
 
 Depuis Kafka, un consumer démarre le workflow avec `workflowId` = `eventId`, ou envoie un signal à un workflow existant avec *signal-with-start* (un workflow par PNR qui reçoit les perturbations successives) : le commit de l'offset suit immédiatement, et le traitement long sort du consumer (voir [Agents et Kafka](./agents-kafka.md)).
 
@@ -192,112 +161,24 @@ Depuis Kafka, un consumer démarre le workflow avec `workflowId` = `eventId`, ou
 
 La [booking saga](../cas-usage-voyage/booking-saga.md) s'écrit comme un workflow : repricing, attente de l'approval bornée par l'expiration de l'offre, puis création du PNR, autorisation du paiement, émission du billet, capture.
 
-```java
-@WorkflowInterface
-public interface BookingWorkflow {
-    @WorkflowMethod
-    BookingResult book(BookingRequest request);
+Les étapes métier et leurs compensations sont décrites dans la fiche [Booking saga](../cas-usage-voyage/booking-saga.md). Le workflow leur ajoute des états visibles par une query, un timer et un pivot :
 
-    @SignalMethod
-    void approve(ApprovalDecision decision);
+[![Machine à états du workflow de réservation : PRICING (repricing en activity) mène à « prix changé », résultat normal, ou à AWAITING_APPROVAL, qui attend le signal du voyageur avec un timer égal à la validité de l'offre ; un timer échu, un refus ou une autre empreinte terminent l'exécution ; l'accord sur l'empreinte ouvre BOOKING, la saga : création du PNR, autorisation du paiement, émission du billet (pivot) ; un échec avant l'émission déclenche les compensations dans l'ordre inverse, exécutées même si le workflow est annulé, puis FAILED ; le billet émis mène à TICKETED, où la capture du paiement est retentée jusqu'au succès, puis à la confirmation](/img/schemas/integ-temporal-booking-etats.drawio.svg)](pathname:///img/schemas/integ-temporal-booking-etats.drawio.svg)
 
-    @QueryMethod
-    BookingStatus status();
-}
-
-public class BookingWorkflowImpl implements BookingWorkflow {
-
-    private final PricingActivities pricing = Workflow.newActivityStub(PricingActivities.class,
-        ActivityOptions.newBuilder()
-            .setStartToCloseTimeout(Duration.ofSeconds(10))
-            .setRetryOptions(RetryOptions.newBuilder().setMaximumAttempts(3).build())
-            .build());
-
-    private final BookingActivities booking = Workflow.newActivityStub(BookingActivities.class,
-        ActivityOptions.newBuilder()
-            .setTaskQueue("booking-activities")
-            .setStartToCloseTimeout(Duration.ofSeconds(30))
-            .setRetryOptions(RetryOptions.newBuilder()
-                .setInitialInterval(Duration.ofSeconds(2))
-                .setMaximumAttempts(5)
-                .setDoNotRetry("PaymentDeclined", "FareNoLongerAvailable")
-                .build())
-            .build());
-
-    private final CaptureActivities capture = Workflow.newActivityStub(CaptureActivities.class,
-        ActivityOptions.newBuilder()
-            .setTaskQueue("booking-activities")
-            .setStartToCloseTimeout(Duration.ofSeconds(30))
-            .setRetryOptions(RetryOptions.newBuilder()
-                .setMaximumInterval(Duration.ofMinutes(10))   // aucune limite de tentatives : doit réussir
-                .build())
-            .build());
-
-    private ApprovalDecision decision;
-    private BookingStatus status = BookingStatus.PRICING;
-
-    @Override
-    public BookingResult book(BookingRequest req) {
-        String k = Workflow.getInfo().getWorkflowId();        // = idempotency key de l'intention
-
-        Quote quote = pricing.reprice(req.offerId());
-        if (!quote.price().equals(req.expectedPrice())) {
-            return BookingResult.priceChanged(quote);         // résultat normal, pas une erreur
-        }
-
-        status = BookingStatus.AWAITING_APPROVAL;
-        long validityMs = quote.expiresAtEpochMillis() - Workflow.currentTimeMillis();
-        boolean answered = validityMs > 0
-            && Workflow.await(Duration.ofMillis(validityMs), () -> decision != null);
-        if (!answered) return BookingResult.approvalExpired();
-        if (!decision.approved() || !decision.payloadFingerprint().equals(quote.fingerprint())) {
-            return BookingResult.denied();
-        }
-
-        status = BookingStatus.BOOKING;
-        Saga saga = new Saga(new Saga.Options.Builder().build());
-        Ticket ticket;
-        try {
-            saga.addCompensation(booking::cancelPnr, k);      // avant l'appel : le résultat peut être inconnu
-            Pnr pnr = booking.createPnr(k, quote);
-            saga.addCompensation(booking::voidAuthorization, k);
-            booking.authorizePayment(k, quote.price(), req.paymentMethodId());
-            ticket = booking.issueTicket(k, pnr);             // pivot : au-delà, on ne compense plus
-        } catch (ActivityFailure e) {
-            Workflow.newDetachedCancellationScope(saga::compensate).run();
-            status = BookingStatus.FAILED;
-            throw e;
-        }
-
-        status = BookingStatus.TICKETED;
-        capture.capturePayment(k);                            // retriable jusqu'au succès
-        return BookingResult.confirmed(ticket);
-    }
-
-    @Override
-    public void approve(ApprovalDecision d) {
-        if (decision == null) decision = d;                   // un second signal ne remplace pas le premier
-    }
-
-    @Override
-    public BookingStatus status() {
-        return status;
-    }
-}
-```
+*Avant le pivot, chaque étape a sa compensation ; après le pivot, on ne compense plus, on réessaie.*
 
 Les choix, et pourquoi :
 
 | Choix | Pourquoi |
 | --- | --- |
-| Timer d'approval = durée de validité de l'offre | une approval après expiration engagerait un prix qui n'existe plus ; le workflow rend `approvalExpired` et l'agent relance un repricing |
+| Timer d'approval = durée de validité de l'offre | une approval après expiration engagerait un prix qui n'existe plus ; le workflow rend « approval expirée » et l'agent relance un repricing |
 | Vérification de l'empreinte dans le workflow | l'accord porte sur un payload précis ; un signal pour une autre offre est refusé |
-| Compensation enregistrée **avant** l'appel | si `createPnr` expire, le PNR existe peut-être ; `cancelPnr(k)` doit être idempotent et tolérer « introuvable » |
-| Compensations par clé `k`, pas par résultat | une compensation doit pouvoir s'exécuter même quand l'étape n'a pas rendu de résultat |
-| `issueTicket` comme pivot | après l'émission, annuler coûte (fare rules) ; la suite (capture) est *retriable*, pas *compensable* |
-| `setDoNotRetry` sur les refus métier | un paiement refusé ne se retente pas ; il déclenche la compensation |
-| Compensation dans une portée détachée | elle s'exécute même si le workflow est annulé |
-| `approve` ignore un second signal | deux clics, ou un signal rejoué par l'approval service, ne changent pas la décision |
+| Compensation enregistrée **avant** l'appel | si la création du PNR expire, le PNR existe peut-être ; son annulation doit être idempotente et tolérer « introuvable » |
+| Compensations par clé d'intention (le `workflowId`), pas par résultat | une compensation doit pouvoir s'exécuter même quand l'étape n'a pas rendu de résultat |
+| L'émission du billet comme pivot | après l'émission, annuler coûte (fare rules) ; la suite (capture) est *retriable*, pas *compensable* |
+| Refus métier non retryables | un paiement refusé ne se retente pas ; il déclenche la compensation |
+| Compensations exécutées même si le workflow est annulé | une annulation au milieu de la saga ne laisse ni PNR orphelin ni autorisation pendante |
+| Un second signal d'accord est ignoré | deux clics, ou un signal rejoué par l'approval service, ne changent pas la décision |
 
 **Approval avant ou dans le workflow ?** La fiche [Intégrer un MCP server](../protocoles/integration-mcp-server.md) démarre le workflow après l'approval ; ici le workflow l'attend. Le premier choix ne crée de workflows que pour des intentions approuvées ; le second donne un seul propriétaire durable à l'attente, au timer d'expiration et à l'audit. Pour la disruption, où la proposition de l'agent et l'accord du voyageur font partie du même processus, le second s'impose.
 
@@ -307,8 +188,8 @@ Les choix, et pourquoi :
 | --- | --- | --- | --- | --- | --- | --- |
 | Modèle | table d'état, scheduler, outbox | code (Java, Go, Python, TypeScript…) | JSON (Amazon States Language) | BPMN | événements entre services | graphe Python d'état |
 | État durable | à écrire | historique d'événements, rejeu | géré par le service | géré par le moteur | réparti dans chaque service | checkpoint par étape |
-| Timers longs, attente humaine | jobs de sondage | timers et signals natifs | callback `.waitForTaskToken` | user tasks, timers BPMN | à construire | `interrupt()` |
-| Compensation | à écrire | code (`Saga`) | états `Catch` explicites | modélisée en BPMN | chaque service réagit à un événement d'échec | à écrire dans les nœuds |
+| Timers longs, attente humaine | jobs de sondage | timers et signals natifs | callback avec task token | user tasks, timers BPMN | à construire | interruption du graphe |
+| Compensation | à écrire | code, compensations enregistrées au fil de l'eau | états `Catch` explicites | modélisée en BPMN | chaque service réagit à un événement d'échec | à écrire dans les nœuds |
 | Contraintes | aucune imposée | déterminisme du code de workflow | limites de durée et d'historique par type de workflow | modèle BPMN à maintenir avec le code | aucun propriétaire de l'état global | pas d'activities avec retry policy natives |
 | Visibilité | celle qu'on construit | historique de chaque exécution, interface | console, historique | Operate, modèle lisible par le métier | traces distribuées à recoller | traces de graphe |
 | Exploitation | votre base | cluster Temporal ou Temporal Cloud | service managé, lié à AWS | cluster Zeebe ou SaaS | le cluster Kafka existant | votre base |
@@ -320,17 +201,17 @@ Quand choisir quoi :
 - **Step Functions** : plateforme AWS, étapes surtout composées de services AWS ; le type *Standard* pour les processus longs (jusqu'à un an), *Express* pour les traitements courts à haut débit.
 - **Camunda** : le processus est un artefact partagé avec le métier, qui le lit et le valide en BPMN.
 - **Chorégraphie Kafka** : réactions indépendantes à un fait, sans état de bout en bout ni compensation coordonnée. Au-delà de deux étapes avec effet, le propriétaire de l'état manque.
-- **LangGraph** : la conversation elle-même (tours, streaming, état de dialogue), voir [State graphs avec LangGraph](../fondamentaux/state-graphs-langgraph.md). Les deux se combinent : la conversation dans le graphe, la transaction dans un workflow.
+- **LangGraph** : la conversation elle-même (tours, streaming, état de dialogue), voir [State graphs](../fondamentaux/state-graphs-langgraph.md). Les deux se combinent : la conversation dans le graphe, la transaction dans un workflow.
 - **Orchestration maison** : un seul processus court, une seule équipe, aucun timer long. Dès la deuxième saga, le moteur maison devient un produit à maintenir.
 
 ## Pièges
 
-- **Un appel non déterministe dans le workflow.** `Instant.now()`, un `UUID` aléatoire, un appel HTTP : le rejeu diverge. Revue de code et tests de rejeu (le SDK Java fournit `WorkflowReplayer` pour rejouer des historiques réels contre le nouveau code).
-- **Un déploiement qui change la séquence de commandes sans `getVersion`.** Les exécutions en cours échouent au rejeu. Rejouer en CI un échantillon d'historiques de production.
+- **Un appel non déterministe dans le workflow.** L'heure système, un identifiant aléatoire, un appel HTTP : le rejeu diverge. Revue de code et tests de rejeu d'historiques réels contre le nouveau code.
+- **Un déploiement qui change la séquence de commandes sans branchement versionné ni worker versioning.** Les exécutions en cours échouent au rejeu. Rejouer en CI un échantillon d'historiques de production.
 - **Une retry policy illimitée sur un appel de modèle.** Une panne du fournisseur devient une facture. Borner les tentatives, classer les erreurs.
 - **Une idempotency key générée dans l'activity.** Chaque tentative a sa propre clé : double PNR. La clé vient du workflow.
 - **Toute la conversation en paramètre d'activity.** L'historique explose. Références, claim check, Continue-As-New.
-- **Données personnelles en clair dans l'historique.** Lisible par quiconque accède à l'interface. `PayloadCodec`, références plutôt que données.
+- **Données personnelles en clair dans l'historique.** Lisible par quiconque accède à l'interface. Chiffrement des payloads côté client, références plutôt que données.
 - **Compenser après le pivot.** Annuler un billet émis parce que la capture a échoué. Après le pivot, on réessaie, puis on escalade.
 - **L'agent qui peut envoyer le signal d'approval.** L'accord n'est plus hors du modèle. Seul l'approval service a ce droit.
 - **Temporal comme bus d'événements.** Des signals vers des milliers de workflows pour diffuser un fait : c'est le rôle de Kafka. Temporal porte l'état d'un processus, Kafka diffuse les faits.
@@ -350,14 +231,13 @@ Quand choisir quoi :
 - [Checkout saga (cas e-commerce)](../cas-usage-ecommerce/checkout-saga.md)
 - [Intégrer un MCP server aux systèmes existants](../protocoles/integration-mcp-server.md)
 - [Outbox et idempotence](../conception/outbox-idempotence.md)
-- [State graphs avec LangGraph](../fondamentaux/state-graphs-langgraph.md)
+- [State graphs](../fondamentaux/state-graphs-langgraph.md)
 - [Agent ou workflow](../fondamentaux/agent-ou-workflow.md)
 - [Deterministic simulation testing](../fiabilite-evals/deterministic-simulation-testing.md)
 
 ## Sources
 
 - Documentation Temporal (workflows, activities, event history, signals, queries, updates, versioning) : <https://docs.temporal.io>
-- SDK Java Temporal (API `Workflow`, `Saga`, `WorkflowReplayer`) : <https://www.javadoc.io/doc/io.temporal/temporal-sdk/latest/index.html>
 - Documentation AWS Step Functions : <https://docs.aws.amazon.com/step-functions/latest/dg/welcome.html>
 - Documentation Camunda 8 : <https://docs.camunda.io>
 - Chris Richardson, pattern *Saga* : <https://microservices.io/patterns/data/saga.html>

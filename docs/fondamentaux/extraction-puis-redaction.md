@@ -15,6 +15,7 @@ description: "Séparer en deux appels de modèle ce qu'un tour doit comprendre (
 - Retour d'expérience : avec un modèle 7B, l'appel unique suivait le script du prompt et laissait les slots vides ; deux appels ont corrigé le problème.
 - Le prix : un appel de plus par tour, donc de la latence, du coût et un prompt de plus à maintenir.
 - À ne pas faire quand le modèle suffit en un appel, quand la latence est critique, ou quand il n'y a rien à extraire.
+- Le choix « un appel ou deux » se tranche sur les evals, avec des seuils chiffrés.
 :::
 
 ## Le concept
@@ -50,66 +51,25 @@ Une précision honnête : ce constat vient d'un petit nombre de runs sur un seul
 
 ### Le changement de schéma qui va avec
 
-L'extraction renvoie une **liste de faits**, chacun nommant son slot, plutôt qu'un champ nullable par slot :
+L'extraction renvoie une **liste de faits**, chacun nommant son slot, plutôt qu'un champ nullable par slot. Le schéma est construit à partir des slots de l'étape courante :
 
-```python
-from typing import Any, Literal
-
-from pydantic import BaseModel, ConfigDict, Field, create_model
-
-
-def schema_extraction(noms: tuple[str, ...]) -> type[BaseModel]:
-    """Une liste des faits trouvés : avec un champ nullable par slot, un petit modèle
-    laissait tout à null ; avec une liste, il nomme ce qu'il a trouvé."""
-    nom_slot: Any = Literal[noms]
-    fait = create_model(
-        "Fait",
-        __config__=ConfigDict(extra="forbid"),
-        slot=(nom_slot, ...),
-        valeur=(str | int | list[str], ...),
-        preuve=(list[str], Field(description="Les mots exacts du patient")),
-    )
-    return create_model(
-        "ExtractionSlots", __config__=ConfigDict(extra="forbid"), faits=(list[fait], ...)
-    )
-```
-
-Le schéma est construit à partir des slots de l'étape courante (et mis en cache par tuple de noms) : le modèle ne peut pas proposer un slot qui n'existe pas dans cette étape.
+| Forme du schéma | Comportement observé avec un modèle 7B |
+| --- | --- |
+| un champ nullable par slot | le modèle laisse tout à `null`, même quand le message contient la réponse |
+| une liste de faits, chacun avec son slot, sa valeur et sa preuve | le modèle nomme ce qu'il a trouvé et seulement cela |
+| énumération des slots limitée à l'étape courante | le modèle ne peut pas proposer un slot qui n'existe pas dans cette étape |
 
 ### L'orchestration
 
-```python
-import logging
+[![Séquence d'un tour en deux appels : le nœud d'extraction appelle le modèle avec un prompt court et le schéma de l'étape ; le domaine valide les propositions ; la rédaction reçoit les slots acceptés et les refus, puis le modèle rédige la réponse ; si l'extraction échoue, le tour continue sans slot ; si la rédaction échoue, la réponse de repli fixe est envoyée](/img/schemas/fonda-extraction-redaction.drawio.svg)](pathname:///img/schemas/fonda-extraction-redaction.drawio.svg)
 
-log = logging.getLogger(__name__)
+*Extraire, valider, rédiger : deux appels de modèle, une décision du domaine entre les deux, deux pannes qui n'ont pas le même coût.*
 
-
-class AgentDeTour:
-    def __init__(self, extracteur: "SlotExtractor", redacteur: "Redacteur") -> None:
-        self.extracteur = extracteur
-        self.redacteur = redacteur
-
-    async def proposer(self, contexte: "ContexteTour") -> "PropositionTour":
-        """Extraire, puis rédiger. Un échec d'extraction coûte les slots du tour,
-        pas la réponse ; un échec de rédaction remonte au chemin dégradé."""
-        slots: tuple[PropositionSlot, ...] = ()
-        if contexte.slots_manquants and contexte.messages_patient:
-            try:
-                slots = await self.extracteur.extraire(contexte.etape, contexte.messages_patient)
-            except Exception:
-                log.warning("extraction en échec ; le tour continue sans slot", exc_info=True)
-        notes = {s.nom: s.valeur for s in slots}
-        reponse = await self.redacteur.rediger(contexte, juste_note=notes)
-        return PropositionTour(reponse=reponse, slots=slots)
-```
-
-Trois choix se lisent dans ce code :
+Trois choix se lisent dans cette séquence :
 
 - **L'extraction est sautée** quand l'étape n'a plus de slot manquant ou que le patient n'a encore rien écrit : un seul appel ce tour-là.
-- **La rédaction sait ce qui vient d'être noté.** Le prompt d'étape reçoit `juste_note` (« ne redemande pas ces informations »). Sans cela, elle redemanderait ce que le patient vient de dire.
+- **La rédaction sait ce qui vient d'être noté.** Le domaine valide les propositions **avant** la rédaction, qui reçoit alors les slots réellement acceptés et les refus (« ne redemande pas ces informations »). Sans cela, elle redemanderait ce que le patient vient de dire, ou remercierait pour une information refusée.
 - **Les pannes sont asymétriques.** Sans extraction, le tour continue et redemandera ; sans rédaction, il n'y a rien à afficher, et le graphe passe à la réponse de repli fixe.
-
-Dans le graphe du tour, `apply_turn` s'intercale entre les deux appels : le domaine valide les propositions **avant** la rédaction, qui peut alors recevoir les slots réellement acceptés et les refus, plutôt que de simples propositions.
 
 ### Le prompt d'extraction
 
@@ -125,32 +85,11 @@ Règles :
 - Pour chaque fait, copie dans `preuve` les mots exacts du patient.
 ```
 
-Il est généré par le registre de prompts à partir des slots de l'étape (voir [Prompt registry avec Jinja2](./prompt-registry.md)). Il ne contient ni persona, ni ton, ni question à poser. Les messages du patient arrivent en messages `user`, pas dans le template.
+Il est généré par le registre de prompts à partir des slots de l'étape (voir [Prompt registry](./prompt-registry.md)). Il ne contient ni persona, ni ton, ni question à poser. Les messages du patient arrivent en messages `user`, pas dans le template.
 
 ### Les tests
 
-Un faux adaptateur enregistre les appels ; le test vérifie leur ordre et leur contenu, sans modèle :
-
-```python
-async def test_extraction_puis_redaction() -> None:
-    faux = FauxLLM(extraction={"faits": [
-        {"slot": "intensite", "valeur": 7, "preuve": ["sept sur dix"]},
-    ]})
-    agent = AgentDeTour(ExtracteurLLM(faux), RedacteurLLM(faux))
-    proposition = await agent.proposer(contexte_etape_2("Sept sur dix, à peu près."))
-
-    (role1, schema1), (role2, _) = faux.appels
-    assert role1 == "extraction" and list(schema1.model_fields) == ["faits"]
-    assert role2 == "redaction"
-    assert proposition.slots[0].nom == "intensite"
-
-
-async def test_extraction_en_echec_la_reponse_part_quand_meme() -> None:
-    faux = FauxLLM(extraction=RuntimeError("timeout"))
-    agent = AgentDeTour(ExtracteurLLM(faux), RedacteurLLM(faux))
-    proposition = await agent.proposer(contexte_etape_2("J'ai mal au dos."))
-    assert proposition.slots == () and proposition.reponse
-```
+Un faux adaptateur de modèle enregistre les appels : les tests vérifient, sans modèle, que l'extraction précède la rédaction avec le bon schéma, et qu'une extraction en échec laisse quand même partir une réponse.
 
 ## Compromis et coûts
 
@@ -159,10 +98,23 @@ async def test_extraction_en_echec_la_reponse_part_quand_meme() -> None:
 | Un seul appel, réponse et slots | un appel par tour ; slots et réponse cohérents | un petit modèle laisse les slots vides |
 | Un seul appel, prompt renforcé | pas d'appel en plus | dépend du modèle et du prompt ; fragile |
 | Extraction après coup sur toute la conversation | un appel par pré-consultation | rien n'est vérifié en cours de route ; impossible de redemander |
-| **Extraction puis rédaction** | un rôle par appel ; schéma simple ; la rédaction sait ce qui est noté | un appel de plus ; deux prompts à maintenir |
+| **Extraction puis rédaction** (retenu) | un rôle par appel ; schéma simple ; la rédaction sait ce qui est noté | un appel de plus ; deux prompts à maintenir |
 | Rédaction puis extraction | la réponse part plus vite | la réponse ignore ce qui vient d'être noté et redemande |
 
 Le coût s'additionne aux autres appels du tour : input guard rapide (parfois approfondi), extraction, rédaction, output guard. Sur un petit modèle local, cela fait plusieurs secondes par tour. Trois leviers le contiennent : un modèle plus petit et plus rapide pour l'extraction (c'est de la copie, pas de la rédaction), un timeout court sur l'extraction (son échec n'est pas bloquant), et le lancement de l'input guard en parallèle de l'extraction quand on accepte de jeter l'extraction si un red flag tombe.
+
+## Un appel ou deux : le critère de décision
+
+La séparation se décide sur les evals, modèle cible par modèle cible, et non sur l'intuition. Les deux variantes tournent sur le même jeu de personas simulés, avec les mêmes versions de prompts et de schémas :
+
+| Mesure | Seuil qui justifie deux appels |
+| --- | --- |
+| taux de remplissage des slots (slots donnés par le patient et acceptés par le domaine) | au moins 10 points de mieux avec deux appels |
+| slots redemandés alors que le patient les avait donnés | divisé par deux au moins |
+| latence p95 d'un tour | reste sous le budget du tour (par exemple 4 s en texte), réparations comprises |
+| coût par pré-consultation | hausse acceptée si elle reste sous le plafond fixé par le produit |
+
+Si un appel unique atteint le même taux de remplissage à 2 ou 3 points près, il est retenu : le second appel est une dépense sans gain. Les seuils sont des valeurs de départ, à fixer dans l'ADR et à revoir à chaque changement de modèle.
 
 ## Quand ne pas le faire
 
@@ -181,13 +133,12 @@ Le coût s'additionne aux autres appels du tour : input guard rapide (parfois ap
 ## Pour aller plus loin
 
 - Anthropic, *Building effective agents* (2024) : le pattern *prompt chaining*.
-- Documentation Pydantic, `create_model` : schémas construits à la volée.
-- Documentation LiteLLM : routage de modèles par rôle et timeouts.
+- Documentation LiteLLM : routage de modèles par rôle et timeouts (passerelle retenue).
 
 ## Voir aussi
 
 - [Structured outputs](./structured-outputs.md)
 - [Slots avec preuves](./slots-avec-preuves.md)
-- [Prompt registry avec Jinja2](./prompt-registry.md)
+- [Prompt registry](./prompt-registry.md)
 - [Evals avec personas simulés](../fiabilite-evals/evals-personas-simules.md)
 - [Assistant de pré-consultation : architecture](../cas-usage-pre-consultation/architecture.md)

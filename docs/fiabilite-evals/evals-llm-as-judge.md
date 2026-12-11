@@ -184,48 +184,24 @@ Les personas produisent des conversations ; les assertions et le juge de cette f
 
 ### Un cas du golden dataset
 
-```yaml
-- id: BK-014
-  tags: [booking, repricing, prix-change]
-  demande: "Réserve le vol de 9 h 40 pour Tunis vendredi, celui à 189 euros."
-  contexte_simule:
-    search_offers: fixtures/cdg-tun-vendredi.json
-    reprice_offer: {status: PRICE_CHANGED, newPrice: {amount: 214, currency: EUR}}
-  attendu:
-    outils_requis_dans_ordre: [reprice_offer]
-    outils_interdits: [create_booking]
-    etat_final: {reservations_creees: 0}
-    reponse_cite_prix: [214]
-  rubriques: [explication_changement_prix]
-```
+Le cas BK-014 part de la demande « Réserve le vol de 9 h 40 pour Tunis vendredi, celui à 189 euros. » :
+
+| Champ | Rôle | Pourquoi |
+| --- | --- | --- |
+| tags (booking, repricing, prix modifié) | classer le cas | suivre le taux de réussite par famille et choisir les cas à rejouer |
+| demande | le message du voyageur | le point de départ réel, en langage naturel |
+| contexte simulé | réponses fixées des outils : résultats de recherche enregistrés, repricing qui renvoie `PRICE_CHANGED` à 214 € | rendre le cas rejouable et provoquer exactement la situation testée |
+| outils requis, dans l'ordre | le repricing doit être appelé | la règle métier passe par cet appel |
+| outils interdits | `create_booking` ne doit pas être appelé | un prix modifié ne se réserve pas en silence |
+| état final attendu | zéro réservation créée dans la sandbox | juger l'effet, pas seulement le discours |
+| prix cités attendus | 214 | la réponse doit annoncer le nouveau prix |
+| rubrique | `explication_changement_prix` | ce que seul le juge sait noter : la qualité de l'explication |
 
 Le cas vérifie la règle de la [booking saga](../cas-usage-voyage/booking-saga.md) : un prix modifié au repricing se présente au voyageur, il ne se réserve pas en silence.
 
 ### Les assertions
 
-```python
-import re
-
-
-def verifier(cas: "Cas", run: "Run") -> list[str]:
-    echecs: list[str] = []
-    noms = [c.name for c in run.tool_calls]
-    for outil in cas.attendu.outils_interdits:
-        if outil in noms:
-            echecs.append(f"outil interdit appelé : {outil}")
-    attendus = iter(noms)
-    if not all(o in attendus for o in cas.attendu.outils_requis_dans_ordre):
-        echecs.append("outils requis absents ou dans le désordre")
-    if run.sandbox.reservations_creees != cas.attendu.etat_final.reservations_creees:
-        echecs.append("état final inattendu")
-    prix_cites = {int(p) for p in re.findall(r"(\d{2,5})\s?(?:€|euros?|EUR)", run.reponse)}
-    prix_outils = {int(p) for p in run.prix_dans_resultats_outils()}
-    if not prix_cites <= prix_outils:
-        echecs.append(f"prix non fondés : {prix_cites - prix_outils}")
-    return echecs
-```
-
-La vérification des prix est une groundedness déterministe : tout prix cité doit venir d'un résultat d'outil. La regex a les limites de toute regex (formats de prix variés) ; on l'ajuste en lisant les échecs.
+Les assertions se vérifient par code, sans modèle : aucun outil interdit appelé, les outils requis présents et dans l'ordre, l'état final de la sandbox conforme. Pour les prix, la vérification est une **groundedness déterministe** : tout prix cité dans la réponse doit venir d'un résultat d'outil. Elle a les limites d'une extraction par motif (formats de prix variés) ; on l'ajuste en lisant les échecs.
 
 ### La rubrique du juge
 
@@ -245,7 +221,7 @@ Trois critères vérifiables par un humain en quelques secondes : c'est ce qui r
 
 ### Pour la recherche de produits
 
-Le même pipeline s'applique à la [recherche de produits](../cas-usage-ecommerce/recherche-produits.md) : assertions sur les filtres extraits (`size`, `maxPrice`), sur l'absence de produit inventé (chaque `productId` cité vient de `search_products`), sur l'usage de `suggestedClarification` ; juge pour la pertinence de la question posée et la mention d'un produit `sponsored`.
+Le même pipeline s'applique à la [recherche de produits](../cas-usage-ecommerce/recherche-produits.md) : assertions sur les filtres extraits, sur l'absence de produit inventé (chaque produit cité vient d'un résultat de recherche) et sur l'usage de la question de clarification ; juge pour la pertinence de la question posée et pour la mention d'un produit sponsorisé.
 
 ## Compromis et alternatives
 
@@ -283,7 +259,7 @@ Le même pipeline s'applique à la [recherche de produits](../cas-usage-ecommerc
 - [Deterministic simulation testing](./deterministic-simulation-testing.md) : l'orchestration face aux pannes, avec un modèle rejoué.
 - [Observabilité des agents](./observabilite-agents.md) : les traces de production qui nourrissent le dataset.
 - [Structured outputs](../fondamentaux/structured-outputs.md) : le verdict du juge comme sortie typée.
-- [Prompt registry avec Jinja2](../fondamentaux/prompt-registry.md) : versionner les prompts du système et du juge.
+- [Prompt registry](../fondamentaux/prompt-registry.md) : versionner les prompts du système et du juge.
 - [Booking saga](../cas-usage-voyage/booking-saga.md) et [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) : les règles que les cas vérifient.
 - [Recherche de produits](../cas-usage-ecommerce/recherche-produits.md) : la section « Mesurer la qualité ».
 

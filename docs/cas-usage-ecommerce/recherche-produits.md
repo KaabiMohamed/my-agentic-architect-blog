@@ -49,39 +49,12 @@ Le moteur de recherche (retrieval hybride, filtres, facets, reranking) repose su
 
 ## Le contrat de l'outil, version enrichie
 
-La fiche [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) donne l'input schema de `search_products`. La sortie gagne à porter trois éléments en plus des produits :
-
-```json
-{
-  "items": [
-    {
-      "productId": "P-8812",
-      "variantId": "P-8812-42",
-      "name": "Chaussure de trail Alpine 4",
-      "price": { "amount": 94.90, "currency": "EUR" },
-      "stockStatus": "IN_STOCK",
-      "deliveryEstimate": "2026-12-03",
-      "rating": 4.4,
-      "sponsored": false
-    }
-  ],
-  "facets": {
-    "brand": ["Alpine", "Rocky", "Trailmax"],
-    "size": ["41", "42", "43"],
-    "priceRange": { "min": 59.90, "max": 99.00 }
-  },
-  "relaxations": [
-    { "change": "maxPrice: 100 → 120", "resultCount": 12 }
-  ],
-  "stockAsOf": "2026-11-29T14:02:00Z",
-  "suggestedClarification": null,
-  "nextCursor": "c-2"
-}
-```
+La fiche [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) donne les contraintes d'entrée de `search_products`. La sortie gagne à porter trois éléments en plus des produits :
 
 | Champ | Pourquoi |
 |---|---|
 | `items` compacts, avec `variantId` | L'agent a directement l'identifiant à passer à `set_cart_item`. Pas de description longue : elle coûterait des tokens et porterait du contenu non fiable. |
+| Dans chaque item : prix (montant et devise), `deliveryEstimate`, `rating` | Juste ce qu'il faut pour comparer trois produits dans la conversation ; le délai de livraison est une date estimée, et la note un agrégat, pas des avis en texte libre. |
 | `stockStatus` et `stockAsOf` | L'index a un léger retard sur le stock réel : l'agent peut le dire, et le stock est revérifié au panier puis à la commande. |
 | `sponsored` | Un produit mis en avant contre rémunération doit pouvoir être signalé au client. L'agent ne doit pas le présenter comme le plus pertinent sans le dire. |
 | `facets` | Elles donnent à l'agent de bonnes questions à poser (« plutôt Alpine ou Trailmax ? ») au lieu de questions génériques. |

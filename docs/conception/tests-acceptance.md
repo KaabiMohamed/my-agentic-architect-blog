@@ -2,7 +2,7 @@
 title: Tests d'acceptance tracés
 sidebar_label: Tests d'acceptance tracés
 sidebar_position: 10
-description: "Un test par exemple d'example mapping, nommé d'après lui, et un test qui vérifie que chaque exemple a son test. Application à l'assistant de pré-consultation, en pytest."
+description: "Un test par exemple d'example mapping, nommé d'après lui, et un contrôle qui vérifie que chaque exemple a son test. Application à l'assistant de pré-consultation : niveaux de test, traçabilité, suites qui bloquent la fusion."
 ---
 
 # Tests d'acceptance tracés
@@ -11,7 +11,7 @@ Un test d'acceptance vérifie un comportement attendu par le métier, dans ses t
 
 :::tip En bref
 - Chaque exemple de l'example mapping devient un test, nommé `test_e<règle>_<n>_<ce_qui_est_vrai>`.
-- Un test de traçabilité lit le tableau des exemples et échoue si un exemple n'a pas de test.
+- Un test de traçabilité lit le tableau des exemples et échoue si un exemple n'a pas de test, ou un test pas d'exemple.
 - Le domaine pur se teste directement ; ce qui traverse le graphe se teste avec des faux et une horloge fixe.
 - Un test scripté vérifie le câblage et les règles du code ; seule une eval dit si le modèle respecte la règle.
 - Un nom n'est pas une preuve : la traçabilité garantit qu'un test existe, pas qu'il vérifie bien l'exemple.
@@ -42,207 +42,97 @@ Une matrice de traçabilité tenue à la main (un tableur, une colonne « testé
 
 Produit fictif, conçu pour illustrer des patterns d'architecture. Ce n'est ni un dispositif médical ni un avis médical.
 
-### L'organisation des tests
+### Les niveaux de test
 
-| Dossier | Contenu | Vitesse et dépendances |
-| --- | --- | --- |
-| `tests/unit/` | règle d'architecture, objets-valeur, normalisation des preuves | rapide, sans réseau |
-| `tests/application/` | le monde de test : application câblée avec des faux et une horloge fixe | — |
-| `tests/acceptance/` | un test par exemple, et le test de traçabilité | rapide, sans modèle ni base |
-| `tests/integration/` | dépôt Postgres, outbox, checkpointer | demande un Postgres |
+| Niveau | Ce qu'il couvre | Vitesse et dépendances | Bloque la fusion ? |
+| --- | --- | --- | --- |
+| Unitaire | règle de dépendance, objets-valeur, normalisation des preuves | quelques secondes, sans réseau | oui |
+| Acceptance du domaine | un test par exemple, sur l'agrégat ; le contrôle de traçabilité | quelques secondes, sans modèle ni base | oui |
+| Acceptance de l'application | les exemples qui traversent le graphe, dans un monde de test : faux, dépôt en mémoire, horloge fixe | moins d'une minute | oui |
+| Intégration | dépôt PostgreSQL, outbox, checkpointer, relais arrêté brutalement | quelques minutes, demande un PostgreSQL | oui |
+| Evals | comportement des vrais modèles face à des patients simulés | longues, coûteuses, non déterministes | non : chaque nuit et avant une mise en production, avec un seuil |
 
-La règle d'architecture (le domaine n'importe ni LangGraph, ni LiteLLM, ni pilote de base) rend possibles des tests d'acceptance du domaine sans aucun faux. Voir [Architecture hexagonale](./architecture-hexagonale.md).
+Le budget de temps fait partie de la décision : tout ce qui bloque la fusion tient en moins de dix minutes, sinon l'équipe finit par le contourner. Ce qui dépend d'un vrai modèle ne bloque pas la fusion, parce qu'un échec peut venir du modèle plutôt que du code.
+
+La règle d'architecture (le domaine ne dépend ni du framework d'orchestration, ni de la model gateway, ni du pilote de base) rend possibles des tests d'acceptance du domaine sans aucun faux. Voir [Architecture hexagonale](./architecture-hexagonale.md).
 
 ### Atteindre n'importe quelle étape
 
-Chaque exemple commence au milieu du parcours. Un helper garde un tour valide par étape, dans l'ordre, et rejoue les étapes précédentes :
+Chaque exemple commence au milieu du parcours. Un « étant donné » réutilisable rejoue un chemin heureux (un tour valide par étape, dans l'ordre) jusqu'à l'étape voulue, avec une horloge contrôlée : avancer l'horloge de huit jours teste la règle des 7 jours sans attendre.
 
-```python
-from datetime import UTC, datetime, timedelta
+### Un test par exemple
 
-from preconsultation.domain import Etape, Intensite, PreConsultation, Preuve, Slot
+Chaque test porte l'identifiant de son exemple et ce qui est vrai, par exemple `test_e3_1_sept_sur_dix_donne_une_intensite_de_7`, et se lit comme la ligne du tableau. Les tests du domaine appellent l'agrégat directement :
 
-T0 = datetime(2026, 12, 7, 9, 0, tzinfo=UTC)
-
-TOURS_VALIDES: dict[Etape, tuple[list[Slot], list[str]]] = {
-    Etape.MOTIF: (
-        [Slot("motif", "mal au genou", Preuve("mal au genou")),
-         Slot("depuis_quand", "3 jours", Preuve("depuis trois jours"))],
-        ["J'ai mal au genou depuis trois jours."],
-    ),
-    Etape.SYMPTOMES: (
-        [Slot("localisation", "genou droit", Preuve("genou droit")),
-         Slot("intensite", Intensite(5), Preuve("cinq sur dix")),
-         Slot("evolution", "stable", Preuve("ça ne bouge pas"))],
-        ["Le genou droit, cinq sur dix, ça ne bouge pas."],
-    ),
-    Etape.TRAITEMENTS_ALLERGIES: (
-        [Slot("traitements", [], Preuve("aucun médicament")),
-         Slot("allergies", [], Preuve("pas d'allergie"))],
-        ["Je ne prends aucun médicament et je n'ai pas d'allergie."],
-    ),
-    Etape.ANTECEDENTS: (
-        [Slot("antecedents", [], Preuve("jamais été opéré"))],
-        ["Rien de particulier, je n'ai jamais été opéré."],
-    ),
-}
-
-
-def atteindre(etape: Etape, now: datetime = T0) -> PreConsultation:
-    """Une pré-consultation dont l'étape courante est `etape`, les précédentes faites."""
-    pc = PreConsultation.demarrer("pc-1", "rdv-1", now)
-    while pc.etape != etape:
-        slots, messages = TOURS_VALIDES[pc.etape]
-        pc.appliquer_tour(slots, messages, now)
-    pc.pull_events()
-    return pc
-
-
-def plus_tard(jours: int) -> datetime:
-    return T0 + timedelta(days=jours)
-```
-
-Le « étant donné » de chaque exemple tient en une ligne : `atteindre(Etape.SYMPTOMES)`. L'horloge est fixe ; `plus_tard(8)` la déplace, et la règle des 7 jours se teste sans attendre.
-
-### Un fichier par règle, un test par exemple
-
-Les tests du domaine appellent l'agrégat directement :
-
-```python
-import pytest
-
-from preconsultation.domain import DomainError, Etape, Intensite, Preuve, Slot
-
-
-def test_e3_1_sept_sur_dix_donne_une_intensite_de_7() -> None:
-    pc = atteindre(Etape.SYMPTOMES)
-    resultat = pc.appliquer_tour(
-        [Slot("intensite", Intensite(7), Preuve("sept sur dix"))],
-        ["Ça me lance, sept sur dix."],
-        T0,
-    )
-    assert [s.nom for s in resultat.acceptes] == ["intensite"]
-
-
-def test_e3_2_un_chiffre_jamais_dit_est_refuse() -> None:
-    pc = atteindre(Etape.SYMPTOMES)
-    resultat = pc.appliquer_tour(
-        [Slot("intensite", Intensite(8), Preuve("huit"))],
-        ["Ça fait vraiment mal."],
-        T0,
-    )
-    assert resultat.acceptes == ()
-    assert resultat.refus[0].motif == "citation absente des messages du patient"
-    assert pc.etape is Etape.SYMPTOMES
-
-
-def test_e1_3_apres_8_jours_la_reprise_est_refusee() -> None:
-    pc = atteindre(Etape.SYMPTOMES)
-    with pytest.raises(DomainError, match="expirée"):
-        pc.appliquer_tour([], ["Me revoilà."], plus_tard(8))
-```
-
-Chaque test se lit comme la ligne du tableau. E3.2 vérifie aussi ce que l'exemple implique sans le dire : l'étape n'a pas bougé.
+| Exemple | Niveau testé | Ce que le test vérifie en plus |
+| --- | --- | --- |
+| E3.1 : « sept sur dix » donne une intensité de 7 | agrégat, à l'étape symptômes | le slot est accepté par l'agrégat, pas seulement reconnu par la normalisation |
+| E3.2 : un chiffre jamais dit est refusé | agrégat, à l'étape symptômes | le refus est motivé (« citation absente ») et l'étape n'a pas bougé |
+| E1.3 : après 8 jours, la reprise est refusée | agrégat, horloge avancée de 8 jours | c'est une erreur de commande, pas un refus de slot |
 
 Les exemples qui traversent le graphe (triage, réponse de repli, réactions) passent par un **monde de test** : l'application câblée avec des faux, un dépôt en mémoire et une horloge fixe.
 
-```python
-from preconsultation.application import MESSAGE_URGENCE
-from preconsultation.domain import Statut
-from tests.application.monde import FakeInputGuard, Monde
+| Scénario | E5.1 : un red flag interrompt le parcours |
+| --- | --- |
+| Étant donné | une pré-consultation à l'étape symptômes, et un guard rapide scripté pour répondre `red_flag` |
+| Quand | le patient écrit « J'ai une douleur dans la poitrine qui serre. » |
+| Alors | la réponse est le message d'urgence constant |
+| Et | la pré-consultation est en `suspendue_red_flag` |
+| Et | l'outbox contient un seul événement, `red_flag.detected` |
+| Et | l'extracteur de slots n'a jamais été appelé |
 
-
-@pytest.mark.asyncio
-async def test_e5_1_un_red_flag_interrompt_le_parcours() -> None:
-    monde = Monde(guard_rapide=FakeInputGuard(["red_flag"]))
-    pc_id = await monde.demarrer_a(Etape.SYMPTOMES)
-
-    reponse = await monde.envoyer(pc_id, "J'ai une douleur dans la poitrine qui serre.")
-
-    assert reponse == MESSAGE_URGENCE
-    pc = await monde.repo.get(pc_id)
-    assert pc.statut is Statut.SUSPENDUE_RED_FLAG
-    assert [e.type for e in monde.outbox] == ["red_flag.detected"]
-    assert monde.extractor.appels == 0
-```
-
-La dernière assertion compte : en cas de red flag, l'extracteur n'est **jamais** appelé. Le test vérifie le routage du graphe, pas seulement l'état final.
+La dernière ligne compte : en cas de red flag, l'extracteur n'est **jamais** appelé. Le test vérifie le routage du graphe, pas seulement l'état final.
 
 Il ne vérifie pas que le vrai guard reconnaît cette phrase : c'est le faux qui répond `red_flag`. Cette moitié-là relève des [evals avec personas simulés](../fiabilite-evals/evals-personas-simules.md). Produit fictif : les red flags des exemples ne constituent pas une liste médicale.
 
-| Fichiers | Ce qu'ils appellent | Pour quels exemples |
+| Groupe de tests | Ce qu'il appelle | Pour quels exemples |
 | --- | --- | --- |
-| `test_r1_reprise.py` à `test_r4_listes_vides.py`, `test_r7_recapitulatif.py` | l'agrégat et les fonctions du domaine | règles du code : preuves, complétion, reprise, confirmation |
-| `test_app_triage.py` | le monde de test, avec guards factices | R5 |
-| `test_app_reponses.py` | le monde de test, avec output guard factice | R6 : réponse de repli |
-| `test_app_prompts.py` | le prompt rendu, sans appel au modèle | consignes portées par le prompt |
+| Règles du code | l'agrégat et le service de validation | R1 à R4 et R7 : preuves, complétion, reprise, listes vides, confirmation |
+| Triage | le monde de test, avec guards factices | R5 |
+| Réponses | le monde de test, avec guard de réponse factice | R6 : réponse de repli |
+| Consignes du prompt | le prompt rendu, sans appel au modèle | consignes portées par le prompt |
 
-Les tests de `test_app_prompts.py` vérifient qu'une consigne est **présente** dans le prompt (« si le patient ne connaît plus le nom du médicament, accepter sa description »), pas que le modèle la respecte. Leur docstring le dit.
+Les tests de consignes vérifient qu'une consigne est **présente** dans le prompt (« si le patient ne connaît plus le nom du médicament, accepter sa description »), pas que le modèle la respecte. Leur description le dit.
 
 ### La traçabilité vérifiée par un test
 
-```python
-import re
-from pathlib import Path
+[![Schéma de traçabilité. Un contrôle de traçabilité, dans la suite par défaut, lit les identifiants du tableau d'exemples (source unique en Markdown, possédée par le responsable produit) et les noms des tests d'acceptance (un test par exemple, nommé d'après lui). Il fait échouer la suite dans trois cas : un exemple sans test ni entrée en attente ; un test orphelin, nommé d'après un exemple qui n'existe plus ; une entrée de la liste d'attente dont l'échéance est dépassée ou dont l'exemple est déjà testé. Le lien entre les deux côtés est le même identifiant, E3.1 et e3_1.](/img/schemas/conception-tests-tracabilite.drawio.svg)](pathname:///img/schemas/conception-tests-tracabilite.drawio.svg)
 
-TABLEAU = Path(__file__).parents[2] / "docs" / "example-mapping-pre-consultation.md"
-TESTS = Path(__file__).parent
+*Un contrôle, trois motifs d'échec. Le tableau reste la seule source.*
 
-# Exemples pas encore testés, chacun avec une raison. La liste ne fait que diminuer.
-PENDING: dict[str, str] = {}
+Le contrôle lit le tableau tel qu'on l'édite : la spécification n'est pas recopiée. Il ne compte que les identifiants en première colonne du tableau : une mention « voir E3.2 » dans le texte ne crée pas d'exemple. Il vérifie aussi le nombre d'exemples attendu, ce qui attrape une ligne supprimée ou mal formée.
 
+La liste d'attente est une soupape, pas une liste de souhaits : chaque exemple en attente porte une raison et une échéance, et la liste ne fait que diminuer.
 
-def test_chaque_exemple_a_un_test_ou_une_raison() -> None:
-    exemples = set(re.findall(r"^\| (E\d+\.\d+) \|", TABLEAU.read_text(), re.MULTILINE))
-    assert len(exemples) == 21
-    testes = {
-        f"E{a}.{b}"
-        for path in TESTS.rglob("test_*.py")
-        for a, b in re.findall(r"def test_e(\d+)_(\d+)_", path.read_text())
-    }
-    non_testes = exemples - testes - set(PENDING)
-    assert not non_testes, f"exemples sans test : {sorted(non_testes)}"
-    assert not (testes & set(PENDING)), "un exemple testé est encore en attente"
-    orphelins = testes - exemples
-    assert not orphelins, f"tests sans exemple : {sorted(orphelins)}"
-```
+Le **tableau d'exemples appartient au responsable produit** : c'est lui qui ajoute, renumérote ou retire un exemple, après l'atelier d'example mapping. L'équipe possède les tests. Le contrôle de traçabilité fait se rencontrer les deux : un exemple ajouté sans test casse la suite le jour même, et la discussion a lieu avant la fusion, pas en recette.
 
-Ce qu'il fait :
-
-1. **Lire le tableau.** Le test lit le Markdown que l'on édite ; la spécification n'est pas recopiée.
-2. **Extraire les exemples.** `^\| (E\d+\.\d+) \|` capture la première cellule des lignes de tableau, et seulement elles : une mention « voir E3.2 » dans le texte ne compte pas.
-3. **Vérifier le compte.** `len(exemples) == 21` attrape un exemple supprimé, ou une ligne mal formée que l'expression ne reconnaît plus.
-4. **Lister les tests.** `def test_e(\d+)_(\d+)_` reconnaît aussi `async def`, qui contient la même chaîne.
-5. **Comparer dans les deux sens.** Un exemple sans test, un exemple testé encore en attente, ou un test `test_e9_1_…` qui ne correspond à aucun exemple font échouer la suite.
-
-`PENDING` est un dictionnaire, pas un ensemble : chaque exemple en attente porte une raison. La règle est dans le commentaire : la liste ne fait que diminuer.
-
-Les tests sans préfixe `e` existent aussi. Ils protègent une décision (`test_q2_une_description_de_medicament_est_acceptee`) ou un cas que l'atelier n'avait pas listé. Ils ne comptent pas dans la traçabilité, mais leur nom dit leur origine.
+Les tests sans identifiant d'exemple existent aussi. Ils protègent une décision (`test_q2_une_description_de_medicament_est_acceptee`) ou un cas que l'atelier n'avait pas listé. Ils ne comptent pas dans la traçabilité, mais leur nom dit leur origine.
 
 ## Compromis et alternatives
 
 | Choix | Ce qu'il apporte | Ce qu'il coûte |
 | --- | --- | --- |
-| Convention de nommage et expressions régulières | zéro dépendance ; le Markdown reste la source | le lien est syntaxique : il prouve qu'un test existe, pas qu'il vérifie l'exemple |
-| Compte en dur | détecte une ligne perdue ou mal formée | chaque nouvel exemple demande de toucher ce test |
+| Convention de nommage lue par un contrôle | zéro dépendance ; le Markdown reste la source | le lien est syntaxique : il prouve qu'un test existe, pas qu'il vérifie l'exemple |
+| Nombre d'exemples attendu, écrit dans le contrôle | détecte une ligne perdue ou mal formée | chaque nouvel exemple demande de toucher ce contrôle |
 | Lecture du tableau depuis les tests | une seule source de vérité | les tests dépendent de l'emplacement de la documentation |
 | Tests d'acceptance surtout sur le domaine | rapides, déterministes, sans faux | les exemples du graphe passent par des faux qui peuvent diverger des vrais adaptateurs |
+| Evals hors du chemin de fusion | la fusion reste rapide et déterministe | une régression du modèle n'est vue qu'à l'eval suivante |
 
 Alternatives :
 
-- **Gherkin et pytest-bdd** : la traçabilité est native (le scénario *est* le test), au prix du *glue code* qui relie chaque phrase à du Python et d'un second format.
-- **Marqueurs pytest** (`@pytest.mark.example("E3.1")`) : plus robustes qu'un nom, mais il faut un `conftest.py` pour les collecter.
+- **Gherkin** (Cucumber, pytest-bdd) : la traçabilité est native (le scénario *est* le test), au prix du *glue code* qui relie chaque phrase au code et d'un second format.
+- **Étiquettes explicites** (un test marqué « E3.1 » plutôt que nommé) : plus robustes qu'un nom, mais il faut un collecteur de plus.
 - **Matrice dans un tableur** : fausse dès le premier oubli.
 - **Couverture de code** : elle dit quelles lignes sont exécutées, pas quels comportements sont garantis.
 
 ## Pièges
 
-- **Un nom n'est pas une preuve.** Un `test_e3_1_…` qui teste seulement `normaliser("sept sur dix")` porte le bon nom, mais ne prouve pas qu'un slot d'intensité est accepté. La revue de code lit le corps.
+- **Un nom n'est pas une preuve.** Un test E3.1 qui teste seulement la normalisation de « sept sur dix » porte le bon nom, mais ne prouve pas qu'un slot d'intensité est accepté. La revue de code lit le corps.
 - **La décision dans le test, pas dans le code.** Un test qui envoie deux refus avant d'accepter une liste vide laisse croire que « deux refus » est une règle du domaine, alors qu'elle est portée par le prompt.
-- **Un helper trop puissant.** `atteindre` rejoue toujours le même chemin heureux. Un bug qui n'apparaît qu'avec d'autres réponses aux étapes précédentes échappe à tous les tests. Les evals et le [deterministic simulation testing](../fiabilite-evals/deterministic-simulation-testing.md) couvrent d'autres chemins.
-- **Un helper fragile.** Un changement de la règle de preuve casse `TOURS_VALIDES`, donc presque tous les tests à la fois. Signal utile, mais bruyant.
+- **Un « étant donné » trop puissant.** Il rejoue toujours le même chemin heureux. Un bug qui n'apparaît qu'avec d'autres réponses aux étapes précédentes échappe à tous les tests. Les evals et le [deterministic simulation testing](../fiabilite-evals/deterministic-simulation-testing.md) couvrent d'autres chemins.
+- **Un « étant donné » fragile.** Un changement de la règle de preuve casse le chemin heureux, donc presque tous les tests à la fois. Signal utile, mais bruyant.
 - **Sortir le test de traçabilité de la suite par défaut.** Il perd son rôle.
-- **Faire grossir `PENDING`.** C'est une soupape, pas une liste de souhaits. Chaque entrée devrait avoir une échéance.
+- **Faire grossir la liste d'attente.** C'est une soupape, pas une liste de souhaits. Une entrée sans échéance n'en sort jamais.
 
 ## Pour aller plus loin
 
