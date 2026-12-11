@@ -2,7 +2,7 @@
 title: "OpenTelemetry, de zéro à hero : un lab avec Grafana LGTM"
 sidebar_label: OpenTelemetry
 sidebar_position: 4
-description: "OpenTelemetry pas à pas sur un exemple qui tourne : trois services Spring Boot, Kafka et Grafana LGTM. Traces, spans métier, métriques, logs corrélés, propagation, TraceQL, Collector, sampling et décisions d'architecture."
+description: "OpenTelemetry pas à pas sur un exemple qui tourne : trois services Spring Boot, Kafka et Grafana LGTM. Traces, bon grain des spans, spans métier, métriques, logs corrélés, propagation, TraceQL, Collector, sampling et décisions d'architecture."
 ---
 
 # OpenTelemetry, de zéro à hero : un lab avec Grafana LGTM
@@ -15,6 +15,7 @@ Cet article part de zéro et monte par niveaux. Il s'appuie sur un exemple qui t
 - OTel **produit et transporte** la télémétrie ; il ne la stocke pas et ne l'affiche pas. Le backend (Tempo, Jaeger, Prometheus, Loki, Elastic, un APM du marché) reste un choix séparé.
 - Les pièces : une **API** neutre dans le code, un **SDK** qui échantillonne et exporte, de l'**instrumentation** automatique ou manuelle, le protocole **OTLP**, et le **Collector** qui reçoit, transforme et route.
 - L'agent Java donne, sans une ligne de code, une trace complète **HTTP → HTTP → Kafka** à travers trois services. Le métier (repricing, prix modifié, issue de la réservation) s'ajoute à la main, en quelques lignes.
+- Le **bon grain** décide de la valeur d'une trace : un span par entrée, par appel qui sort et par étape métier qui peut être lente ou échouer seule ; le reste en **attributs** et en **événements**. Trop de spans rend la trace illisible et chère ; trop peu cache où part le temps.
 - La valeur vient de la **corrélation** : un même `trace_id` relie les spans de tous les services, les logs émis pendant la requête et les métriques.
 - Les décisions d'architecte sont dans le Collector : topologie agent et gateway, **tail sampling**, masquage des PII, routage par tenant, maîtrise du coût.
 :::
@@ -25,12 +26,12 @@ Cet article part de zéro et monte par niveaux. Il s'appuie sur un exemple qui t
 | --- | --- | --- |
 | [0. Les concepts](#niveau-0--les-concepts) | signaux, spans, pièces d'OTel | |
 | [1. Première trace](#niveau-1--première-trace-sans-code) | LGTM, agent Java, variables `OTEL_*` | une trace sur trois services |
-| [2. Spans métier](#niveau-2--spans-métier-erreurs-et-événements) | span manuel, statut d'erreur, événement, combien de spans | une panne et un prix modifié |
+| [2. Spans métier](#niveau-2--spans-métier-erreurs-et-événements) | span manuel, statut d'erreur, événement, le bon grain | une panne et un prix modifié |
 | [3. Métriques](#niveau-3--métriques-métier) | compteur métier, cardinalité | les issues de réservation par seconde |
 | [4. Logs corrélés](#niveau-4--logs-corrélés) | `trace_id` dans les logs | du log à la trace, en un clic |
 | [5. Propagation](#niveau-5--propagation-du-contexte) | `traceparent`, headers Kafka, span link | la trace qui traverse Kafka |
 | [6. Interroger](#niveau-6--interroger--traceql-service-map-red) | TraceQL, service graph, RED | traces lentes, carte des services |
-| [7. Production](#niveau-7--en-production--collector-et-échantillonnage) | Collector, tail sampling, Spring | |
+| [7. Production](#niveau-7--en-production--collector-et-échantillonnage) | Collector, coût, tail sampling, Spring | |
 | [8. Architecture](#niveau-8--application--la-plateforme-de-voyage) | décisions sur la plateforme de voyage | |
 
 ## Niveau 0 : les concepts
@@ -65,6 +66,18 @@ Une **trace** est un arbre de **spans**. Un span représente une opération chro
 | span link | lien vers un span d'une autre trace, utilisé quand une opération a plusieurs causes (un batch de messages) |
 | exemplar | référence, portée par un point de métrique, vers une trace représentative |
 | semantic conventions | les noms standard des attributs et des spans (`http.request.method`, `db.system`, `messaging.system`, `gen_ai.request.model`…) |
+
+### Span, attribut ou événement
+
+Trois outils décrivent une opération ; bien choisir entre eux fait la différence entre une trace lisible et une trace bruyante.
+
+| Outil | Ce qu'il porte | À utiliser pour |
+| --- | --- | --- |
+| Span | une durée, un statut, un parent | une opération dont on veut voir **le temps** ou **l'échec** à part : une entrée dans le service, un appel qui en sort, une étape métier |
+| Attribut | une valeur sur un span | le **contexte** : identifiant métier, issue, code d'erreur, tenant |
+| Événement | un instant nommé dans un span, avec ses attributs | un **jalon** ou un résultat au milieu d'une opération : prix modifié, cache hit, retry |
+
+Le réflexe à prendre : avant d'ouvrir un span, se demander si un attribut ou un événement sur le span courant ne suffit pas. Le niveau 2 en tire une règle.
 
 ### Les pièces
 
@@ -147,7 +160,11 @@ Dans Grafana, menu **Explore**, source **Tempo**, une réservation confirmée :
 
 Le dernier span déborde après la fin de la réponse HTTP : la notification est asynchrone, et la trace le montre.
 
+Six spans pour trois services, c'est le bon grain : cinq spans aux **frontières** (entrée HTTP, appel HTTP, entrée HTTP du pricing, publication, consommation), posés par l'agent, et **un** span métier. Chaque span répond à une question (où part le temps, où est l'échec) ; aucun n'est là pour décorer.
+
 ## Niveau 2 : spans métier, erreurs et événements
+
+### Un span métier
 
 L'agent ne sait pas ce qu'est un repricing. Le code ajoute un span avec l'identifiant de l'offre, et le marque en erreur quand le pricing ne répond pas :
 
@@ -178,6 +195,8 @@ Quand le pricing renvoie 503, la trace le dit sans ouvrir un seul log :
 
 *La panne du pricing : statut `error`, message métier, exception enregistrée, et le span en cause désigné par Grafana.*
 
+### Un résultat métier : événement, pas erreur
+
 Un prix modifié n'est **pas** une erreur technique : c'est un résultat métier attendu. Il se trace en **événement** sur le span courant, avec les deux prix :
 
 ```java
@@ -198,23 +217,31 @@ Deux choses à remarquer sur cette capture :
 
 ### Combien de spans ?
 
-Un span se stocke, s'affiche et se lit. Trop peu, on ne voit pas où part le temps ; trop, l'arbre devient illisible et coûte cher : une trace de quatre cents spans ne se lit pas mieux qu'une trace vide. Il n'existe pas de nombre officiel, mais les pratiques convergent :
+Le repricing a mérité un span ; le prix modifié, non. La même question se pose à chaque ligne de code : un span se stocke, s'affiche et se lit. Trop peu, on ne voit pas où part le temps ; trop, l'arbre devient illisible et coûte cher : une trace de quatre cents spans ne se lit pas mieux qu'une trace vide. Il n'existe pas de nombre officiel, mais les pratiques convergent :
 
-| Où | Un span ? | Pourquoi |
-| --- | --- | --- |
-| Entrée du service (requête HTTP, message consommé) | oui, `SERVER` ou `CONSUMER`, automatique | la racine du travail du service |
-| Chaque appel qui sort : HTTP, base, broker | oui, `CLIENT` ou `PRODUCER`, automatique, **un par tentative** | là où part le temps, d'où viennent les pannes |
-| Étape métier qui peut être lente, échouer seule ou se répéter (repricing, étape de saga) | oui, span manuel | le diagnostic en dépend |
-| Mapping, validation, calcul en mémoire | non : attribut du span courant, ou rien | quelques microsecondes ; une erreur se voit sur le span parent |
-| Jalon ou résultat dans une opération (prix modifié, cache hit) | non : événement ou attribut | l'information sans le bruit |
-| Élément d'une boucle ou d'un lot | non : un span par lot, ou par paquet de 10 à 100 | 10 000 spans par requête, c'est du bruit |
+| Où | Un span ? | Pourquoi | Dans le lab |
+| --- | --- | --- | --- |
+| Entrée du service (requête HTTP, message consommé) | oui, `SERVER` ou `CONSUMER`, automatique | la racine du travail du service | `POST /bookings`, `booking.confirmed process` |
+| Chaque appel qui sort : HTTP, base, broker | oui, `CLIENT` ou `PRODUCER`, automatique, **un par tentative** | là où part le temps, d'où viennent les pannes | `GET` vers le pricing, `booking.confirmed publish` |
+| Étape métier qui peut être lente, échouer seule ou se répéter | oui, span manuel | le diagnostic en dépend | `booking.reprice` |
+| Mapping, validation, calcul en mémoire | non : attribut du span courant, ou rien | quelques microsecondes ; une erreur se voit sur le span parent | la construction de la réponse |
+| Jalon ou résultat dans une opération | non : événement ou attribut | l'information sans le bruit | `price_changed` |
+| Élément d'une boucle ou d'un lot | non : un span par lot, ou par paquet de 10 à 100 | 10 000 spans par requête, c'est du bruit | |
 
-La règle tient en une phrase : **un span là où le temps peut partir ou l'erreur venir d'ailleurs** (réseau, base, autre système), et un span manuel pour une étape métier qu'on veut voir seule. Le reste du contexte (identifiant métier, issue, code d'erreur) va **en attributs** du span courant : Honeycomb recommande des spans riches en attributs plutôt qu'une forêt de sous-spans. Le nom du span reste générique (`booking.reprice`, pas `booking.reprice 4711`) ; l'identifiant va dans un attribut. Comme repère, au-delà d'une vingtaine de spans pour une requête simple, l'instrumentation mérite une relecture.
+La règle tient en une phrase : **un span là où le temps peut partir ou l'erreur venir d'ailleurs** (réseau, base, autre système), et un span manuel pour une étape métier qu'on veut voir seule. Trois compléments :
 
-Les frameworks d'intégration demandent une vigilance de plus, dans les deux sens :
+- **Le contexte va en attributs** du span courant : identifiant métier, issue, code d'erreur. Honeycomb recommande des spans riches en attributs plutôt qu'une forêt de sous-spans ; c'est aussi ce qui rend les requêtes du niveau 6 possibles.
+- **Le nom du span reste générique** : `booking.reprice`, pas `booking.reprice 4711`. L'identifiant va dans un attribut, sinon chaque requête crée un nom de span distinct.
+- **Un repère** : au-delà d'une vingtaine de spans pour une requête simple, l'instrumentation mérite une relecture. Ce chiffre vient d'un seul auteur ; il sert d'alerte, pas de norme.
+
+### Le cas des frameworks d'intégration
+
+Un framework d'intégration change le grain par défaut, dans les deux sens :
 
 - **Trop fin.** Spring Integration observe tout seul chaque composant d'un flux. Avec `spring.integration.management.observation-patterns: "*"`, chaque étape, mais aussi chaque canal et chaque wire-tap (un `.log()` dans le flux) a son span. On restreint aux étapes nommées (`create-order.*`) pour retrouver un span par étape métier.
-- **Trop pauvre.** En Spring Boot sans framework d'intégration, seuls l'entrée et les appels sortants instrumentés ont un span. Un client SOAP Spring WS n'en crée aucun : il faut un interceptor qui ouvre le span `CLIENT` et envoie `traceparent`. Une lecture de table de transcodage en JDBC n'apparaît pas non plus sans instrumentation dédiée.
+- **Trop pauvre.** Avec Micrometer seul, sans l'agent Java, seuls l'entrée et les appels sortants que Spring instrumente ont un span. Un client SOAP Spring WS n'en crée aucun : il faut un interceptor qui ouvre le span `CLIENT` et envoie `traceparent`. Une lecture JDBC (une table de transcodage, par exemple) n'apparaît pas non plus sans instrumentation dédiée.
+
+Dans les deux cas, on règle le grain sur la même règle : une étape d'intégration qui sort du service a son span, une transformation en mémoire n'en a pas.
 
 ## Niveau 3 : métriques métier
 
@@ -307,6 +334,8 @@ TraceQL est le langage de requête de Tempo. Il filtre sur les attributs de reso
 
 Le motif est typique : une métrique dit que le p99 se dégrade ; TraceQL isole les traces concernées ; une trace montre le span responsable.
 
+Ces requêtes reposent sur le grain choisi au niveau 2 : des noms de spans génériques (`booking.reprice`), des attributs pour le contexte, des événements pour les jalons. Avec un identifiant dans le nom du span, la deuxième requête ne trouverait rien.
+
 ### Service map
 
 Tempo calcule, à partir des spans, un graphe des appels entre services et des métriques RED par route, sans configuration côté application :
@@ -390,6 +419,20 @@ service:
 
 Appliquée au trafic du lab, cette politique garderait les 5 % de pannes, les 5 % de traces à 2,5 s, et 5 % du reste : environ 15 % des traces au lieu de 100 %, sans perdre un seul cas intéressant. Les seuils sont des points de départ à calibrer sur le trafic réel. Le processor `tail_sampling` fait partie de la distribution *contrib* du Collector, pas de la distribution *core*.
 
+### Le coût : moins de spans ou moins de traces
+
+Le volume de traces se règle à deux endroits, qui ne se remplacent pas :
+
+| Levier | Ce qu'il réduit | Où | Ce qu'il ne fait pas |
+| --- | --- | --- | --- |
+| Le grain (niveau 2) | le nombre de spans **par trace** | dans le code et la configuration de l'instrumentation | il ne réduit pas le nombre de requêtes tracées |
+| L'échantillonnage | le nombre de **traces** gardées | SDK (head) ou gateway (tail) | il ne rend pas lisible une trace de quatre cents spans |
+| Le filtrage dans le Collector | des spans connus pour être du bruit (health checks, par exemple) | gateway, processor `filter` de la distribution contrib | il corrige après coup ce que le grain aurait dû éviter |
+
+On commence par le grain, puis on échantillonne : une trace bien découpée coûte moins cher et se garde plus volontiers.
+
+La gateway est aussi le dernier rempart pour la donnée : une exception enregistrée sur un span peut citer la donnée traitée (voir les pièges). Le processor `attributes/pii` ci-dessus agit sur les attributs des spans ; le texte d'une exception est un attribut de l'**événement** `exception`, qu'on nettoie avec le processor `transform` de la distribution contrib, ou mieux, avant l'export, dans l'application.
+
 ### L'échantillonnage
 
 | Stratégie | Où se prend la décision | Avantage | Limite |
@@ -435,6 +478,7 @@ La partie propre aux appels de modèle et aux tool calls (spans `chat` et `execu
 | --- | --- | --- |
 | Topologie | Collector agent par nœud, gateway centrale en pool | l'agent absorbe les pics ; la gateway porte les règles communes et le tail sampling |
 | Échantillonnage | tail : 100 % des erreurs, 100 % des traces au-delà de 2 s, 100 % des écritures (`create_booking`), 5 % du reste | une réservation est rare et coûteuse à diagnostiquer ; une recherche est fréquente et peu risquée |
+| Grain | un span par entrée, par appel sortant et par étape de saga ; pas de span pour le mapping ou la validation ; identifiants en attributs | une réservation se lit en une vingtaine de spans au plus, et TraceQL trouve tout par attribut |
 | Erreurs métier | `PRICE_CHANGED`, refus de politique : événement ou attribut, jamais statut `ERROR` | les alertes et le tail sampling restent centrés sur les pannes techniques |
 | Métriques | dimensions bornées : issue, route, tenant ; jamais PNR ou identifiant client | coût et performance du backend de métriques |
 | PII | masquage dans la gateway : nom du passager, email, numéro de passeport, moyen de paiement | défense en profondeur : même si une équipe trace trop, la donnée ne quitte pas la gateway |
@@ -461,6 +505,8 @@ La partie propre aux appels de modèle et aux tool calls (spans `chat` et `execu
 | Span manuel sans `makeCurrent()` | les spans automatiques ne s'y rattachent pas, l'arbre est plat | ouvrir un scope autour du code instrumenté |
 | Tail sampling sans load balancing par `trace_id` | chaque instance de gateway voit une partie de la trace et décide au hasard | `loadbalancing` exporter devant les gateways, routé par `trace_id` |
 | Un span par méthode, par étape interne ou par élément de boucle | trace illisible, coût de stockage multiplié | spans aux frontières et aux étapes métier ; attributs et événements pour le reste (voir [Combien de spans ?](#combien-de-spans-)) |
+| Identifiant dans le nom du span (`booking.reprice 4711`) | un nom distinct par requête : regroupements et requêtes TraceQL inutilisables | nom générique, identifiant en attribut |
+| Framework d'intégration observé avec `"*"` | un span par canal et par wire-tap, la trace se noie | observer les étapes nommées seulement |
 | Texte d'exception exporté tel quel (`recordException`, description du statut) | une exception peut citer la donnée traitée : Spring Integration met le message en échec (`failedMessage=…`) dans son texte, un parser cite la valeur refusée ; la donnée part dans la trace | retirer `exception.message` et la description du statut avant l'export (dans un `SpanExporter` ou dans la gateway), garder le type d'exception et la pile |
 | Erreurs métier attendues marquées `ERROR` | bruit dans les alertes, traces inutiles conservées | statut `ERROR` pour les erreurs techniques ; événement ou attribut pour les résultats métier |
 | PII dans les attributs et les logs | fuite vers un outil tiers, sujet RGPD | règles de nommage, masquage dans la gateway, revue des attributs |
