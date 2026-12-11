@@ -56,7 +56,22 @@ Chaque message du patient déclenche **une invocation complète** d'un petit gra
 
 *Un tour : le modèle propose des slots et un texte, le code valide, fait progresser l'étape et décide de l'escalade.*
 
-`input_guard` classe le message ; `escalate` affiche le message fixe et émet `red_flag.detected` ; `extract_slots` demande au modèle les valeurs et leurs preuves ; `apply_turn` appelle le cas d'usage qui fait valider les slots par l'agrégat `PreConsultation` ; `write_reply` rédige la réponse ; `reply_guard` la relit avant envoi.
+| Nœud | Nature | Ce qu'il fait |
+| --- | --- | --- |
+| `input_guard` | Modèle (classifier, temperature 0) | Classe le message : `none`, `ambiguous` ou `red_flag`. Un `ambiguous` passe par un guard approfondi qui tranche. |
+| `escalate` | Code | Suspend le parcours jusqu'à sa levée par un humain, affiche le message fixe (jamais généré), émet `red_flag.detected`. |
+| `extract_slots` | Modèle (structured output) | Propose les valeurs des slots, chacune avec sa citation. Ne rédige rien. |
+| `apply_turn` | Code | Appelle le cas d'usage qui fait valider les slots par l'agrégat `PreConsultation` : preuves vérifiées, invariants appliqués. L'étape n'est terminée que si tous ses slots ont une preuve. |
+| `write_reply` | Modèle | Rédige la réponse à partir de la décision du code (étape, slots manquants). |
+| `reply_guard` | Modèle et règles | Relit la réponse avant envoi : diagnostic, traitement, posologie ou promesse sont refusés. |
+
+Trois branches sortent du chemin nominal :
+
+| Situation | Issue |
+| --- | --- |
+| `input_guard` rend `red_flag` | `escalate` : ni extraction ni progression dans ce tour. |
+| Un guard tombe en panne ou dépasse son timeout | Traité comme un `red_flag` (échec fermé) : `escalate`, pas de progression. |
+| `reply_guard` refuse la réponse | Une réponse de repli fixe est envoyée à la place ; le texte du modèle n'atteint pas le patient. |
 
 Le routage après `input_guard` est une fonction pure de l'état : elle se teste avec un état écrit à la main, sans modèle. Chaque nœud appelle un cas d'usage de la couche application à travers un port, jamais un adaptateur directement (voir [Architecture hexagonale](../conception/architecture-hexagonale.md)).
 

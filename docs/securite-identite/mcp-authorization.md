@@ -19,16 +19,15 @@ L'autorisation MCP définit comment un MCP client obtient, pour le compte d'un u
 
 ## Le concept
 
-| Pièce | Rôle | Référence |
+Les bases OAuth (rôles, authorization code et PKCE, audience, scopes, validation d'un token) sont posées dans [Identité des agents : le vocabulaire OAuth utile](./identite-agents-delegation.md#le-vocabulaire-oauth-utile). Cette page part de là et décrit ce que MCP y ajoute.
+
+| Pièce | Rôle dans MCP | Référence |
 | --- | --- | --- |
-| MCP client | le harness de l'agent ; client OAuth qui obtient et présente le token | spécification MCP |
-| MCP server | expose les outils ; resource server qui valide le token à chaque requête | spécification MCP, OAuth 2.1 |
-| Authorization server | authentifie l'utilisateur, recueille le consentement, émet le token | OAuth 2.1 |
+| MCP client | le harness de l'agent ; client OAuth, souvent public (application de bureau, CLI) | spécification MCP |
+| MCP server | expose les outils ; resource server qui valide le token à chaque requête et n'en émet jamais | spécification MCP, OAuth 2.1 |
+| Authorization server | l'IdP de l'entreprise, séparé du MCP server | OAuth 2.1 |
 | Protected Resource Metadata (PRM) | document publié par le MCP server : quel authorization server, quels scopes | RFC 9728 |
-| Authorization server metadata | document publié par l'authorization server : endpoints, méthodes supportées | RFC 8414 |
-| PKCE | lie la demande d'autorisation à l'échange du code ; empêche l'usage d'un code intercepté | RFC 7636 |
-| Resource indicator | paramètre `resource` qui nomme le MCP server visé ; l'audience du token en découle | RFC 8707 |
-| Audience (`aud`) | le destinataire pour lequel le token a été émis | RFC 7519 (JWT) |
+| Resource indicator | paramètre `resource` qui porte l'URI canonique du MCP server ; obligatoire côté client MCP | RFC 8707 |
 
 ### Périmètre
 
@@ -75,7 +74,7 @@ WWW-Authenticate: Bearer resource_metadata="https://mcp.voyage.example.com/.well
 }
 ```
 
-Le client lit ensuite les métadonnées de l'authorization server (RFC 8414) pour connaître ses endpoints `authorize` et `token`.
+Le document PRM est ce que MCP ajoute à OAuth : le client part d'une simple URL de serveur et y apprend seul quel authorization server interroger et quels scopes demander. Il lit ensuite les [métadonnées de l'authorization server](./identite-agents-delegation.md#le-vocabulaire-oauth-utile) (RFC 8414) pour connaître ses endpoints.
 
 ### 2. Enregistrement du client
 
@@ -87,24 +86,17 @@ L'authorization server doit connaître le client. Trois voies, selon la révisio
 | Client ID Metadata Document | le `client_id` est une URL HTTPS qui sert un document décrivant le client | clients publics nombreux, sans enregistrement préalable |
 | Dynamic Client Registration (RFC 7591) | le client s'enregistre par API au premier contact | ouverture large ; à encadrer, chaque enregistrement crée un client |
 
-### 3. Autorisation : OAuth 2.1, authorization code et PKCE
+### 3. Autorisation : le resource indicator appliqué à MCP
 
-L'utilisateur s'authentifie et consent auprès de l'authorization server ; le client demande le token avec le paramètre `resource`, qui désigne le MCP server, et les scopes voulus. PKCE lie la demande au code ; le token est émis pour le seul MCP server.
+Le flux est l'[authorization code avec PKCE](./identite-agents-delegation.md#le-vocabulaire-oauth-utile) d'OAuth 2.1. PKCE n'y est pas négociable : un client MCP est le plus souvent public et ne garde aucun secret.
 
-PKCE est obligatoire : le client MCP est souvent un client public (application de bureau, CLI) qui ne peut pas garder de secret.
+Le point propre à MCP est le paramètre `resource`. Le client y place l'URI canonique du MCP server, à la demande d'autorisation comme à l'échange du code. Le token obtenu a ce serveur pour audience, et lui seul : un client branché sur plusieurs MCP servers détient un token par serveur, et aucun serveur ne peut rejouer le token d'un autre.
 
 ### 4. Appel et validation
 
-Le token voyage dans le header `Authorization: Bearer`, à chaque requête, jamais dans l'URL. Le serveur vérifie :
+Le MCP server applique les [contrôles de tout resource server](./identite-agents-delegation.md#valider-un-access-token) (signature, émetteur, expiration, audience, scope), à chaque requête. Deux précisions propres à MCP : l'audience attendue est l'URI canonique du serveur, celle que le client a passée en `resource` ; le scope vérifié est celui de l'outil appelé par `tools/call`, et un `403 insufficient_scope` peut déclencher une demande de scope supplémentaire (*step-up*) selon la révision.
 
-| Contrôle | Échec | Réponse |
-| --- | --- | --- |
-| Signature et émetteur (`iss`), via le JWKS de l'authorization server, ou introspection pour un token opaque | token forgé ou d'un autre IdP | `401` |
-| Expiration | token périmé | `401` |
-| Audience = URI canonique du MCP server | token émis pour un autre service | `401` |
-| Scope requis par l'outil appelé | droit non accordé | `403`, `insufficient_scope` |
-
-Vers ses backends, le serveur **n'envoie jamais ce token** : il obtient ses propres tokens, par token exchange ou client credentials.
+Vers ses backends, le serveur **n'envoie jamais ce token** : il obtient ses propres tokens, par [token exchange](./identite-agents-delegation.md#2-le-token-exchange-au-saut-suivant) ou client credentials.
 
 ## Les menaces propres à MCP
 
@@ -158,7 +150,7 @@ Le MCP server voyage (voir [Intégrer un MCP server](../protocoles/integration-m
 | Resource URI | `https://mcp.voyage.example.com` | URI canonique, utilisé comme `resource` par le client et comme audience par le serveur |
 | Authorization server | l'IdP de l'entreprise, séparé du MCP server | une seule politique d'authentification, de consentement et de révocation |
 | Enregistrement des clients | pré-enregistrement pour les assistants internes ; CIMD ou DCR encadré pour les assistants externes, selon ce que l'IdP supporte | les clients internes sont connus ; les externes ne peuvent pas tous être déclarés à la main |
-| Format du token | JWT validé localement (JWKS en cache) | pas d'appel à l'IdP à chaque tool call ; durée de vie courte pour limiter l'absence de révocation immédiate |
+| Format du token | JWT validé localement (JWKS en cache) | pas d'appel à l'IdP à chaque tool call ; durée de vie courte pour limiter l'absence de révocation immédiate (voir [le compromis JWT ou introspection](./identite-agents-delegation.md#valider-un-access-token)) |
 | Durée de vie du token | quelques minutes, avec refresh token côté client | point de départ à calibrer avec l'IdP et l'usage |
 | Validation | dans le MCP server (Spring Security, resource server), doublée par l'API gateway | défense en profondeur ; l'application ne fait pas confiance à un header posé par la gateway |
 | Vers les backends | token exchange, un token court par backend | aucun backend ne reçoit le token du client |
@@ -193,7 +185,6 @@ Les agents de l'entreprise consomment aussi des MCP servers tiers. Règles :
 
 | Choix | Option A | Option B | Critère de décision |
 | --- | --- | --- | --- |
-| Format du token | JWT validé localement : rapide, pas de dépendance à l'IdP par appel | token opaque et introspection : révocation immédiate, un appel réseau par requête (ou un cache) | besoin de révocation instantanée contre latence |
 | Lieu de la validation | API gateway seule : centralisée | gateway et serveur : défense en profondeur | le serveur est-il joignable autrement que par la gateway ? |
 | Enregistrement des clients | pré-enregistrement : contrôle total | CIMD ou DCR : ouverture aux clients inconnus | qui sont les clients : internes, partenaires, public |
 | Granularité des scopes | un scope par outil : least privilege fin | un scope par domaine (`trips.read`, `trips.book`) : plus lisible pour l'utilisateur | nombre d'outils, lisibilité de l'écran de consentement |
@@ -202,9 +193,8 @@ Les agents de l'entreprise consomment aussi des MCP servers tiers. Règles :
 
 ## Pièges
 
-- **Ne pas vérifier l'audience.** Un token valide de l'IdP, émis pour un autre service, ouvre alors le MCP server.
+- **Ne pas comparer l'audience à l'URI canonique du MCP server.** Un token valide de l'IdP, émis pour un autre serveur ou un autre service, ouvre alors celui-ci.
 - **Relayer le token du client vers un backend** « parce que c'est plus simple » : c'est le token passthrough.
-- **Mettre le token dans l'URL** ou dans les logs : il fuit par les proxies et les traces.
 - **Utiliser `Mcp-Session-Id` comme preuve d'identité.**
 - **Approuver un serveur une fois pour toutes** sans épingler ses définitions : le rug pull passe inaperçu.
 - **Lancer un serveur stdio avec `npx` sans version**, sur le poste d'un développeur qui a des credentials cloud dans son environnement.
@@ -215,14 +205,14 @@ Les agents de l'entreprise consomment aussi des MCP servers tiers. Règles :
 
 1. **Pourquoi le MCP server n'est-il plus son propre authorization server ?** Pour réutiliser l'IdP de l'entreprise (politiques, MFA, révocation, audit) et ne pas faire opérer de la sécurité d'identité à chaque équipe d'outils.
 2. **À quoi sert le paramètre `resource` ?** À lier le token à un MCP server précis : l'audience du token est ce serveur, et aucun autre ne doit l'accepter.
-3. **Un MCP server doit appeler une API interne au nom de l'utilisateur. Que fait-il du token reçu ?** Il ne le transmet pas : il l'échange (RFC 8693) contre un token court dont l'audience est l'API.
+3. **Un MCP server doit appeler une API interne au nom de l'utilisateur. Que fait-il du token reçu ?** Il ne le transmet pas : il l'échange (RFC 8693) contre un token court dont l'audience est l'API (voir [Identité des agents](./identite-agents-delegation.md#2-le-token-exchange-au-saut-suivant)).
 4. **Comment détecter un rug pull ?** En épinglant l'empreinte de chaque définition à la revue et en la comparant à chaque `tools/list` ; tout écart bloque l'outil jusqu'à nouvelle revue.
 5. **Un développeur veut brancher un MCP server stdio trouvé en ligne. Quelles conditions ?** Entrée au registre après revue, version épinglée, exécution en sandbox sans secrets ni réseau par défaut, pas dans un agent qui a accès à des données sensibles.
 
 ## Voir aussi
 
 - [Prompt injection et exfiltration de données](./prompt-injection.md)
-- [Identité des agents et délégation](./identite-agents-delegation.md)
+- [Identité des agents et délégation](./identite-agents-delegation.md) : vocabulaire OAuth, validation d'un token, token exchange.
 - [Gouvernance, audit et multi-tenancy](./gouvernance-audit-multitenancy.md)
 - [mTLS](./mtls.md) : authentifier le MCP server et ses backends entre eux.
 - [Intégrer un MCP server aux systèmes existants](../protocoles/integration-mcp-server.md)
@@ -235,6 +225,4 @@ Les agents de l'entreprise consomment aussi des MCP servers tiers. Règles :
 - Spécification MCP, *Security Best Practices* (révision 2025-06-18) : <https://modelcontextprotocol.io/specification/2025-06-18/basic/security_best_practices>
 - RFC 9728, OAuth 2.0 Protected Resource Metadata : <https://www.rfc-editor.org/rfc/rfc9728>
 - RFC 8707, Resource Indicators for OAuth 2.0 : <https://www.rfc-editor.org/rfc/rfc8707>
-- RFC 7636, Proof Key for Code Exchange (PKCE) : <https://www.rfc-editor.org/rfc/rfc7636>
-- RFC 8414, OAuth 2.0 Authorization Server Metadata : <https://www.rfc-editor.org/rfc/rfc8414>
 - RFC 8693, OAuth 2.0 Token Exchange : <https://www.rfc-editor.org/rfc/rfc8693>
