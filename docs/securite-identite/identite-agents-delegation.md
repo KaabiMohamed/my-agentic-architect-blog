@@ -72,15 +72,7 @@ Le risque propre aux agents aggrave ces failles : le modèle choisit lui-même s
 
 ### 1. Le consentement, puis T1
 
-Le voyageur se connecte et consent auprès de l'identity provider (authorization code + PKCE). Le client demande un token pour **une seule ressource** :
-
-```http
-POST /token
-grant_type=authorization_code
-&code=...
-&code_verifier=...
-&resource=https://mcp.voyage.example
-```
+Le voyageur se connecte et consent auprès de l'identity provider (authorization code + PKCE). Le client demande un token pour **une seule ressource**, en la désignant par le paramètre `resource` (RFC 8707).
 
 T1 porte `aud = https://mcp.voyage.example`, `sub = u-123`, `client_id = assistant`, `scope = trips.read trips.book`, et une expiration courte. Présenté à la Booking API, il est refusé : ce n'est pas son audience.
 
@@ -88,16 +80,12 @@ T1 porte `aud = https://mcp.voyage.example`, `sub = u-123`, `client_id = assista
 
 Le MCP server valide T1 (signature, `iss`, `aud`, `exp`, scope de l'outil appelé). Pour appeler la Booking API, il n'envoie pas T1 : il l'échange auprès du STS, en s'authentifiant avec sa propre identité.
 
-```http
-POST /token
-grant_type=urn:ietf:params:oauth:grant-type:token-exchange
-&subject_token=<T1>
-&subject_token_type=urn:ietf:params:oauth:token-type:access_token
-&actor_token=<JWT-SVID du MCP server>
-&actor_token_type=urn:ietf:params:oauth:token-type:jwt
-&resource=https://booking-api.voyage.example
-&scope=trips.book
-```
+| Paramètre | Rôle | Pourquoi |
+| --- | --- | --- |
+| `subject_token` | T1, le token reçu de l'assistant | Dit au nom de qui l'on agit : le voyageur reste le sujet du token suivant. |
+| `actor_token` | la workload identity du MCP server (par exemple un JWT-SVID) | Dit qui agit : le STS l'inscrit dans le claim `act`, et l'audit sait quel service a agi. |
+| `resource` | l'audience visée : la Booking API | Le token obtenu n'est valable que pour ce service ; présenté ailleurs, il est refusé. |
+| `scope` | `trips.book` | Le strict nécessaire pour ce saut, sous-ensemble du scope de T1. |
 
 Le STS applique sa politique : cet acteur peut-il agir pour ce sujet, vers cette ressource, avec ce scope ? Le scope demandé doit être un sous-ensemble de celui de T1. Il renvoie T2 :
 
@@ -140,7 +128,7 @@ Le dernier saut vers un système externe (GDS, agrégateur NDC) se fait souvent 
 
 Un scope `trips.book` dit que l'assistant **peut** réserver ; il ne dit pas que le voyageur accepte **cette** réservation à **ce** prix. Cet accord ne peut pas venir de la conversation : le modèle pourrait l'halluciner ou y être poussé par une prompt injection.
 
-CIBA (*Client-Initiated Backchannel Authentication*) donne un canal séparé : le service demande, sur l'endpoint de backchannel authentication, une authentification de l'utilisateur identifié par un `login_hint`, avec un `binding_message` affiché sur son appareil (« Réserver CDG → JFK, 18/12, 612 EUR »). L'utilisateur approuve sur son téléphone ; le service récupère le résultat en mode poll, ping ou push avec l'`auth_req_id`.
+CIBA (*Client-Initiated Backchannel Authentication*) donne un canal séparé : l'accord est demandé sur un autre appareil que celui de la conversation, typiquement le téléphone du voyageur, avec un message qui décrit l'opération (« Réserver CDG → JFK, 18/12, 612 EUR »). Le service n'obtient le résultat que de l'identity provider, jamais du modèle.
 
 Pour lier l'accord au contenu exact de l'opération, les **Rich Authorization Requests** (RFC 9396) décrivent l'action dans `authorization_details` (type, montant, devise, référence de l'offre) plutôt que dans un scope générique.
 

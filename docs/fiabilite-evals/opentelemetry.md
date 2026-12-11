@@ -1,11 +1,11 @@
 ---
-title: "OpenTelemetry, de zéro à hero : un lab avec Grafana LGTM"
+title: "OpenTelemetry, de zéro à hero"
 sidebar_label: OpenTelemetry
 sidebar_position: 4
-description: "OpenTelemetry pas à pas sur un exemple qui tourne : trois services Spring Boot, Kafka et Grafana LGTM. Traces, bon grain des spans, spans métier, métriques, logs corrélés, propagation, TraceQL, Collector, sampling et décisions d'architecture."
+description: "OpenTelemetry par niveaux, sur un lab qui tourne : trois services de réservation, Kafka et Grafana LGTM. Traces, bon grain des spans, spans métier, métriques, logs corrélés, propagation, recherche de traces, Collector, sampling et décisions d'architecture."
 ---
 
-# OpenTelemetry, de zéro à hero : un lab avec Grafana LGTM
+# OpenTelemetry, de zéro à hero
 
 OpenTelemetry (OTel) est le standard ouvert, porté par la CNCF, qui définit comment une application produit, enrichit et transporte sa télémétrie (traces, métriques, logs) jusqu'à l'outil d'analyse de son choix.
 
@@ -14,7 +14,7 @@ Cet article part de zéro et monte par niveaux. Il s'appuie sur un exemple qui t
 :::tip En bref
 - OTel **produit et transporte** la télémétrie ; il ne la stocke pas et ne l'affiche pas. Le backend (Tempo, Jaeger, Prometheus, Loki, Elastic, un APM du marché) reste un choix séparé.
 - Les pièces : une **API** neutre dans le code, un **SDK** qui échantillonne et exporte, de l'**instrumentation** automatique ou manuelle, le protocole **OTLP**, et le **Collector** qui reçoit, transforme et route.
-- L'agent Java donne, sans une ligne de code, une trace complète **HTTP → HTTP → Kafka** à travers trois services. Le métier (repricing, prix modifié, issue de la réservation) s'ajoute à la main, en quelques lignes.
+- L'agent Java donne, sans une ligne de code, une trace complète **HTTP → HTTP → Kafka** à travers trois services. Le métier (repricing, prix modifié, issue de la réservation) s'ajoute dans le code, en trois éléments.
 - Le **bon grain** décide de la valeur d'une trace : un span par entrée, par appel qui sort et par étape métier qui peut être lente ou échouer seule ; le reste en **attributs** et en **événements**. Trop de spans rend la trace illisible et chère ; trop peu cache où part le temps.
 - La valeur vient de la **corrélation** : un même `trace_id` relie les spans de tous les services, les logs émis pendant la requête et les métriques.
 - Les décisions d'architecte sont dans le Collector : topologie agent et gateway, **tail sampling**, masquage des PII, routage par tenant, maîtrise du coût.
@@ -25,13 +25,13 @@ Cet article part de zéro et monte par niveaux. Il s'appuie sur un exemple qui t
 | Niveau | Ce qu'on apprend | Ce qu'on voit dans Grafana |
 | --- | --- | --- |
 | [0. Les concepts](#niveau-0--les-concepts) | signaux, spans, pièces d'OTel | |
-| [1. Première trace](#niveau-1--première-trace-sans-code) | LGTM, agent Java, variables `OTEL_*` | une trace sur trois services |
-| [2. Spans métier](#niveau-2--spans-métier-erreurs-et-événements) | span manuel, statut d'erreur, événement, le bon grain | une panne et un prix modifié |
+| [1. Première trace](#niveau-1--première-trace-sans-code) | le lab, instrumentation sans code, `service.name` | une trace sur trois services |
+| [2. Spans métier](#niveau-2--spans-métier-erreurs-et-événements) | span métier, statut d'erreur, événement, le bon grain | une panne et un prix modifié |
 | [3. Métriques](#niveau-3--métriques-métier) | compteur métier, cardinalité | les issues de réservation par seconde |
 | [4. Logs corrélés](#niveau-4--logs-corrélés) | `trace_id` dans les logs | du log à la trace, en un clic |
 | [5. Propagation](#niveau-5--propagation-du-contexte) | `traceparent`, headers Kafka, span link | la trace qui traverse Kafka |
-| [6. Interroger](#niveau-6--interroger--traceql-service-map-red) | TraceQL, service graph, RED | traces lentes, carte des services |
-| [7. Production](#niveau-7--en-production--collector-et-échantillonnage) | Collector, coût, tail sampling, Spring | |
+| [6. Interroger](#niveau-6--interroger--traceql-service-map-red) | recherche de traces, service graph, RED | traces lentes, carte des services |
+| [7. Production](#niveau-7--en-production--collector-et-échantillonnage) | Collector, coût, tail sampling, voies d'instrumentation | |
 | [8. Architecture](#niveau-8--application--la-plateforme-de-voyage) | décisions sur la plateforme de voyage | |
 
 ## Niveau 0 : les concepts
@@ -84,15 +84,19 @@ Le réflexe à prendre : avant d'ouvrir un span, se demander si un attribut ou u
 | Pièce | Rôle | Point d'architecture |
 | --- | --- | --- |
 | API | interface appelée par le code pour créer spans et métriques | sans SDK installé, elle ne fait rien : une bibliothèque peut s'instrumenter sans imposer de choix |
-| SDK | implémentation : sampler, processors, batching, exporters | configuré par variables d'environnement standard (`OTEL_SERVICE_NAME`, `OTEL_EXPORTER_OTLP_ENDPOINT`…) |
+| SDK | implémentation : sampler, processors, batching, exporters | configuré hors du code, par des réglages standard communs à tous les langages |
 | Instrumentation automatique | agent ou bibliothèques qui instrumentent les frameworks sans toucher au code | couvre HTTP, JDBC, clients Kafka, gRPC, logs ; ne voit rien du métier |
 | Instrumentation manuelle | spans, attributs et métriques écrits dans le code | là où se trouve la valeur métier : étape de saga, décision, règle tarifaire |
 | OTLP | protocole de transport standard, en gRPC (port 4317) ou HTTP/protobuf (port 4318) | un seul format pour les trois signaux, compris par la plupart des backends |
-| Collector | processus qui reçoit, transforme et exporte la télémétrie | un pipeline `receivers` → `processors` → `exporters` par signal |
+| Collector | processus qui reçoit, transforme et exporte la télémétrie | un pipeline par signal : réception, traitements, export |
 
 ## Niveau 1 : première trace, sans code
 
 ### Le lab
+
+[![Le lab en un coup d'œil : booking-service appelle pricing-service en HTTP avec l'en-tête traceparent, puis publie sur le topic Kafka booking.confirmed avec le contexte en header ; notification-service consomme ce topic. Les trois services envoient leur télémétrie en OTLP au Collector de l'image grafana/otel-lgtm, qui route les traces vers Tempo, les logs vers Loki et les métriques vers Prometheus ; Grafana lit les trois.](/img/schemas/otel-lab-vue.drawio.svg)](pathname:///img/schemas/otel-lab-vue.drawio.svg)
+
+*Trois services, deux frontières (HTTP et Kafka), un seul conteneur pour collecter, stocker et afficher.*
 
 | Service | Rôle | Comportement simulé |
 | --- | --- | --- |
@@ -102,48 +106,21 @@ Le réflexe à prendre : avant d'ouvrir un span, se demander si un attribut ou u
 
 Le backend est l'image **`grafana/otel-lgtm`** : un Collector OTel, Tempo pour les traces, Loki pour les logs, Prometheus pour les métriques, Pyroscope pour les profils, et Grafana pour tout afficher, dans un seul conteneur. Elle est faite pour le développement et la démonstration ; en production, chaque brique s'opère séparément.
 
-```yaml title="labs/otel-lgtm/docker-compose.yml"
-services:
-  lgtm:
-    image: grafana/otel-lgtm:0.42.0
-    ports:
-      - "3000:3000"   # Grafana
-      - "4317:4317"   # OTLP gRPC
-      - "4318:4318"   # OTLP HTTP
-  kafka:
-    image: apache/kafka:3.9.1
-    ports:
-      - "9092:9092"
-```
+Le code et les instructions de lancement sont dans [labs/otel-lgtm](https://github.com/KaabiMohamed/my-agentic-architect-blog/tree/main/labs/otel-lgtm).
 
-```bash
-docker compose up -d   # backend et Kafka
-./lancer.sh            # build, agent Java 2.34.0, démarrage des trois services
-./charge.sh 120        # 2 minutes de réservations, environ 4 par demi-seconde
-```
+### Instrumentation sans code
 
-### L'agent Java
+Chaque service démarre avec l'agent OpenTelemetry. Pour HTTP, Kafka et les logs, le code ne contient rien d'OTel : la configuration est **hors du code**, dans des réglages standard communs à tous les langages. Trois réglages suffisent :
 
-Chaque service démarre avec l'agent et quelques variables standard, sans dépendance OTel dans le code pour ce qui est HTTP, Kafka et logs :
+- le **nom du service** ;
+- la **destination** de la télémétrie : ici le Collector de l'image LGTM, en OTLP ;
+- les **attributs communs** à toute la télémétrie du service : domaine (`voyage`), environnement (`lab`).
 
-```bash
-OTEL_SERVICE_NAME=booking-service \
-OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318 \
-OTEL_RESOURCE_ATTRIBUTES=service.namespace=voyage,deployment.environment.name=lab \
-OTEL_METRIC_EXPORT_INTERVAL=5000 \
-java -javaagent:opentelemetry-javaagent.jar -jar otel-demo.jar --spring.profiles.active=booking
-```
-
-| Variable | Effet |
-| --- | --- |
-| `OTEL_SERVICE_NAME` | nom du service, la clé de toutes les vues |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | où envoyer : ici le Collector de l'image LGTM, en OTLP/HTTP |
-| `OTEL_RESOURCE_ATTRIBUTES` | attributs communs à toute la télémétrie du service : domaine, environnement |
-| `OTEL_METRIC_EXPORT_INTERVAL` | 5 s au lieu de 60 s, pour voir les courbes bouger pendant le lab |
+`service.name` est la clé de toutes les vues : recherche de traces, carte des services, filtre des logs, dashboards, alertes. Le changer casse l'historique et les règles qui s'y réfèrent. C'est donc une **décision de nommage gouvernée** (une convention par domaine, un nom stable, choisi une fois), pas un détail de déploiement laissé à chaque équipe.
 
 ### La trace
 
-Dans Grafana, menu **Explore**, source **Tempo**, une réservation confirmée :
+Dans Grafana, une réservation confirmée :
 
 [![Trace d'une réservation confirmée dans Grafana Tempo : POST /bookings sur booking-service (93 ms), qui contient le span booking.reprice, le GET client et le span serveur GET /prices/{offerId} de pricing-service (89 ms), puis booking.confirmed publish (2,6 ms) et, dans notification-service, booking.confirmed process (30 ms). Trois services, six spans, 125 ms au total.](/img/otel-lab/trace-confirmee.png)](pathname:///img/otel-lab/trace-confirmee.png)
 
@@ -151,9 +128,9 @@ Dans Grafana, menu **Explore**, source **Tempo**, une réservation confirmée :
 
 À lire de haut en bas :
 
-1. `POST /bookings` : span `SERVER` créé par l'instrumentation de Tomcat et Spring MVC.
-2. `booking.reprice` : span métier, écrit à la main (niveau 2).
-3. `GET` : span `CLIENT` du `RestClient` Spring ; l'agent injecte l'en-tête `traceparent` dans la requête.
+1. `POST /bookings` : span `SERVER`, posé automatiquement à l'entrée du service.
+2. `booking.reprice` : span métier, ajouté dans le code (niveau 2).
+3. `GET` : span `CLIENT` de l'appel sortant ; l'agent injecte l'en-tête `traceparent` dans la requête.
 4. `GET /prices/{offerId}` dans **pricing-service** : un autre processus, la même trace. Le nom utilise la route, pas l'URL réelle, pour garder une cardinalité bornée.
 5. `booking.confirmed publish` : span `PRODUCER` de Kafka ; le contexte part dans les headers du record.
 6. `booking.confirmed process` dans **notification-service** : span `CONSUMER`, enfant du producer. La trace continue de l'autre côté du broker.
@@ -164,47 +141,29 @@ Six spans pour trois services, c'est le bon grain : cinq spans aux **frontières
 
 ## Niveau 2 : spans métier, erreurs et événements
 
-### Un span métier
+### Ce que le code ajoute
 
-L'agent ne sait pas ce qu'est un repricing. Le code ajoute un span avec l'identifiant de l'offre, et le marque en erreur quand le pricing ne répond pas :
+L'agent ne sait rien du métier. Le code du lab ajoute trois éléments, et seulement trois :
 
-```java title="BookingController.java (extrait)"
-private final Tracer tracer = GlobalOpenTelemetry.getTracer("booking-service");
+| Élément | Type | Pourquoi | Où on le voit |
+| --- | --- | --- | --- |
+| `booking.reprice` | span, avec l'identifiant de l'offre en attribut ; statut `error` et exception enregistrée si le pricing ne répond pas | le repricing est une étape métier qui peut être lente ou échouer seule ; l'agent ne la connaît pas | capture « panne du pricing » ci-dessous |
+| `price_changed` | événement sur le span courant, avec le prix attendu et le prix actuel | un prix modifié est un résultat métier attendu, pas une panne | capture « prix modifié » ci-dessous |
+| `bookings` | compteur, avec l'issue de la réservation en attribut : `confirmed`, `price_changed` ou `error` | suivre les issues en agrégé, sur trois valeurs seulement | capture du [niveau 3](#niveau-3--métriques-métier) |
 
-private Quote reprice(String offerId) {
-    Span span = tracer.spanBuilder("booking.reprice")
-            .setAttribute("offer.id", offerId)
-            .startSpan();
-    try (Scope ignored = span.makeCurrent()) {
-        return pricing.get().uri("/prices/{id}", offerId).retrieve().body(Quote.class);
-    } catch (RuntimeException e) {
-        span.recordException(e);
-        span.setStatus(StatusCode.ERROR, "pricing indisponible");
-        throw e;
-    } finally {
-        span.end();
-    }
-}
-```
+Un point décide de la forme de l'arbre : pendant le repricing, **le span métier devient le contexte courant**. Les spans automatiques créés pendant ce temps, ici l'appel `GET` vers le pricing, s'y rattachent comme enfants.
 
-`makeCurrent()` est le point clé : tant que le scope est ouvert, tout span créé par l'agent (ici le `GET` vers le pricing) devient enfant de `booking.reprice`.
+### Une panne : statut d'erreur
 
 Quand le pricing renvoie 503, la trace le dit sans ouvrir un seul log :
 
-[![Trace en erreur dans Grafana Tempo : POST /bookings en 500, le span booking.reprice en erreur avec le message de statut « pricing indisponible » et l'exception org.springframework.web.client.HttpServerErrorException.ServiceUnavailable, message 503 Service Unavailable. Grafana désigne pricing-service GET /prices/{offerId} comme span en cause, 96 % de la durée de la trace.](/img/otel-lab/trace-erreur.png)](pathname:///img/otel-lab/trace-erreur.png)
+[![Trace en erreur dans Grafana Tempo : POST /bookings en 500, le span booking.reprice en erreur avec le message de statut « pricing indisponible » et l'exception enregistrée, message 503 Service Unavailable. Grafana désigne pricing-service GET /prices/{offerId} comme span en cause, 96 % de la durée de la trace.](/img/otel-lab/trace-erreur.png)](pathname:///img/otel-lab/trace-erreur.png)
 
 *La panne du pricing : statut `error`, message métier, exception enregistrée, et le span en cause désigné par Grafana.*
 
 ### Un résultat métier : événement, pas erreur
 
-Un prix modifié n'est **pas** une erreur technique : c'est un résultat métier attendu. Il se trace en **événement** sur le span courant, avec les deux prix :
-
-```java
-Span.current().addEvent("price_changed", Attributes.of(
-        AttributeKey.longKey("price.expected"), (long) request.expectedPrice(),
-        AttributeKey.longKey("price.current"), (long) quote.price()));
-return ResponseEntity.status(409).body(Map.of("status", "PRICE_CHANGED", "currentPrice", quote.price()));
-```
+Un prix modifié n'est **pas** une erreur technique : c'est un résultat métier attendu. Il se trace en **événement** sur le span courant, avec les deux prix, et le service répond 409 avec le statut `PRICE_CHANGED`.
 
 [![Détail du span POST /bookings d'une réservation à prix modifié : attributs HTTP standard (http.request.method POST, http.response.status_code 409, http.route /bookings, url.path, server.port 8081), attributs de resource (service.name booking-service, service.namespace voyage, deployment.environment.name lab, version de l'agent 2.34.0 et du SDK 1.68.0), statut unset, et un événement price_changed avec price.current 452 et price.expected 420.](/img/otel-lab/trace-prix-change.png)](pathname:///img/otel-lab/trace-prix-change.png)
 
@@ -236,32 +195,16 @@ La règle tient en une phrase : **un span là où le temps peut partir ou l'erre
 
 ### Le cas des frameworks d'intégration
 
-Un framework d'intégration change le grain par défaut, dans les deux sens :
+Un framework d'intégration (Spring Integration, par exemple) change le grain par défaut, dans les deux sens :
 
-- **Trop fin.** Spring Integration observe tout seul chaque composant d'un flux. Avec `spring.integration.management.observation-patterns: "*"`, chaque étape, mais aussi chaque canal et chaque wire-tap (un `.log()` dans le flux) a son span. On restreint aux étapes nommées (`create-order.*`) pour retrouver un span par étape métier.
-- **Trop pauvre.** Avec Micrometer seul, sans l'agent Java, seuls l'entrée et les appels sortants que Spring instrumente ont un span. Un client SOAP Spring WS n'en crée aucun : il faut un interceptor qui ouvre le span `CLIENT` et envoie `traceparent`. Une lecture JDBC (une table de transcodage, par exemple) n'apparaît pas non plus sans instrumentation dédiée.
+- **Trop fin.** Le framework peut observer tout seul chaque composant d'un flux. Si on lui demande de tout observer, chaque étape, mais aussi chaque canal et chaque point d'écoute (un log intercalé dans le flux) a son span. On restreint l'observation aux étapes nommées pour retrouver un span par étape métier.
+- **Trop pauvre.** Sans agent, avec la seule instrumentation native du framework, seuls l'entrée et les appels sortants que le framework connaît ont un span. Un client SOAP, par exemple, n'en crée aucun : il faut un intercepteur qui ouvre le span `CLIENT` et envoie `traceparent`. Une lecture en base (une table de transcodage) n'apparaît pas non plus sans instrumentation dédiée.
 
 Dans les deux cas, on règle le grain sur la même règle : une étape d'intégration qui sort du service a son span, une transformation en mémoire n'en a pas.
 
 ## Niveau 3 : métriques métier
 
-Une trace raconte une requête ; une métrique raconte le système. Le compteur `bookings` porte l'issue de chaque réservation :
-
-```java
-private final LongCounter bookings = GlobalOpenTelemetry.getMeter("booking-service")
-        .counterBuilder("bookings")
-        .setDescription("Réservations traitées, par issue")
-        .setUnit("{booking}")
-        .build();
-
-bookings.add(1, Attributes.of(AttributeKey.stringKey("booking.outcome"), "confirmed"));
-```
-
-Dans Prometheus, le nom devient `bookings_total` et l'attribut devient le label `booking_outcome` :
-
-```promql
-sum by (booking_outcome) (rate(bookings_total[1m]))
-```
+Une trace raconte une requête ; une métrique raconte le système. Le compteur `bookings` du niveau 2 porte l'issue de chaque réservation, et Grafana en trace le débit par issue :
 
 [![Graphe Prometheus dans Grafana : réservations par seconde et par issue sur 15 minutes. confirmed oscille entre 1,7 et 3,4 par seconde, price_changed autour de 0,3, error autour de 0,15.](/img/otel-lab/metrique-bookings.png)](pathname:///img/otel-lab/metrique-bookings.png)
 
@@ -269,15 +212,11 @@ sum by (booking_outcome) (rate(bookings_total[1m]))
 
 La règle qui compte : un label de métrique prend un **petit nombre de valeurs**. `booking.outcome` en a trois. Le PNR, l'offre ou l'identifiant client n'ont rien à faire dans une métrique : chaque valeur distincte crée une série temporelle. Ils vont dans les attributs de spans, qui eux supportent la cardinalité.
 
-L'agent produit en plus, sans code, les métriques HTTP standard (`http.server.request.duration`), JVM, et celles des clients Kafka.
+L'agent produit en plus, sans code, les métriques HTTP standard (`http.server.request.duration`), celles de la JVM et celles des clients Kafka.
 
 ## Niveau 4 : logs corrélés
 
-L'agent capture les logs Logback et les exporte en OTLP avec le `trace_id` et le `span_id` du span courant. Une requête Loki sur un seul `trace_id` ramène les logs des **deux** services qui ont traité la réservation :
-
-```logql
-{service_name=~".+"} | trace_id="0121bfbcea32925f3ac815b31cf0a0dc"
-```
+L'agent capture les logs applicatifs et les exporte en OTLP avec le `trace_id` et le `span_id` du span courant. Une recherche dans Loki sur un seul `trace_id` ramène les logs des **deux** services qui ont traité la réservation :
 
 [![Grafana Loki : deux lignes pour le même trace_id, dont « Notification envoyée au voyageur pour le PNR 1CCE90 » émise par notification-service. Le détail du log montre un lien Trace vers Tempo, les labels indexés service_name, service_namespace voyage et deployment_environment_name lab, et les métadonnées structurées.](/img/otel-lab/logs-loki.png)](pathname:///img/otel-lab/logs-loki.png)
 
@@ -319,14 +258,14 @@ Le **baggage** (W3C Baggage) transporte en plus des paires clé-valeur métier, 
 
 ### TraceQL
 
-TraceQL est le langage de requête de Tempo. Il filtre sur les attributs de resource, de span, les événements, la durée et la structure de la trace :
+TraceQL est le langage de requête de Tempo. Il filtre sur les attributs de resource et de span, les événements, la durée et la structure de la trace. Chaque question ci-dessous tient en une requête d'une ligne, à condition que l'instrumentation l'ait préparée :
 
-| Question | Requête |
-| --- | --- |
-| Réservations lentes | `{ resource.service.name = "booking-service" && span:name = "POST /bookings" && duration > 2s }` |
-| Pannes du pricing | `{ span:name = "booking.reprice" && status = error }` |
-| Prix modifiés | `{ event:name = "price_changed" }` |
-| Réservations allées jusqu'à la notification | `{ resource.service.name = "notification-service" } && { resource.service.name = "booking-service" && span.http.response.status_code = 200 }` |
+| Question | Critère de recherche (en mots) | Ce qui le rend possible |
+| --- | --- | --- |
+| Réservations lentes | service `booking-service`, span `POST /bookings`, durée supérieure à 2 s | un `service.name` stable ; un nom de span fondé sur la route, pas sur l'URL |
+| Pannes du pricing | span `booking.reprice` au statut `error` | un span métier au nom générique ; le statut `error` réservé aux pannes techniques |
+| Prix modifiés | traces qui contiennent l'événement `price_changed` | le résultat métier tracé en événement, pas en erreur |
+| Réservations allées jusqu'à la notification | traces qui contiennent un span de `notification-service` et un span de `booking-service` en réponse 200 | la propagation du contexte à travers Kafka (niveau 5) ; une recherche sur la structure de la trace |
 
 [![Recherche TraceQL dans Grafana Tempo : traces de booking-service sur POST /bookings de plus de 2 secondes. Toutes durent environ 2,54 s.](/img/otel-lab/traceql-lentes.png)](pathname:///img/otel-lab/traceql-lentes.png)
 
@@ -334,7 +273,7 @@ TraceQL est le langage de requête de Tempo. Il filtre sur les attributs de reso
 
 Le motif est typique : une métrique dit que le p99 se dégrade ; TraceQL isole les traces concernées ; une trace montre le span responsable.
 
-Ces requêtes reposent sur le grain choisi au niveau 2 : des noms de spans génériques (`booking.reprice`), des attributs pour le contexte, des événements pour les jalons. Avec un identifiant dans le nom du span, la deuxième requête ne trouverait rien.
+Ces requêtes reposent sur le grain choisi au niveau 2 : des noms de spans génériques (`booking.reprice`), des attributs pour le contexte, des événements pour les jalons. Avec un identifiant dans le nom du span, la deuxième recherche ne trouverait rien.
 
 ### Service map
 
@@ -371,53 +310,17 @@ Dans le lab, les services exportent directement vers le Collector intégré à l
 3. **Le Collector gateway**, central, applique les règles d'entreprise : échantillonnage en fin de trace, masquage, routage, quotas.
 4. **Les backends** stockent et affichent. Le même flux peut partir vers plusieurs destinations, ce qui facilite une migration d'outil.
 
-Un Collector se configure en YAML. Exemple de gateway qui garde toutes les erreurs, toutes les traces lentes et un échantillon du reste, et qui supprime un attribut sensible :
+La gateway applique ses règles dans un ordre fixe. Exemple d'une gateway qui garde toutes les erreurs, toutes les traces lentes et un échantillon du reste, et qui supprime un attribut sensible :
 
-```yaml
-receivers:
-  otlp:
-    protocols:
-      grpc:
-        endpoint: 0.0.0.0:4317
-      http:
-        endpoint: 0.0.0.0:4318
+| Étape de la gateway | Règle | Pourquoi |
+| --- | --- | --- |
+| 1. Limiteur de mémoire, en tête | refuser des données quand la mémoire approche de sa limite (80 %), avant tout autre traitement | un pic dégrade la collecte au lieu d'arrêter le Collector |
+| 2. Suppression d'attribut sensible | supprimer l'email du passager, et toute donnée personnelle listée | la donnée ne quitte pas la gateway, même si une équipe trace trop |
+| 3. Tail sampling | attendre 10 s que la trace soit complète, puis garder 100 % des traces en erreur, 100 % de celles qui dépassent 2 s et 5 % du reste | la décision se prend en connaissant l'issue : aucun cas intéressant n'est perdu |
+| 4. Lots | regrouper les spans avant l'envoi | moins d'appels réseau, meilleur débit vers le backend |
+| 5. Export | OTLP vers le backend de traces (Tempo dans le lab) | changer de backend revient à changer cette destination, sans toucher aux applications |
 
-processors:
-  memory_limiter:
-    check_interval: 1s
-    limit_percentage: 80
-    spike_limit_percentage: 20
-  attributes/pii:
-    actions:
-      - key: passenger.email
-        action: delete
-  tail_sampling:
-    decision_wait: 10s
-    policies:
-      - name: erreurs
-        type: status_code
-        status_code: {status_codes: [ERROR]}
-      - name: lentes
-        type: latency
-        latency: {threshold_ms: 2000}
-      - name: echantillon
-        type: probabilistic
-        probabilistic: {sampling_percentage: 5}
-  batch: {}
-
-exporters:
-  otlp/traces:
-    endpoint: tempo:4317
-
-service:
-  pipelines:
-    traces:
-      receivers: [otlp]
-      processors: [memory_limiter, attributes/pii, tail_sampling, batch]
-      exporters: [otlp/traces]
-```
-
-Appliquée au trafic du lab, cette politique garderait les 5 % de pannes, les 5 % de traces à 2,5 s, et 5 % du reste : environ 15 % des traces au lieu de 100 %, sans perdre un seul cas intéressant. Les seuils sont des points de départ à calibrer sur le trafic réel. Le processor `tail_sampling` fait partie de la distribution *contrib* du Collector, pas de la distribution *core*.
+Appliquée au trafic du lab, cette politique garderait les 5 % de pannes, les 5 % de traces à 2,5 s, et 5 % du reste : environ 15 % des traces au lieu de 100 %, sans perdre un seul cas intéressant. Les seuils sont des points de départ à calibrer sur le trafic réel.
 
 ### Le coût : moins de spans ou moins de traces
 
@@ -427,33 +330,33 @@ Le volume de traces se règle à deux endroits, qui ne se remplacent pas :
 | --- | --- | --- | --- |
 | Le grain (niveau 2) | le nombre de spans **par trace** | dans le code et la configuration de l'instrumentation | il ne réduit pas le nombre de requêtes tracées |
 | L'échantillonnage | le nombre de **traces** gardées | SDK (head) ou gateway (tail) | il ne rend pas lisible une trace de quatre cents spans |
-| Le filtrage dans le Collector | des spans connus pour être du bruit (health checks, par exemple) | gateway, processor `filter` de la distribution contrib | il corrige après coup ce que le grain aurait dû éviter |
+| Le filtrage dans le Collector | des spans connus pour être du bruit (health checks, par exemple) | gateway, règle de filtrage | il corrige après coup ce que le grain aurait dû éviter |
 
 On commence par le grain, puis on échantillonne : une trace bien découpée coûte moins cher et se garde plus volontiers.
 
-La gateway est aussi le dernier rempart pour la donnée : une exception enregistrée sur un span peut citer la donnée traitée (voir les pièges). Le processor `attributes/pii` ci-dessus agit sur les attributs des spans ; le texte d'une exception est un attribut de l'**événement** `exception`, qu'on nettoie avec le processor `transform` de la distribution contrib, ou mieux, avant l'export, dans l'application.
+La gateway est aussi le dernier rempart pour la donnée : une exception enregistrée sur un span peut citer la donnée traitée (voir les pièges). La suppression d'attribut ci-dessus agit sur les attributs des spans ; le texte d'une exception est porté par l'**événement** `exception`, qu'il faut nettoyer aussi : dans la gateway, ou mieux, dans l'application avant l'export.
 
 ### L'échantillonnage
 
 | Stratégie | Où se prend la décision | Avantage | Limite |
 | --- | --- | --- | --- |
-| Head sampling | au début de la trace, dans le SDK (`parentbased_traceidratio`) | simple, ne coûte rien en aval | décide avant de savoir si la requête échoue : les erreurs rares se perdent |
+| Head sampling | au début de la trace, dans le SDK, par un ratio appliqué au `trace_id` | simple, ne coûte rien en aval | décide avant de savoir si la requête échoue : les erreurs rares se perdent |
 | Tail sampling | dans le Collector gateway, une fois la trace complète | garde 100 % des erreurs et des traces lentes | tous les spans d'une trace doivent atteindre la même instance : load balancing par `trace_id`, mémoire tampon |
 | Les deux | head large (par exemple 50 %) puis tail | réduit le volume avant la gateway | réglage en deux endroits |
 
-Le sampler `ParentBased` est indispensable : un service respecte la décision prise en amont, sinon une trace est gardée à moitié.
+Le principe **ParentBased** est indispensable : un service respecte la décision d'échantillonnage prise en amont, sinon une trace est gardée à moitié.
 
-### En Java et Spring
+### Trois voies d'instrumentation
 
-L'agent du lab est une voie parmi trois :
+L'agent du lab est une voie parmi trois, pour un parc Java et Spring :
 
-| Voie | Principe | Quand la choisir |
-| --- | --- | --- |
-| Agent Java (le lab) | `-javaagent`, zéro dépendance pour l'automatique, configuration par `OTEL_*` | parc existant à instrumenter vite, sans toucher au build |
-| Micrometer Tracing + bridge OTel + exporter OTLP | l'API d'observation de Spring, exportée au format OTel | équipe déjà sur Micrometer et Actuator, instrumentation native de Spring |
-| Starter Spring Boot d'OpenTelemetry | l'instrumentation OTel configurée comme un starter | parc multi-frameworks à homogénéiser, sans agent, compatible GraalVM native |
+| Voie | Principe | Surcoût | Quand la choisir |
+| --- | --- | --- | --- |
+| Agent OpenTelemetry (le lab) | attaché au processus au démarrage, il instrumente les frameworks connus sans dépendance dans le code | démarrage plus long, un peu de CPU et de mémoire en continu : à mesurer sur les services sensibles à la latence ou redémarrés souvent | parc existant à instrumenter vite, sans toucher au build |
+| Micrometer Tracing avec export OTel | l'API d'observation de Spring, exportée au format OTel | faible, compilé dans l'application ; couverture limitée à ce que Spring instrumente | équipe déjà sur Micrometer et Actuator |
+| Starter Spring Boot d'OpenTelemetry | l'instrumentation OTel embarquée comme une dépendance | pas d'agent ; démarrage proche de l'application nue, compatible avec la compilation native | parc à homogénéiser sans agent, ou images natives |
 
-Dans les trois cas, les spans et métriques métier s'écrivent avec l'API OTel (ou l'API `Observation` de Micrometer), comme au niveau 2.
+Dans les trois cas, les spans et les métriques métier s'ajoutent dans le code, comme au niveau 2, et la configuration reste hors du code.
 
 ## Niveau 8 : application : la plateforme de voyage
 
@@ -484,6 +387,7 @@ La partie propre aux appels de modèle et aux tool calls (spans `chat` et `execu
 | PII | masquage dans la gateway : nom du passager, email, numéro de passeport, moyen de paiement | défense en profondeur : même si une équipe trace trop, la donnée ne quitte pas la gateway |
 | Multi-tenant | `tenant` en attribut de resource, routage et quotas par tenant dans la gateway | un client bruyant ne sature pas le budget des autres |
 | Legacy TIBCO EMS | le bridge recopie `traceparent` dans une propriété du message ; à défaut, span link reconstruit à partir du numéro de réservation | sans cela, la trace s'arrête au premier système existant |
+| Noms d'attributs métier | un espace de noms par domaine, possédé par l'équipe du domaine (`booking.*` par l'équipe réservation) ; un registre des attributs, versionné, à côté des semantic conventions ; une revue pour toute nouvelle clé | sans propriétaire, deux équipes nomment différemment la même donnée : requêtes, dashboards et règles de masquage divergent |
 | Rétention | traces : quelques jours ; métriques : longues ; audit des écritures : hors OTel, dans un journal dédié | la télémétrie sert au diagnostic, pas à la preuve |
 
 ## Compromis et alternatives
@@ -502,29 +406,31 @@ La partie propre aux appels de modèle et aux tool calls (spans `chat` et `execu
 | --- | --- | --- |
 | Identifiant unique en label de métrique (`user_id`, `pnr`, `idempotency_key`) | explosion de la cardinalité, coût et lenteur du backend de métriques | identifiants dans les attributs de spans ; métriques sur des dimensions bornées |
 | Un maillon qui ne propage pas (bridge MQ, thread pool, appel asynchrone) | trace coupée, diagnostic impossible au-delà | tester la propagation de bout en bout en recette ; propager le contexte dans les exécuteurs asynchrones |
-| Span manuel sans `makeCurrent()` | les spans automatiques ne s'y rattachent pas, l'arbre est plat | ouvrir un scope autour du code instrumenté |
-| Tail sampling sans load balancing par `trace_id` | chaque instance de gateway voit une partie de la trace et décide au hasard | `loadbalancing` exporter devant les gateways, routé par `trace_id` |
+| Span métier non rattaché au contexte courant | les spans automatiques ne s'y rattachent pas, l'arbre est plat | faire du span métier le contexte courant pendant toute l'étape |
+| Tail sampling sans load balancing par `trace_id` | chaque instance de gateway voit une partie de la trace et décide au hasard | répartition par `trace_id` devant les gateways |
 | Un span par méthode, par étape interne ou par élément de boucle | trace illisible, coût de stockage multiplié | spans aux frontières et aux étapes métier ; attributs et événements pour le reste (voir [Combien de spans ?](#combien-de-spans-)) |
 | Identifiant dans le nom du span (`booking.reprice 4711`) | un nom distinct par requête : regroupements et requêtes TraceQL inutilisables | nom générique, identifiant en attribut |
-| Framework d'intégration observé avec `"*"` | un span par canal et par wire-tap, la trace se noie | observer les étapes nommées seulement |
-| Texte d'exception exporté tel quel (`recordException`, description du statut) | une exception peut citer la donnée traitée : Spring Integration met le message en échec (`failedMessage=…`) dans son texte, un parser cite la valeur refusée ; la donnée part dans la trace | retirer `exception.message` et la description du statut avant l'export (dans un `SpanExporter` ou dans la gateway), garder le type d'exception et la pile |
+| Framework d'intégration qui observe tous ses composants | un span par canal et par wire-tap, la trace se noie | observer les étapes nommées seulement |
+| Texte d'exception exporté tel quel (exception enregistrée sur le span, description du statut) | une exception peut citer la donnée traitée : un framework d'intégration recopie le message en échec dans son texte, un parser cite la valeur refusée ; la donnée part dans la trace | retirer le message d'exception et la description du statut avant l'export (dans l'application ou dans la gateway), garder le type d'exception et la pile |
 | Erreurs métier attendues marquées `ERROR` | bruit dans les alertes, traces inutiles conservées | statut `ERROR` pour les erreurs techniques ; événement ou attribut pour les résultats métier |
 | PII dans les attributs et les logs | fuite vers un outil tiers, sujet RGPD | règles de nommage, masquage dans la gateway, revue des attributs |
-| Attributs de resource par défaut non relus | l'agent Java exporte par défaut la ligne de commande du processus (`process.command_args`), avec chemins, voire secrets passés en argument | désactiver le `ProcessResourceProvider` (`OTEL_JAVA_DISABLED_RESOURCE_PROVIDERS`), ou supprimer l'attribut dans la gateway |
+| Noms d'attributs métier inventés par chaque équipe | `booking.id` ici, `reservation_id` ailleurs : recherches incomplètes, masquage qui rate une clé | espace de noms par domaine, registre des attributs, revue de toute nouvelle clé |
+| Attributs de resource par défaut non relus | l'agent exporte par défaut la ligne de commande du processus, avec chemins, voire secrets passés en argument | relire et désactiver les attributs de resource par défaut, comme la ligne de commande du processus, ou les supprimer dans la gateway |
 | Baggage utilisé comme un contexte métier riche | données en clair dans les en-têtes, propagées vers des tiers | baggage minimal et filtré en sortie |
 | Versions des semantic conventions non épinglées | dashboards cassés après une mise à jour qui renomme un attribut | épingler les versions, migrer de façon planifiée |
-| Collector sans `memory_limiter` | arrêt brutal du Collector lors d'un pic | `memory_limiter` en premier processor, dimensionnement et autoscaling |
+| Collector sans limiteur de mémoire | arrêt brutal du Collector lors d'un pic | limiteur de mémoire en tête du pipeline, dimensionnement et autoscaling |
 | `grafana/otel-lgtm` utilisé en production | pas de haute disponibilité, stockage local au conteneur | réservé au poste de développement et aux démos ; en production, Tempo, Loki et Mimir déployés séparément ou une offre managée |
 
 ## Questions d'architecte
 
 1. **Quelle différence entre OpenTelemetry et Jaeger, Tempo ou Prometheus ?** OTel instrumente et transporte ; Jaeger, Tempo et Prometheus stockent et affichent. OTel rend le backend interchangeable.
-2. **Que donne l'instrumentation automatique, et que faut-il écrire à la main ?** L'agent couvre HTTP, Kafka, JDBC, logs et métriques techniques ; le métier (étapes, décisions, issues, écarts de prix) s'écrit avec l'API, en quelques lignes.
+2. **Que donne l'instrumentation automatique, et que faut-il écrire à la main ?** L'agent couvre HTTP, Kafka, les accès base, les logs et les métriques techniques ; le métier (étapes, décisions, issues, écarts de prix) s'ajoute avec l'API, en quelques éléments choisis.
 3. **Comment suivre une requête à travers Kafka ?** Le producer injecte `traceparent` dans les headers du record, le consumer l'extrait : span enfant pour un message unitaire, span link pour un batch.
 4. **Head ou tail sampling ?** Tail pour garder toutes les erreurs et les traces lentes, au prix d'une gateway avec load balancing par `trace_id` ; head pour réduire le volume en amont.
 5. **Pourquoi un Collector plutôt qu'un export direct ?** Découplage du backend, masquage centralisé, sampling, routage par tenant, résilience (batch, retry, mémoire tampon), changement de politique sans redéployer les applications.
 6. **Combien de spans pour une requête ?** Pas de nombre officiel : un span par entrée, par appel sortant (un par tentative) et par étape métier qui peut être lente ou échouer seule ; le contexte en attributs, les jalons en événements. Au-delà d'une vingtaine de spans pour une requête simple, on relit.
-7. **Comment éviter que l'observabilité devienne une fuite de données ?** Règles de nommage des attributs, relecture des attributs par défaut, masquage dans la gateway, baggage minimal, rétention courte des traces, audit des écritures hors de la télémétrie.
+7. **Qui décide des noms ?** `service.name` et les attributs métier sont des contrats : une convention par domaine, un propriétaire par espace de noms, un registre et une revue. Sinon les recherches et le masquage ratent des clés.
+8. **Comment éviter que l'observabilité devienne une fuite de données ?** Règles de nommage des attributs, relecture des attributs par défaut, masquage dans la gateway, baggage minimal, rétention courte des traces, audit des écritures hors de la télémétrie.
 
 ## Voir aussi
 

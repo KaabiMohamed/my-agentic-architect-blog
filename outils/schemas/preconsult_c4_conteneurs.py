@@ -29,7 +29,7 @@ d.edge("g-gw", "graphe", "gateway", exit=(0.5, 1), entry=(0.5, 0))
 d.edge("gw-llm", "gateway", "llm", exit=(1, 0.5), entry=(0, 0.5))
 d.edge("p-r", "postgres", "relais", exit=(0, 0.5), entry=(1, 0.5))
 d.edge("r-c", "relais", "cabinet", "notifie", exit=(0, 0.5), entry=(1, 0.5), offset=(0, -14))
-d.edge("c-p", "console", "postgres", exit=(0.5, 0), entry=(0.5, 1))
+d.edge("c-a", "console", "app", "API", exit=(1, 0.5), entry=(1, 0.8), points=[(582, 605), (582, 322)], at=0.1, offset=(22, 0))
 d.edge("m-c", "medecin", "console", exit=(1, 0.5), entry=(0, 0.5))
 
 d.text("note", 40, 705, 1060, 30,

@@ -82,92 +82,39 @@ La rétrogradation suit le même chemin à l'envers, et doit être aussi simple 
 
 ### La policy-as-code sur les tool calls
 
-Le PEP construit une entrée (qui, au nom de qui, quel tenant, quel outil, quels arguments) et interroge le PDP. Exemple en Rego (OPA), syntaxe OPA 1.0 :
+Le PEP construit une entrée (qui, au nom de qui, quel tenant, quel outil, quels arguments) et interroge le PDP. La politique, ici écrite pour OPA (Rego), lit le registre et les limites des tenants comme des données. Ses règles :
 
-```rego
-package agents.toolcall
+| Règle | Effet | Pourquoi |
+| --- | --- | --- |
+| Refus par défaut | aucun tool call n'est permis sans qu'aucune règle de refus ne s'applique ; chaque refus porte une raison lisible | rien ne passe par oubli ; la raison est écrite dans l'audit |
+| Outil inconnu du registre | refus | ce qui n'est pas au registre n'est pas appelable |
+| Outil non autorisé pour cet agent | refus | chaque agent n'a que les outils de sa fiche |
+| Stade insuffisant pour écrire | refus de tout outil qui n'est pas en lecture, sauf aux stades `write_with_approval` et `write_bounded` | les droits d'écriture se gagnent par promotion, pas par configuration |
+| Ressource d'un autre tenant | refus si le tenant de la ressource diffère de celui du sujet | le modèle peut proposer un identifiant de réservation d'un autre client ; le tenant est vérifié sur la ressource, pas seulement sur le sujet |
+| Plafond de montant du tenant dépassé | refus ; un montant ou un plafond absent est aussi refusé | échec fermé : une donnée manquante ne vaut pas autorisation |
+| Approval requise | obligation renvoyée au PEP, en plus de la décision, au stade `write_with_approval` ou au-delà du seuil d'auto-approbation du tenant | la politique dit quoi exiger ; le PEP l'exécute (déclencher CIBA, attendre) |
 
-default allow := false
+Le registre et les limites vivent dans les données de la politique, pas dans son code : les owners changent un plafond sans réécrire la politique.
 
-agent := data.registry.agents[input.agent.id]
-tool := data.registry.tools[input.tool.name]
-tenant := data.tenants[input.subject.tenant_id]
-
-allow if count(deny) == 0
-
-deny contains "outil inconnu" if not tool
-
-deny contains "outil non autorisé pour cet agent" if {
-	not input.tool.name in agent.allowed_tools
-}
-
-deny contains "agent pas encore autorisé à écrire" if {
-	tool.effect != "read"
-	not agent.stage in {"write_with_approval", "write_bounded"}
-}
-
-deny contains "ressource d'un autre tenant" if {
-	input.resource.tenant_id != input.subject.tenant_id
-}
-
-deny contains "plafond de montant du tenant dépassé" if {
-	tool.effect != "read"
-	not input.args.amount <= tenant.limits.max_amount
-}
-
-require_approval if {
-	tool.effect != "read"
-	agent.stage == "write_with_approval"
-}
-
-require_approval if {
-	tool.effect != "read"
-	input.args.amount > tenant.limits.auto_approve_below
-}
-```
-
-Pourquoi ces choix :
-
-| Choix | Pourquoi |
-| --- | --- |
-| `default allow := false` et une liste de `deny` | refus par défaut ; chaque refus a une raison lisible, écrite dans l'audit |
-| plafond écrit `not amount <= max` | si le montant ou le plafond manque, la règle refuse : échec fermé |
-| registre et limites dans `data`, pas dans le code de la politique | les owners changent un plafond sans réécrire la politique |
-| `require_approval` séparé de `allow` | la politique renvoie des obligations ; le PEP les exécute (déclencher CIBA, attendre) |
-| tenant vérifié sur la ressource, pas seulement sur le sujet | le modèle peut proposer un identifiant de réservation d'un autre client |
-
-La politique est versionnée dans Git, testée unitairement (`opa test`), déployée en bundle, et sa version est écrite dans chaque événement d'audit. Le PDP tourne près du PEP (sidecar ou bibliothèque) pour garder la latence d'une décision faible. Cedar est une alternative à Rego, avec un langage plus contraint et analysable.
+La politique est versionnée, testée, et sa version est écrite dans chaque événement d'audit. Le PDP tourne près du PEP (sidecar ou bibliothèque) pour garder la latence d'une décision faible. Cedar est une alternative à Rego, avec un langage plus contraint et analysable.
 
 ### L'audit
 
 Chaque décision et chaque action produit un événement structuré. Il porte des identifiants et des empreintes, pas de contenu brut :
 
-```json
-{
-  "event_id": "01JF8Z6Q2V...",
-  "at": "2026-12-08T10:42:17Z",
-  "tenant_id": "acme",
-  "subject": "u-123",
-  "client_id": "assistant",
-  "actor_chain": ["mcp-voyage"],
-  "agent": { "id": "assistant-voyage", "version": "3.4.0", "prompt_version": "booking@12" },
-  "tool": { "name": "create_booking", "contract_version": "2" },
-  "args_sha256": "9f2c…",
-  "idempotency_key": "b7e1…",
-  "decision": { "result": "allow", "policy_version": "2026.12.03-1", "obligations": ["approval"] },
-  "approval": { "id": "apr-88", "method": "ciba", "approved_by": "u-123", "binding_sha256": "9f2c…" },
-  "outcome": { "status": "CONFIRMED", "record_ref": "PNR:K7Q2LM" },
-  "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736"
-}
-```
-
-| Exigence | Mesure | Pourquoi |
+| Champ ou mesure | Rôle | Pourquoi |
 | --- | --- | --- |
-| Qui, au nom de qui | `subject`, `client_id`, `actor_chain` issus du token (voir [Identité et délégation](./identite-agents-delegation.md)) | l'agent et l'utilisateur sont deux responsabilités différentes |
-| Avec quelle approval | identifiant, méthode, empreinte du payload approuvé | prouver que l'accord portait sur cette opération précise |
-| Selon quelle règle | version de la politique et raisons du refus | rejouer une décision contestée |
+| `event_id`, `at` | identifie et date l'événement | ordonner, dédoublonner, chaîner les événements par hash |
+| `tenant_id` | le tenant concerné | filtrer l'accès à l'audit par tenant, comme les traces |
+| `subject`, `client_id`, `actor_chain` | qui, au nom de qui : issus du token (voir [Identité et délégation](./identite-agents-delegation.md)) | l'agent et l'utilisateur sont deux responsabilités différentes |
+| `agent` : identifiant, version, version de prompt | quel agent, dans quelle configuration | relier un incident à une version d'agent ou de prompt |
+| `tool` : nom, version du contrat | quel outil | interpréter les arguments selon le contrat en vigueur |
+| `args_sha256`, `idempotency_key` | empreinte des arguments, clé de l'intention | prouver ce qui a été demandé sans stocker le contenu ; relier les rappels d'une même intention |
+| `decision` : résultat, version de la politique, obligations, raisons du refus | selon quelle règle | rejouer une décision contestée |
+| `approval` : identifiant, méthode, auteur, empreinte du payload approuvé | avec quelle approval | prouver que l'accord portait sur cette opération précise |
+| `outcome` : statut, référence dans le system of record | ce qui s'est réellement passé | rapprocher l'audit du system of record (un PNR, par exemple) |
+| `trace_id` | corrélation OpenTelemetry | relier l'audit aux traces techniques sans les fusionner |
 | Immuabilité | stockage append-only, objet en WORM (par exemple S3 Object Lock), chaînage par hash | un audit modifiable par l'équipe auditée ne prouve rien |
-| Corrélation | `trace_id` OpenTelemetry | relier l'audit aux traces techniques sans les fusionner |
 | Rétention | durée par catégorie d'événement, décidée avec le juridique | ni « tout, pour toujours », ni « 30 jours par défaut » |
 
 **Audit et RGPD.** Immuabilité et droit à l'effacement se contredisent si l'audit contient des données personnelles. Trois mesures les réconcilient : minimisation (identifiants pseudonymes, empreintes plutôt que contenus), séparation (la table de correspondance pseudonyme → personne vit hors de l'audit, effaçable), et *crypto-shredding* (les champs personnels sont chiffrés avec une clé par personne ; détruire la clé rend les données illisibles sans toucher au log). Les prompts et réponses complets, s'ils sont conservés pour le debug ou les evals, relèvent d'un autre stockage, d'une durée plus courte et d'un accès plus restreint.

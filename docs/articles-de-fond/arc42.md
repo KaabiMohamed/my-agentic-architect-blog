@@ -167,31 +167,7 @@ arc42 est publié en AsciiDoc et en Markdown, et se prête très bien à l'appro
 - les diagrammes sont écrits en texte (Structurizr, PlantUML, Mermaid) ;
 - la publication est automatique : **docToolchain** pour AsciiDoc, ou un générateur de site comme Docusaurus, celui de ce blog.
 
-Une arborescence type :
-
-```text
-docs/architecture/
-├── 01-introduction-et-objectifs.md
-├── 02-contraintes.md
-├── 03-contexte.md
-├── 04-strategie.md
-├── 05-vue-en-blocs.md
-├── 06-vue-execution.md
-├── 07-deploiement.md
-├── 08-concepts/
-│   ├── securite.md
-│   ├── observabilite.md
-│   └── guardrails-agents.md
-├── 09-decisions/
-│   ├── index.md
-│   ├── adr-001-agent-ou-workflow.md
-│   └── adr-002-serveur-mcp-lecture-seule.md
-├── 10-qualite.md
-├── 11-risques.md
-├── 12-glossaire.md
-└── diagrammes/
-    └── workspace.dsl
-```
+Une organisation type dans le dépôt : un fichier par section numérotée, un dossier pour les concepts transverses (sécurité, observabilité, guardrails des agents), un dossier pour les ADR avec un index, et les diagrammes écrits en texte, versionnés avec le reste.
 
 Le projet ne génère plus de fichiers pour Confluence. Il recommande de publier depuis AsciiDoc avec docToolchain, qui sait aussi pousser vers Confluence.
 

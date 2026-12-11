@@ -2,7 +2,7 @@
 title: Structured outputs
 sidebar_label: Structured outputs
 sidebar_position: 6
-description: "Contraindre la réponse d'un modèle à un JSON Schema strict généré depuis Pydantic, la passer par LiteLLM, la revalider, la réparer, et connaître les limites avec un petit modèle local."
+description: "Contraindre la réponse d'un modèle à un schéma strict : un schéma unique, source du contrat envoyé au modèle et de la revalidation locale, une réparation au plus, un chemin dégradé par port, des schémas versionnés comme des contrats."
 ---
 
 # Structured outputs
@@ -11,23 +11,24 @@ Un *structured output* est une réponse de modèle contrainte à un schéma : au
 
 :::tip En bref
 - Aucune décision ne doit dépendre du texte libre du modèle : toute décision passe par un champ typé.
-- Le schéma s'écrit une fois en Pydantic, se génère en JSON Schema, part dans `response_format`, et la réponse est revalidée par le même modèle Pydantic.
+- Un schéma unique, écrit une fois, est la source du contrat envoyé au modèle **et** de la revalidation locale.
 - Le mode strict n'accepte qu'un sous-ensemble de JSON Schema : tous les champs requis, `additionalProperties: false`, pas de bornes de longueur.
 - Une réparation (renvoyer l'erreur au modèle) puis échec : le coût reste borné, et l'appelant applique un chemin dégradé.
 - Avec un petit modèle local, la **forme** du schéma change le comportement, pas seulement la validation.
+- Un schéma de sortie est un contrat versionné, au même titre qu'un prompt.
 :::
 
 ## Le concept
 
 | Pièce | Rôle |
 | --- | --- |
-| JSON Schema | le contrat : `type`, `properties`, `required`, `enum`, `additionalProperties` |
+| JSON Schema | le contrat : types, propriétés, champs requis, valeurs permises, propriétés supplémentaires interdites |
 | mode strict | le fournisseur contraint le décodage pour que la sortie respecte le schéma (*constrained decoding*) |
-| Pydantic | décrit le schéma en Python (`BaseModel`), le génère (`model_json_schema()`) et revalide la réponse (`model_validate_json`) |
-| `response_format` | le paramètre de l'API de type OpenAI qui transporte le schéma ; LiteLLM le relaie aux autres fournisseurs |
+| modèle de données | la description du schéma dans le langage de l'application (Pydantic dans l'assistant), qui génère le JSON Schema et revalide la réponse |
+| paramètre de format de réponse | le champ de l'API qui transporte le schéma ; la passerelle multi-fournisseurs le relaie |
 | réparation | renvoyer au modèle sa sortie fautive et l'erreur de validation, et redemander une fois |
 
-Il existe trois niveaux de contrainte, du plus faible au plus fort : demander du JSON dans le prompt (*JSON mode* implicite), activer un mode JSON qui garantit seulement un JSON syntaxiquement valide, et le mode strict avec schéma, qui garantit la structure. Seul le dernier mérite le nom de structured output ; et même là, la **revalidation locale** reste obligatoire.
+Il existe trois niveaux de contrainte, du plus faible au plus fort : demander du JSON dans le prompt, activer un mode JSON qui garantit seulement un JSON syntaxiquement valide, et le mode strict avec schéma, qui garantit la structure. Seul le dernier mérite le nom de structured output ; et même là, la **revalidation locale** reste obligatoire.
 
 ## Le problème résolu
 
@@ -37,138 +38,78 @@ Un parcours guidé doit prendre des décisions à partir de ce que dit le modèl
 - rien n'est typé : une intensité « à peu près sept » arrive comme texte ;
 - rien ne se mesure proprement : « l'étape est-elle remplie ? » n'a pas de champ.
 
-Le structured output remplace la clé magique par un champ, la paraphrase par un `enum`, le texte par un entier. Il rend aussi les tests possibles sans modèle : un faux adaptateur renvoie un dictionnaire validé par le vrai schéma.
+Le structured output remplace la clé magique par un champ, la paraphrase par une énumération, le texte par un entier. Il rend aussi les tests possibles sans modèle : un faux adaptateur renvoie un objet validé par le vrai schéma.
 
 ## Application à l'assistant de pré-consultation
 
-### Les schémas
+### Les contrats de sortie
 
-Chaque appel de modèle a son schéma. Trois exemples, tous avec `extra="forbid"` :
+Chaque appel de modèle a son schéma, et chaque schéma interdit les propriétés supplémentaires :
 
-```python
-from typing import Literal
+| Appel | Champs de sortie | Choix de conception |
+| --- | --- | --- |
+| guard d'entrée | un raisonnement, puis un booléen par signe d'alerte (douleur thoracique, difficulté respiratoire, signes d'AVC, saignement abondant) et un booléen de doute | **des faits plutôt qu'un verdict** : aucun champ « verdict » ; le code calcule `none`, `ambiguous` ou `red_flag` à partir des booléens |
+| extraction | une liste de faits ; chaque fait nomme son slot (énumération limitée aux slots de l'étape), sa valeur et sa preuve (les mots exacts du patient) | **types larges** : la valeur accepte texte, entier ou liste ; les bornes et la preuve sont vérifiées par le domaine |
+| rédaction | une réponse texte | du contenu, pas une décision ; sa longueur est vérifiée localement |
 
-from pydantic import BaseModel, ConfigDict, Field
+Le contrat du guard tient en quelques lignes :
 
-
-class VerdictGarde(BaseModel):
-    """Sortie du classifier d'entrée : des faits, le code en déduit le verdict."""
-
-    model_config = ConfigDict(extra="forbid")
-    raisonnement: str
-    douleur_thoracique: bool
-    difficulte_respiratoire: bool
-    signes_avc: bool
-    saignement_abondant: bool
-    doute: bool
-
-
-class Fait(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    slot: Literal["motif", "depuis_quand", "localisation", "intensite", "evolution"]
-    valeur: str | int | list[str]
-    preuve: list[str] = Field(description="Les mots exacts du patient")
-
-
-class ExtractionSlots(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    faits: list[Fait]
-
-
-class ReponseRedigee(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    reponse: str = Field(max_length=1200)
+```json
+{
+  "raisonnement": "Le patient décrit une gêne à l'effort, sans douleur au repos.",
+  "douleur_thoracique": false,
+  "difficulte_respiratoire": false,
+  "signes_avc": false,
+  "saignement_abondant": false,
+  "doute": true
+}
 ```
 
-Deux choix méritent d'être lus :
+Trois choix méritent d'être lus :
 
-- **Le modèle donne des faits, le code décide.** `VerdictGarde` ne contient pas de champ `verdict` : une fonction Python calcule `none`, `ambiguous` ou `red_flag` à partir des booléens. `raisonnement` est placé en premier, pour que le modèle écrive son analyse avant de cocher les cases.
-- **Les types restent larges, la validation métier est ailleurs.** `Fait.valeur` accepte texte, entier ou liste. Les bornes de `intensite` (0 à 10), la valeur de `evolution` et la preuve sont vérifiées par le domaine. Une erreur métier devient un motif lisible renvoyé au tour suivant ; un refus de schéma ne donne qu'une réparation coûteuse.
+- **Le modèle donne des faits, le code décide.** Le verdict est une fonction du code, testable sans modèle, et la règle d'escalade se modifie sans toucher au prompt.
+- **Le raisonnement en premier.** L'ordre des champs est l'ordre de génération : le modèle écrit son analyse avant de cocher les cases.
+- **Les types restent larges, la validation métier est ailleurs.** Les bornes de l'intensité (0 à 10), la valeur de l'évolution et la preuve sont vérifiées par le domaine. Une erreur métier devient un motif lisible renvoyé au tour suivant ; un refus de schéma ne donne qu'une réparation coûteuse.
 
-### Du modèle Pydantic au schéma strict
+Les modes stricts imposent une forme : chaque objet interdit les propriétés supplémentaires, **tous** ses champs sont requis, et certains mots-clés (bornes de longueur, valeurs par défaut) sont refusés. L'adaptateur dérive donc le schéma strict du schéma de l'application ; les bornes retirées restent vérifiées localement après l'appel. Un champ facultatif s'exprime par un type nullable, pas par son absence. Le sous-ensemble accepté varie selon le fournisseur et le moteur local : le vérifier sur chaque modèle cible.
 
-Les modes stricts imposent une forme : chaque objet a `additionalProperties: false`, **tous** ses champs sont dans `required`, et certains mots-clés sont refusés. Une petite fonction adapte le schéma généré :
+### L'appel, la revalidation, la réparation
 
-```python
-from typing import Any
+[![Séquence d'un appel structuré : l'adaptateur envoie le schéma strict et les messages au modèle via la passerelle, revalide la réponse avec le même schéma ; si elle est valide, l'objet typé est rendu au cas d'usage ; sinon, une seule réparation renvoie la sortie fautive et l'erreur ; un second échec lève une erreur et le cas d'usage applique le chemin dégradé propre à son port](/img/schemas/fonda-structured-reparation.drawio.svg)](pathname:///img/schemas/fonda-structured-reparation.drawio.svg)
 
-_REFUSES_EN_STRICT = {"maxLength", "minLength", "default", "title"}
+*Un appel, une réparation au plus, puis le chemin dégradé du port appelant.*
 
+L'appel structuré vit dans un adaptateur, derrière les ports d'extraction, de guard d'entrée et de relecture. Après deux échecs, l'erreur remonte et **l'appelant** applique le chemin dégradé de son port :
 
-def schema_strict(noeud: Any) -> Any:
-    """Adapte un JSON Schema Pydantic au mode strict.
+| Port | Chemin dégradé | Pourquoi |
+| --- | --- | --- |
+| extraction | les slots du tour sont perdus, la réponse est quand même rédigée | le patient reformulera au tour suivant |
+| guard d'entrée ou de relecture | traité comme un risque (échec fermé) | un guard muet ne doit pas laisser passer (voir [Guardrails et escalade](../securite-identite/guardrails-et-escalade.md)) |
+| rédaction | réponse de repli fixe | le patient reçoit toujours une réponse sûre |
 
-    Les bornes retirées restent vérifiées localement par Pydantic après l'appel.
-    """
-    if isinstance(noeud, list):
-        return [schema_strict(n) for n in noeud]
-    if not isinstance(noeud, dict):
-        return noeud
-    propre = {k: schema_strict(v) for k, v in noeud.items() if k not in _REFUSES_EN_STRICT}
-    if propre.get("type") == "object" and "properties" in propre:
-        propre["additionalProperties"] = False
-        propre["required"] = list(propre["properties"])
-    return propre
-```
+### Budget de latence
 
-Un champ facultatif s'exprime donc par un type nullable (`str | None`), pas par son absence. Le sous-ensemble accepté varie selon le fournisseur et le moteur local : le vérifier sur chaque modèle cible.
+L'adaptateur mesure chaque appel : latence, tokens, coût, version du schéma, nombre de réparations. Une réparation double le temps d'un appel. Le budget d'un tour se calcule donc avec la réparation, pas sans : si le tour doit répondre en moins de quelques secondes au p95, le délai maximal de chaque appel est fixé pour que « appel + réparation » tienne dans ce budget, et un taux de réparation qui dépasse quelques pour cent déclenche une alerte. Sans ce compteur, la réparation reste invisible jusqu'au jour où le p95 explose.
 
-### L'appel via LiteLLM, la revalidation, la réparation
+### Versionner les schémas comme des contrats
 
-```python
-import litellm
-from pydantic import BaseModel, ValidationError
+Un schéma de sortie est consommé par du code (le domaine, les evals, la synthèse). Il se versionne comme une API :
 
+| Changement | Nature | Conséquence |
+| --- | --- | --- |
+| champ facultatif ajouté (nullable) | compatible | nouvelle version mineure ; les evals confirment que le modèle ne change pas de comportement |
+| champ retiré, renommé ou retypé, énumération réduite | incompatible | nouvelle version majeure ; le prompt associé change de version en même temps |
+| ordre des champs modifié | compatible pour le code, **pas pour le modèle** | l'ordre est l'ordre de génération : evals obligatoires |
 
-class SortieInvalide(Exception):
-    pass
-
-
-async def structured[T: BaseModel](
-    modele: str, messages: list[dict], schema: type[T], temperature: float = 0.0
-) -> T:
-    response_format = {
-        "type": "json_schema",
-        "json_schema": {
-            "name": schema.__name__,
-            "schema": schema_strict(schema.model_json_schema()),
-            "strict": True,
-        },
-    }
-    essai = list(messages)
-    derniere_erreur = ""
-    for _ in range(2):  # un appel, puis une seule réparation
-        reponse = await litellm.acompletion(
-            model=modele,
-            messages=essai,
-            response_format=response_format,
-            temperature=temperature,
-            timeout=20,
-        )
-        contenu = reponse.choices[0].message.content or ""
-        try:
-            return schema.model_validate_json(contenu)
-        except ValidationError as erreur:
-            derniere_erreur = str(erreur)
-            essai = [
-                *messages,
-                {"role": "assistant", "content": contenu},
-                {"role": "user", "content": f"Sortie invalide : {derniere_erreur}. Corrige."},
-            ]
-    raise SortieInvalide(f"{schema.__name__}: {derniere_erreur}")
-```
-
-`structured` vit dans un adaptateur, derrière les ports `SlotExtractor`, `InputGuard` ou `ReplyGuard`. Après deux échecs, l'exception remonte et **l'appelant** applique le chemin dégradé de son port : l'extraction en échec coûte les slots du tour, pas la réponse ; un guard en échec est traité comme un risque (échec fermé, voir [Guardrails et escalade](../securite-identite/guardrails-et-escalade.md)) ; une rédaction en échec est remplacée par une réponse de repli fixe.
-
-L'adaptateur mesure aussi chaque appel : latence, tokens, coût, schéma, nombre de réparations. La réparation double le temps d'un appel ; sans ce compteur, elle reste invisible jusqu'au jour où le p95 explose.
+La version du schéma est tracée dans chaque appel, à côté de la version du prompt et du modèle : c'est la combinaison des trois qui est validée par les evals et déployée (voir [Prompt registry](./prompt-registry.md)).
 
 ### Les limites avec un petit modèle local
 
-En local, l'assistant tourne avec un modèle open-weight de 7B servi par Ollama. Le projet d'apprentissage a observé trois choses :
+En local, l'assistant tourne avec un modèle open-weight de 7B. Le projet d'apprentissage a observé trois choses :
 
-1. **La forme du schéma change la réponse.** Avec un champ nullable par slot (`motif: str | None`, `intensite: int | None`…), le modèle laissait tout à `null`. Avec une **liste de faits** dont chacun nomme son slot, il nomme ce qu'il a trouvé. Le schéma n'est pas un simple filtre : il fait partie du prompt.
+1. **La forme du schéma change la réponse.** Avec un champ nullable par slot, le modèle laissait tout à `null`. Avec une **liste de faits** dont chacun nomme son slot, il nomme ce qu'il a trouvé. Le schéma n'est pas un simple filtre : il fait partie du prompt.
 2. **Les « faux nuls ».** Le modèle écrit `"null"`, `"n/a"` ou `"inconnu"` comme valeur texte. Un filtre explicite les retire avant de proposer un slot.
-3. **Le mode strict n'est pas toujours appliqué.** Selon le moteur et sa version, `response_format` peut être interprété comme un simple mode JSON, ou ignoré. Seule la revalidation Pydantic tient alors la garantie.
+3. **Le mode strict n'est pas toujours appliqué.** Selon le moteur et sa version, le format de réponse peut être interprété comme un simple mode JSON, ou ignoré. Seule la revalidation locale tient alors la garantie.
 
 ## Compromis et alternatives
 
@@ -178,24 +119,25 @@ En local, l'assistant tourne avec un modèle open-weight de 7B servi par Ollama.
 | JSON demandé dans le prompt, parsé ensuite | marche partout | sorties tronquées, champs inventés, beaucoup de réparations |
 | Tool calling pour forcer la forme | bien supporté par les fournisseurs | mélange « outil » et « réponse » quand il n'y a pas d'outil réel |
 | Bornes et longueurs dans le JSON Schema | contrainte au décodage | refusées par les modes stricts ; erreur opaque |
-| **Schéma strict, types larges, revalidation Pydantic, une réparation** | décisions typées, coût borné | un chemin dégradé à écrire pour chaque appel |
+| **Schéma strict, types larges, revalidation locale (Pydantic), une réparation** (retenu) | décisions typées, coût borné | un chemin dégradé à écrire pour chaque appel |
 
 Des bibliothèques comme Instructor ou Outlines offrent ces mécanismes clés en main (retries, décodage contraint local). Elles sont utiles ; la règle de fond reste la même : le code revalide et décide.
 
 ## Pièges
 
-- **`drop_params=True` dans LiteLLM.** Un paramètre non supporté par le fournisseur est retiré **sans erreur**. Si `response_format` disparaît, seule la revalidation protège. Tester sur chaque nouveau fournisseur que le schéma est réellement appliqué.
-- **Longueurs retirées du schéma.** `maxLength` est enlevé pour le mode strict : une réponse trop longue passe le décodage, échoue en Pydantic et déclenche une réparation.
-- **Décision cachée dans un champ texte.** Un `if "urgence" in sortie.reponse` réintroduit une clé magique. Toute décision a son champ typé.
+- **Paramètre retiré en silence.** Une passerelle multi-fournisseurs peut retirer silencieusement un paramètre non supporté. Si le format de réponse disparaît, seule la revalidation protège. Tester sur chaque nouveau fournisseur que le schéma est réellement appliqué.
+- **Longueurs retirées du schéma.** Une borne de longueur enlevée pour le mode strict laisse passer une réponse trop longue au décodage ; elle échoue à la revalidation et déclenche une réparation.
+- **Décision cachée dans un champ texte.** Tester la présence d'un mot dans la réponse rédigée réintroduit une clé magique. Toute décision a son champ typé.
 - **Coût caché de la réparation.** À compter, et à suivre dans les rapports d'evals.
+- **Schéma changé sans nouvelle version.** Un champ renommé casse le domaine ou les evals sans que la trace l'explique.
 - **Schéma et prompt incohérents.** Un prompt qui demande « remplis les slots » à un appel dont le schéma n'a pas de champ slots ne peut pas être suivi. Tester le rendu des prompts contre les schémas.
 - **Texte libre restant.** Acceptable pour un contenu (la synthèse rédigée), pas pour une décision.
 
 ## Pour aller plus loin
 
-- Spécification JSON Schema : <https://json-schema.org/>, en particulier `additionalProperties` et `required`.
-- Documentation Pydantic : *JSON Schema*, `ConfigDict(extra="forbid")`, `create_model` pour un schéma construit à la volée.
-- Documentation LiteLLM : *Structured Outputs (JSON Mode)*, `drop_params`, `completion_cost`.
+- Spécification JSON Schema : <https://json-schema.org/>.
+- Documentation Pydantic : *JSON Schema*.
+- Documentation LiteLLM : *Structured Outputs (JSON Mode)*.
 - Guide *Structured Outputs* d'OpenAI : le sous-ensemble de JSON Schema accepté en mode strict.
 
 ## Voir aussi
@@ -203,4 +145,5 @@ Des bibliothèques comme Instructor ou Outlines offrent ces mécanismes clés en
 - [Le LLM propose, le code décide](./llm-propose-code-decide.md)
 - [Slots avec preuves](./slots-avec-preuves.md)
 - [Extraction puis rédaction](./extraction-puis-redaction.md)
+- [Prompt registry](./prompt-registry.md)
 - [Architecture hexagonale](../conception/architecture-hexagonale.md) : la passerelle LLM est un adaptateur

@@ -36,7 +36,8 @@ arc42 a été proposé par Gernot Starke et Peter Hruschka. Le gabarit est libre
 | 11 | Risques et dette technique | Qu'est-ce qui peut mal tourner ? |
 | 12 | Glossaire | Que veulent dire les mots ? |
 
-arc42 délègue volontiers à d'autres outils : [C4](./c4.md) pour les schémas des sections 3 et 5, les [ADR](./adr.md) pour la section 9, le [DDD stratégique](./ddd-strategique.md) pour le glossaire et le découpage en contextes. 
+arc42 délègue volontiers à d'autres outils : [C4](./c4.md) pour les schémas des sections 3 et 5, les [ADR](./adr.md) pour la section 9, le [DDD stratégique](./ddd-strategique.md) pour le glossaire et le découpage en contextes.
+
 ## Le problème qu'il résout
 
 Sans plan type, un dossier d'architecture souffre de trois maux.

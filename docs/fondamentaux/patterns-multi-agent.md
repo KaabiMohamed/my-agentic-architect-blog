@@ -204,7 +204,7 @@ Les frameworks proposent ces patterns clés en main (LangGraph, OpenAI Agents SD
 - [Agent ou workflow](./agent-ou-workflow.md) : où vit le plan, et commencer simple
 - [Sessions et subagents](./sessions-et-subagents.md) : subagents, provenance et canal entre agents
 - [Context engineering et RAG](./rag-context-engineering.md) : séparer les contextes, ce que chaque agent voit
-- [State graphs avec LangGraph](./state-graphs-langgraph.md) : l'état partagé et les subgraphs
+- [State graphs](./state-graphs-langgraph.md) : l'état partagé et les subgraphs
 - [Le LLM propose, le code décide](./llm-propose-code-decide.md)
 - [A2A](../protocoles/a2a.md) : déléguer à l'agent d'une autre organisation
 - [Booking saga](../cas-usage-voyage/booking-saga.md) : le workflow d'écriture

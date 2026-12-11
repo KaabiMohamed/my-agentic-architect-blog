@@ -65,7 +65,7 @@ Les vues C4 de l'assistant de pré-consultation, le graphe d'un tour, le découp
 | `write_reply` | Modèle | Rédige la réponse à partir de la décision du code (étape, slots manquants). |
 | `reply_guard` | Modèle et règles | Refuse diagnostic, traitement, posologie, promesse ; sinon réponse de repli fixe. |
 
-L'état du graphe est typé ; le checkpointer PostgreSQL garde un thread par pré-consultation. Voir [State graphs et LangGraph](../fondamentaux/state-graphs-langgraph.md).
+L'état du graphe est typé ; le checkpointer PostgreSQL garde un thread par pré-consultation. Voir [State graphs](../fondamentaux/state-graphs-langgraph.md).
 
 ## Ports et adaptateurs
 
@@ -74,7 +74,7 @@ Le découpage suit l'[architecture hexagonale](../conception/architecture-hexago
 | Port | Rôle | Adaptateur de production | Adaptateur de test |
 | --- | --- | --- | --- |
 | `InputGuard` | Classer un message : `none`, `ambiguous`, `red_flag` | Classifier via le model gateway | Faux à verdicts scriptés, faux en panne |
-| `SlotExtractor` | Proposer des slots avec citations | Modèle, JSON Schema strict généré depuis Pydantic | Faux à réponses scriptées |
+| `SlotExtractor` | Proposer des slots avec citations | Modèle, schéma strict versionné avec le code | Faux à réponses scriptées |
 | `TurnAgent` | Rédiger la réponse du tour | Modèle via le model gateway | Faux qui renvoie un texte fixe |
 | `ReplyGuard` | Vérifier une réponse avant envoi | Règles et modèle | Faux à verdicts scriptés |
 | `SummaryWriter` | Rédiger la synthèse pour le médecin | Modèle via le model gateway | Faux déterministe |
@@ -125,7 +125,7 @@ Les ADR propres à ce cas d'usage. Le format est décrit dans la fiche [ADR](../
 
 ## Prompts
 
-Les prompts sont rangés dans un [prompt registry](../fondamentaux/prompt-registry.md) : templates Jinja2 en mode strict (une variable manquante lève une erreur au lieu de produire un texte vide), composés en couches (persona commune, règles, preuves, étape), versionnés. Le texte du patient n'est **jamais** interpolé dans un template : il passe en messages, ce qui limite la surface de prompt injection.
+Les prompts sont rangés dans un [prompt registry](../fondamentaux/prompt-registry.md), composés en couches (persona commune, règles, preuves, étape) et versionnés. Deux décisions : un prompt incomplet échoue au lieu de partir vide, et le texte du patient n'est **jamais** interpolé dans un template : il passe en messages, ce qui limite la surface de prompt injection.
 
 ## Voir aussi
 

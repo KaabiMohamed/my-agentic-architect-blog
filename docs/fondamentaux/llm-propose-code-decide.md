@@ -10,9 +10,9 @@ description: "Un principe de conception d'agents guidés : le modèle produit de
 Le modèle de langage produit des **propositions** (des valeurs extraites, une réponse rédigée, un signal) ; du code déterministe **décide** de ce qui en est retenu et de l'étape suivante. Le modèle ne choisit jamais le chemin.
 
 :::tip En bref
-- Le code possède le parcours : les étapes, leur ordre et la règle qui en termine une sont écrits en Python, pas dans un prompt.
+- Le code possède le parcours : les étapes, leur ordre et la règle qui en termine une sont dans le code ou la configuration, pas dans un prompt.
 - Le port du modèle renvoie une proposition, sans aucun champ « étape terminée ».
-- `validate_slots` accepte ou refuse chaque proposition selon les invariants du domaine, puis applique la règle de complétion.
+- Le domaine accepte ou refuse chaque proposition selon ses invariants, puis applique la règle de complétion.
 - Les textes sensibles (escalade, transitions, repli) sont fixes et écrits par le code.
 - Le prix : moins de souplesse conversationnelle, des prompts qui ne peuvent plus être des scripts, et parfois des appels en plus.
 :::
@@ -45,65 +45,23 @@ Avec le principe, chaque transition a une cause lisible dans le code (« tous le
 
 ### La frontière : des ports en termes du domaine
 
-Le domaine ne connaît pas le LLM ; l'application le voit par des ports ; seuls les adaptateurs l'appellent (voir [Architecture hexagonale](../conception/architecture-hexagonale.md)). Le port `SlotExtractor` renvoie des propositions, rien de plus :
+Le domaine ne connaît pas le LLM ; l'application le voit par des ports ; seuls les adaptateurs l'appellent (voir [Architecture hexagonale](../conception/architecture-hexagonale.md)). Le port d'extraction reçoit l'étape et les messages du patient, et renvoie des propositions, rien de plus :
 
-```python
-from dataclasses import dataclass
-from typing import Protocol
+| Champ du contrat | Rôle | Ce qui est absent exprès |
+| --- | --- | --- |
+| nom du slot | désigne l'information proposée, parmi les slots de l'étape | aucun champ « étape terminée » |
+| valeur | texte, entier ou liste, typée largement | aucun champ « étape suivante » |
+| citations | les mots exacts du patient qui soutiennent la valeur | aucun niveau de confiance que le code serait tenté de croire |
 
+La fin d'étape n'est pas une sortie du modèle ; ce n'est même pas une information que le modèle pourrait donner.
 
-@dataclass(frozen=True)
-class PropositionSlot:
-    nom: str
-    valeur: str | int | list[str]
-    citations: tuple[str, ...]
+### Le domaine dispose
 
+[![Séquence de l'application d'un tour : le nœud apply_turn appelle le cas d'usage, qui charge l'agrégat PreConsultation ; l'agrégat vérifie son statut et refuse toute progression s'il n'est pas en cours ; il valide chaque proposition (type, bornes, liste fermée, preuve), enregistre les slots acceptés, applique la règle de complétion ; si aucun slot obligatoire ne manque, il termine l'étape, émet step.completed et passe à l'étape suivante ; il renvoie acceptations, refus motivés et fin d'étape](/img/schemas/fonda-appliquer-tour.drawio.svg)](pathname:///img/schemas/fonda-appliquer-tour.drawio.svg)
 
-class SlotExtractor(Protocol):
-    async def extraire(
-        self, etape: int, messages_patient: list[str]
-    ) -> tuple[PropositionSlot, ...]: ...
-```
+*Appliquer un tour : le statut d'abord, puis la validation, puis la règle de complétion ; seul l'agrégat émet `step.completed`.*
 
-Il n'y a **aucun champ** « étape terminée » ni « étape suivante ». La fin d'étape n'est pas une sortie du modèle ; ce n'est même pas une information que le modèle pourrait donner.
-
-### `validate_slots` : le domaine dispose
-
-Le nœud `apply_turn` du graphe appelle le cas d'usage, qui charge l'agrégat `PreConsultation` et lui passe les propositions :
-
-```python
-from dataclasses import dataclass, field
-
-
-@dataclass
-class ResultatTour:
-    acceptes: dict[str, object] = field(default_factory=dict)
-    refus: dict[str, str] = field(default_factory=dict)
-    etape_terminee: bool = False
-
-
-class PreConsultation:
-    # ... identité, statut, version, slots par étape (voir DDD tactique)
-
-    def appliquer_tour(
-        self, propositions: tuple[PropositionSlot, ...], messages_patient: list[str]
-    ) -> ResultatTour:
-        if self.statut != "en_cours":
-            raise ProgressionInterdite(self.statut)  # suspendue_red_flag, terminee, expiree
-        resultat = validate_slots(self.etape_courante, propositions, messages_patient)
-        self.slots[self.etape_courante.numero].update(resultat.acceptes)
-        if not slots_manquants(self.etape_courante, self.slots[self.etape_courante.numero]):
-            resultat.etape_terminee = True
-            self._terminer_etape()  # émet step.completed, passe à l'étape suivante
-        return resultat
-
-
-def slots_manquants(etape: "Etape", acceptes: dict[str, object]) -> list[str]:
-    """Règle de complétion, fonction pure : les slots obligatoires sans valeur acceptée."""
-    return [s.nom for s in etape.slots if s.obligatoire and s.nom not in acceptes]
-```
-
-`validate_slots` vérifie, pour chaque proposition, le type, les bornes (`intensite` entre 0 et 10), la liste fermée (`evolution` parmi `stable`, `aggravation`, `amelioration`) et la **preuve** (voir [Slots avec preuves](./slots-avec-preuves.md)). Elle renvoie des acceptations et des refus motivés. Les refus ne sont pas des erreurs : ils reviennent au modèle au tour suivant (« `intensite` refusée : le patient n'a jamais dit 8 »), pour qu'il redemande.
+La validation vérifie, pour chaque proposition, le type, les bornes (`intensite` entre 0 et 10), la liste fermée (`evolution` parmi `stable`, `aggravation`, `amelioration`) et la **preuve** (voir [Slots avec preuves](./slots-avec-preuves.md)). Elle renvoie des acceptations et des refus motivés. Les refus ne sont pas des erreurs : ils reviennent au modèle au tour suivant (« `intensite` refusée : le patient n'a jamais dit 8 »), pour qu'il redemande. La règle de complétion est une fonction pure : les slots obligatoires de l'étape sans valeur acceptée.
 
 Le statut `suspendue_red_flag` est un invariant : aucune progression tant qu'un humain n'a pas levé le red flag, quoi que propose le modèle.
 
@@ -111,32 +69,37 @@ Le statut `suspendue_red_flag` est un invariant : aucune progression tant qu'un 
 
 | Décision | Qui | Où |
 | --- | --- | --- |
-| Un slot est retenu | le domaine, sur preuve | `validate_slots` |
-| L'étape est terminée | le domaine, règle de complétion | `slots_manquants` |
-| L'étape suivante et sa question d'entrée | le parcours, écrit dans le code ou la configuration | `_terminer_etape` |
-| Un red flag interrompt le parcours | les guards, puis le code | nœuds `input_guard`, `escalate` |
-| Le texte affiché en cas de red flag | le code, texte fixe | constante, jamais générée |
-| La réponse au patient | le modèle rédige, l'output guard filtre | `write_reply`, `reply_guard` |
+| Un slot est retenu | le domaine, sur preuve | agrégat `PreConsultation` |
+| L'étape est terminée | le domaine, règle de complétion | agrégat `PreConsultation` |
+| L'étape suivante et sa question d'entrée | le parcours, défini dans le code ou la configuration | définition du parcours, lue par l'agrégat |
+| Un red flag interrompt le parcours | les guards, puis le code | graphe du tour (guard d'entrée, escalade) |
+| Le texte affiché en cas de red flag | le code, texte fixe | définition du parcours, jamais générée |
+| La réponse au patient | le modèle rédige, l'output guard filtre | adaptateur de rédaction, guard de relecture |
 | La validation du récapitulatif | le patient, citation de son accord | slot `confirmation` |
+
+### Où vit la définition du parcours
+
+Les étapes, leurs slots, leur mode de preuve, leurs questions d'entrée et les textes fixes forment la **définition du parcours**. C'est un contenu métier, relu par des médecins. Deux options :
+
+| Option | Pour | Contre | Quand |
+| --- | --- | --- | --- |
+| dans le code du domaine | typé, testé avec le reste, une seule revue | chaque changement de libellé passe par un développeur et un déploiement | parcours stable, peu de variantes |
+| configuration versionnée, relue par le métier | le référent médical relit un fichier lisible ; variantes par spécialité sans code | une validation de schéma et des tests de cohérence à écrire ; une version à tracer dans chaque pré-consultation | plusieurs parcours, changements fréquents des libellés |
+
+Dans les deux cas, la définition est versionnée, une pré-consultation garde la version avec laquelle elle a commencé, et un changement passe par les evals avant le déploiement.
 
 ### La transition est écrite par le code
 
 Quand une étape se termine pendant un tour, la réponse que le modèle a rédigée est périmée : elle a été écrite avant la décision du domaine et pose souvent encore la question de l'étape précédente. Le code la remplace :
 
-```python
-QUESTIONS_ENTREE = {
-    2: "Merci. Parlons de ce que vous ressentez : où se situe la gêne ?",
-    3: "Prenez-vous des traitements en ce moment, et avez-vous des allergies ?",
-    4: "Avez-vous des antécédents médicaux ou chirurgicaux à signaler ?",
-    5: "Voici le récapitulatif de vos réponses. Est-il exact ?",
-}
+| Étape qui commence | Question d'entrée fixe |
+| --- | --- |
+| 2. Symptômes | « Merci. Parlons de ce que vous ressentez : où se situe la gêne ? » |
+| 3. Traitements et allergies | « Prenez-vous des traitements en ce moment, et avez-vous des allergies ? » |
+| 4. Antécédents | « Avez-vous des antécédents médicaux ou chirurgicaux à signaler ? » |
+| 5. Récapitulatif | « Voici le récapitulatif de vos réponses. Est-il exact ? » |
 
-
-def reponse_du_tour(resultat: ResultatTour, etape_suivante: int, redigee: str) -> str:
-    if resultat.etape_terminee:
-        return QUESTIONS_ENTREE[etape_suivante]  # la réponse du modèle est jetée
-    return redigee
-```
+Si l'étape s'est terminée pendant le tour, la réponse du modèle est jetée et la question d'entrée de l'étape suivante est envoyée à sa place.
 
 Variante plus souple : une rédaction **après** la décision, à qui l'on dit « l'étape 2 commence, pose sa question ». Elle reste une proposition, relue par l'output guard ; le choix de l'étape, lui, est déjà fait.
 
@@ -151,7 +114,7 @@ Si le modèle tombe, le code décide encore. L'extraction en échec : le tour co
 | Agent ouvert avec outils | conversation souple, peu de code | non auditable ; complétude du recueil non garantie |
 | Le modèle écrit `complete`, le code vérifie | une seule source d'information | le modèle et le code divergent ; deux vérités à réconcilier |
 | Règles métier dans les nœuds du graphe | lisible sur le dessin | testable seulement à travers le graphe |
-| **Règles dans l'agrégat, graphe qui orchestre** | règles testées sans LLM ni LangGraph | le dessin du graphe ne montre plus la logique d'étape |
+| **Règles dans l'agrégat, graphe qui orchestre** (retenu) | règles testées sans modèle ni moteur de graphe | le dessin du graphe ne montre plus la logique d'étape |
 
 Le prix du principe :
 
@@ -162,7 +125,7 @@ Le prix du principe :
 ## Pièges
 
 - **Réutiliser la réponse du modèle après une transition.** Elle répond à l'étape précédente : le code la remplace.
-- **Laisser une décision se glisser dans le texte.** Un `if "merci" in reponse` réintroduit une clé magique ; toute décision passe par un champ typé (voir [Structured outputs](./structured-outputs.md)).
+- **Laisser une décision se glisser dans le texte.** Tester la présence d'un mot dans la réponse rédigée réintroduit une clé magique ; toute décision passe par un champ typé (voir [Structured outputs](./structured-outputs.md)).
 - **Un domaine qui « croit » le modèle.** Une valeur bien formée n'est pas une valeur dite par le patient : c'est l'objet des preuves.
 - **Faire confiance à un signal du modèle seul.** Un signal de risque émis par l'appel de rédaction déclenche une vérification ; il n'ouvre ni ne ferme rien à lui seul.
 - **Un chemin dégradé oublié.** Chaque port doit avoir sa réponse en cas de panne, écrite par le code.
@@ -176,7 +139,7 @@ Le prix du principe :
 
 ## Voir aussi
 
-- [State graphs avec LangGraph](./state-graphs-langgraph.md)
+- [State graphs](./state-graphs-langgraph.md)
 - [Slots avec preuves](./slots-avec-preuves.md)
 - [DDD tactique](../conception/ddd-tactique.md) : l'agrégat `PreConsultation` et ses invariants
 - [Tests d'acceptance](../conception/tests-acceptance.md)

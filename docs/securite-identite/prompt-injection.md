@@ -151,21 +151,21 @@ L'assistant de voyage cumule les trois branches : il lit le dossier du voyageur,
 
 ### Un outil sans capacité d'exfiltration
 
+Le schéma d'entrée, sans sa description :
+
 ```json
 {
   "name": "send_itinerary",
-  "description": "Envoie au voyageur, à son adresse email vérifiée, l'itinéraire du voyage indiqué. Le contenu de l'email est généré par la plateforme. Ne permet pas de choisir un destinataire ni d'ajouter du texte.",
-  "inputSchema": {
-    "type": "object",
+  "inputSchema": { "type": "object", "additionalProperties": false,
     "properties": {
       "tripId": { "type": "string", "pattern": "^TRP-[A-Z0-9]{8}$" },
       "format": { "type": "string", "enum": ["pdf", "ics"] }
-    },
-    "required": ["tripId", "format"],
-    "additionalProperties": false
+    }
   }
 }
 ```
+
+Ce qui compte est ce qui manque : aucun destinataire, aucun champ de texte libre, et `additionalProperties: false` interdit d'en glisser un. Le `tripId` est contraint par un motif, le format par une `enum`. La description annonce au modèle que le contenu de l'email est généré par la plateforme et envoyé à l'adresse vérifiée du voyageur.
 
 Le serveur vérifie que le `tripId` appartient au voyageur du token, puis envoie à l'adresse du profil. Un modèle détourné peut, au pire, envoyer au voyageur son propre itinéraire.
 

@@ -92,16 +92,16 @@ Le dernier invariant correspond à la vérification de *liveness* de l'article d
 
 ## Pièges et points d'attention
 
-### Pièges Java qui cassent le replay
+### Sources de non-déterminisme cachées
 
-Les pièges que liste Joshi valent aussi pour un orchestrateur d'agent :
+Les pièges que liste Joshi valent aussi pour un orchestrateur d'agent. Chacun fait diverger deux replays de la même seed :
 
-- un `Instant.now()` caché ;
-- un `Random` sans seed ;
-- l'ordre d'itération d'une `HashMap` ;
-- un thread lancé dans un handler.
+- l'horloge système lue en direct, au lieu de l'horloge injectée ;
+- un aléa sans seed ;
+- un ordre d'itération non garanti (une collection sans ordre défini, parcourue comme si elle en avait un) ;
+- un thread lancé hors du contrôle du harness, par exemple dans un handler.
 
-Plutôt que de compter sur la vigilance de chacun, des règles ArchUnit peuvent les interdire dans le cœur.
+Plutôt que de compter sur la vigilance de chacun, des règles d'architecture automatisées les interdisent dans le cœur.
 
 ### Ce que la simulation ne teste pas
 

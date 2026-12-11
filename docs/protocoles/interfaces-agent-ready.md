@@ -50,27 +50,7 @@ Exemple observé : la liste d'outils MCP de Brin pesait 113 Ko, au-delà d'une l
 
 ### `search_offers` : lecture seule
 
-```json
-{
-  "name": "search_offers",
-  "description": "Cherche des offres de vol réservables. À utiliser quand le voyageur donne au moins une origine, une destination et une date. Ne réserve rien. Les offres expirent : rappeler reprice_offer avant toute réservation.",
-  "inputSchema": {
-    "type": "object",
-    "required": ["origin", "destination", "departureDate", "passengers"],
-    "additionalProperties": false,
-    "properties": {
-      "origin":        { "type": "string", "pattern": "^[A-Z]{3}$", "description": "Code IATA, ex. CDG" },
-      "destination":   { "type": "string", "pattern": "^[A-Z]{3}$" },
-      "departureDate": { "type": "string", "format": "date" },
-      "returnDate":    { "type": "string", "format": "date" },
-      "passengers":    { "type": "integer", "minimum": 1, "maximum": 9 },
-      "cabin":         { "type": "string", "enum": ["economy", "premium", "business", "first"], "default": "economy" },
-      "maxResults":    { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
-    }
-  },
-  "annotations": { "readOnlyHint": true, "idempotentHint": true, "openWorldHint": true }
-}
-```
+La description de l'outil dit : chercher des offres réservables quand le voyageur donne au moins une origine, une destination et une date ; ne rien réserver ; rappeler `reprice_offer` avant toute réservation, car les offres expirent.
 
 - **Sortie** : 5 offres au plus, chacune avec `offerId`, prix total, segments, `fareFamily`, `expiresAt`.
 - **Erreurs** : `INVALID_AIRPORT` (non retryable, hint : demander le code au voyageur), `NO_AVAILABILITY` (non retryable, hint : proposer d'autres dates), `UPSTREAM_TIMEOUT` (retryable une fois).
@@ -78,38 +58,24 @@ Exemple observé : la liste d'outils MCP de Brin pesait 113 Ko, au-delà d'une l
 
 #### Pourquoi ces choix
 
-| Choix | Pourquoi |
-|---|---|
-| Un outil `search_offers`, pas un outil par API fournisseur | L'agent raisonne en intentions. Le choix de l'API (agrégateur, NDC) et le routage restent côté serveur, là où vivent les règles. |
-| `origin` et `destination` en code IATA, avec un `pattern` | « Paris » désigne plusieurs aéroports. Un format strict force le modèle à demander au voyageur plutôt qu'à deviner. |
-| `passengers` borné de 1 à 9 | Valeurs fermées : un argument aberrant est rejeté par le schéma avant d'atteindre le backend. |
-| `cabin` en `enum`, avec une valeur par défaut | Le modèle ne peut pas inventer une classe de voyage ; le défaut évite un aller-retour inutile. |
-| `maxResults` plafonné à 10, défaut 5 | Chaque offre coûte des tokens ; le voyageur ne compare pas cinquante options. |
-| `additionalProperties: false` | Un argument inventé est rejeté avec une erreur, au lieu d'être ignoré en silence. |
-| La description dit « ne réserve rien » et « rappeler reprice_offer » | Elle décrit l'enchaînement attendu : c'est la seule documentation que le modèle lit. |
-| `readOnlyHint` et `idempotentHint` | Le harness peut l'appeler sans approval et le retenter sans risque. |
-| `openWorldHint: true` | L'outil interroge des systèmes externes : le résultat n'est ni garanti ni stable. |
-| Scope `trips.read` | Un assistant peut chercher sans avoir le droit de réserver. |
-| Cache de 60 s et quotas | Tenir le look-to-book : chaque recherche a un coût chez le fournisseur. |
-| Timeout de 8 s | Une recherche multi-fournisseurs est lente ; au-delà, une erreur explicite vaut mieux qu'une attente. Valeur à calibrer. |
+| Choix | Contrainte du contrat | Pourquoi |
+|---|---|---|
+| Un outil `search_offers`, pas un outil par API fournisseur | une capacité métier | L'agent raisonne en intentions. Le choix de l'API (agrégateur, NDC) et le routage restent côté serveur, là où vivent les règles. |
+| `origin` et `destination` | code IATA, trois majuscules (`pattern`) | « Paris » désigne plusieurs aéroports. Un format strict force le modèle à demander au voyageur plutôt qu'à deviner. |
+| `passengers` | entier de 1 à 9 | Valeurs fermées : un argument aberrant est rejeté par le schéma avant d'atteindre le backend. |
+| `cabin` | `enum` (`economy`, `premium`, `business`, `first`), défaut `economy` | Le modèle ne peut pas inventer une classe de voyage ; le défaut évite un aller-retour inutile. |
+| `maxResults` | 10 au plus, défaut 5 | Chaque offre coûte des tokens ; le voyageur ne compare pas cinquante options. |
+| Champs requis et inconnus | origine, destination, date de départ, passagers requis ; `additionalProperties: false` | Un argument inventé est rejeté avec une erreur, au lieu d'être ignoré en silence. |
+| La description dit « ne réserve rien » et « rappeler reprice_offer » | texte de l'outil | Elle décrit l'enchaînement attendu : c'est la seule documentation que le modèle lit. |
+| Annotations | `readOnlyHint`, `idempotentHint` | Le harness peut l'appeler sans approval et le retenter sans risque. |
+| Monde ouvert | `openWorldHint: true` | L'outil interroge des systèmes externes : le résultat n'est ni garanti ni stable. |
+| Droit d'accès | scope `trips.read` | Un assistant peut chercher sans avoir le droit de réserver. |
+| Coût fournisseur | cache de 60 s, quotas | Tenir le look-to-book : chaque recherche a un coût chez le fournisseur. |
+| Durée | timeout de 8 s | Une recherche multi-fournisseurs est lente ; au-delà, une erreur explicite vaut mieux qu'une attente. Valeur à calibrer. |
 
 ### `reprice_offer` : lecture seule
 
 Un prix qui change n'est pas une erreur : c'est un résultat normal, qui impose de redemander l'accord du voyageur. Il sort dans un `status`.
-
-```json
-{
-  "name": "reprice_offer",
-  "description": "Revalide le prix et la disponibilité d'une offre juste avant une réservation. À appeler après search_offers et avant create_booking. Si le statut est PRICE_CHANGED, présenter le nouveau prix au voyageur avant d'aller plus loin. Ne réserve rien.",
-  "inputSchema": {
-    "type": "object",
-    "required": ["offerId"],
-    "additionalProperties": false,
-    "properties": { "offerId": { "type": "string" } }
-  },
-  "annotations": { "readOnlyHint": true, "idempotentHint": true, "openWorldHint": true }
-}
-```
 
 - **Sortie** : `status` (`CONFIRMED`, `PRICE_CHANGED` ou `EXPIRED`), `price`, `previousPrice`, `expiresAt`, et un nouvel `offerId` si le fournisseur en émet un.
 - **Erreurs** : `OFFER_NOT_FOUND` (non retryable, hint : relancer `search_offers`), `UPSTREAM_TIMEOUT` (retryable une fois).
@@ -135,32 +101,25 @@ L'idempotency key identifie l'**intention de réserver**, pas l'appel. Le même 
 2. Le voyageur approuve dans l'app, hors de la conversation.
 3. Second appel avec **la même clé K** : la plateforme réserve et répond `CONFIRMED` avec le PNR, ou `IN_PROGRESS` si la réservation dépasse le timeout de l'outil.
 
+Le contrat, réduit à ce qui engage ; les propriétés sont détaillées dans le tableau qui suit :
+
 ```json
 {
   "name": "create_booking",
   "description": "Réserve une offre revalidée, au nom du voyageur. Exige l'approval explicite du voyageur, obtenue hors de la conversation : le premier appel renvoie PENDING_APPROVAL, rappeler ensuite avec la même idempotencyKey. Si la réponse est IN_PROGRESS, rappeler plus tard avec la même clé. Ne jamais générer une nouvelle clé pour réessayer.",
-  "inputSchema": {
-    "type": "object",
-    "required": ["offerId", "expectedPrice", "passengerIds", "paymentMethodId", "idempotencyKey"],
-    "additionalProperties": false,
-    "properties": {
-      "offerId":         { "type": "string" },
-      "expectedPrice":   { "type": "object", "required": ["amount", "currency"],
-                           "properties": { "amount": { "type": "number" }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$" } } },
-      "passengerIds":    { "type": "array", "items": { "type": "string" }, "minItems": 1, "maxItems": 9 },
-      "paymentMethodId": { "type": "string", "description": "Moyen de paiement tokenisé du profil, jamais un numéro de carte" },
-      "idempotencyKey":  { "type": "string", "format": "uuid" }
-    }
-  },
+  "inputSchema": { "type": "object", "additionalProperties": false,
+    "required": ["offerId", "expectedPrice", "passengerIds", "paymentMethodId", "idempotencyKey"] },
   "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": true }
 }
 ```
 
-Choix de conception :
-
-- **`expectedPrice`** : si le prix réel diffère, la plateforme refuse (`PRICE_CHANGED`) au lieu de débiter un autre montant.
-- **`passengerIds`, `paymentMethodId`** : des références, jamais de données personnelles ni de numéro de carte dans le prompt.
-- **`destructiveHint: true`** : réserver ne détruit rien mais engage de l'argent ; le harness ne doit jamais l'auto-approuver.
+| Champ | Contrainte | Rôle |
+|---|---|---|
+| `offerId` | chaîne, issue de `reprice_offer` | l'offre revalidée, pas une offre de recherche |
+| `expectedPrice` | montant et devise ISO 4217 (trois majuscules) | si le prix réel diffère, la plateforme refuse (`PRICE_CHANGED`) au lieu de débiter un autre montant |
+| `passengerIds` | 1 à 9 références de profil | des références, jamais de données personnelles dans le prompt |
+| `paymentMethodId` | moyen de paiement tokenisé du profil | jamais un numéro de carte |
+| `idempotencyKey` | UUID | identifie l'intention de réserver, stable sur tous les appels |
 
 | Erreur | Retryable | Hint pour le modèle |
 |---|---|---|
@@ -196,27 +155,7 @@ Choix de conception :
 
 ### `search_products` : lecture seule
 
-```json
-{
-  "name": "search_products",
-  "description": "Cherche des produits disponibles dans le catalogue. À utiliser pour répondre à une demande d'achat ou comparer des articles. Ne modifie ni le panier ni une commande. Renvoie des variantId (taille, couleur) à passer à set_cart_item.",
-  "inputSchema": {
-    "type": "object",
-    "required": ["query"],
-    "additionalProperties": false,
-    "properties": {
-      "query":      { "type": "string", "minLength": 2, "maxLength": 200 },
-      "category":   { "type": "string" },
-      "size":       { "type": "string" },
-      "maxPrice":   { "type": "number", "minimum": 0 },
-      "inStockOnly":{ "type": "boolean", "default": true },
-      "sort":       { "type": "string", "enum": ["relevance", "price_asc", "price_desc", "rating"], "default": "relevance" },
-      "maxResults": { "type": "integer", "minimum": 1, "maximum": 10, "default": 5 }
-    }
-  },
-  "annotations": { "readOnlyHint": true, "idempotentHint": true, "openWorldHint": false }
-}
-```
+La description de l'outil dit : chercher des produits disponibles pour répondre à une demande d'achat ou comparer des articles ; ne modifier ni le panier ni une commande ; renvoyer des `variantId` à passer à `set_cart_item`.
 
 - **Sortie** : 5 produits au plus, chacun avec `productId`, ses `variantId` (taille, couleur), prix, stock et délai de livraison estimé.
 - **Erreurs** : `NO_RESULTS` (non retryable, hint : élargir la recherche ou demander une précision), `INVALID_FILTER` (non retryable, hint : corriger la catégorie ou la taille).
@@ -224,35 +163,19 @@ Choix de conception :
 
 #### Pourquoi ces choix
 
-| Choix | Pourquoi |
-|---|---|
-| `query` en texte libre, filtres optionnels | Le client s'exprime en langage naturel ; les filtres structurés affinent sans rien imposer. |
-| Des `variantId` dans la sortie | Le panier se remplit avec une variante (taille, couleur), pas avec un produit : l'agent a directement l'identifiant de l'appel suivant. |
-| `inStockOnly` par défaut | Proposer un article indisponible fait perdre un tour de conversation. |
-| `sort` en `enum` | Valeurs fermées : le modèle ne peut pas inventer un tri. |
-| `openWorldHint: false` | Le catalogue est un système interne et maîtrisé, contrairement aux fournisseurs du voyage. |
-| Scope `catalog.read`, timeout 3 s | Lecture rapide, sur un index interne. Valeur à calibrer. |
+| Choix | Contrainte du contrat | Pourquoi |
+|---|---|---|
+| `query` en texte libre, filtres optionnels | `query` seul requis, de 2 à 200 caractères ; filtres catégorie, taille, prix maximal | Le client s'exprime en langage naturel ; les filtres structurés affinent sans rien imposer. |
+| Des `variantId` dans la sortie | identifiant de variante (taille, couleur) par produit | Le panier se remplit avec une variante, pas avec un produit : l'agent a directement l'identifiant de l'appel suivant. |
+| `inStockOnly` | booléen, vrai par défaut | Proposer un article indisponible fait perdre un tour de conversation. |
+| `sort` | `enum` (`relevance`, `price_asc`, `price_desc`, `rating`) | Valeurs fermées : le modèle ne peut pas inventer un tri. |
+| `maxResults` | 10 au plus, défaut 5 ; `additionalProperties: false` | Même règle que `search_offers` : peu de résultats, aucun argument inventé. |
+| Annotations | `readOnlyHint`, `idempotentHint`, `openWorldHint: false` | Le catalogue est un système interne et maîtrisé, contrairement aux fournisseurs du voyage. |
+| Droit et durée | scope `catalog.read`, timeout 3 s | Lecture rapide, sur un index interne. Valeur à calibrer. |
 
 ### `set_cart_item` : écriture réversible
 
 La décision clé : une **quantité absolue** plutôt qu'un ajout. `set_cart_item(variantId, 1)` appelé deux fois donne le même panier ; `add_to_cart` appelé deux fois après un timeout mettrait deux articles. L'outil est idempotent par construction, sans idempotency key. `quantity: 0` retire l'article.
-
-```json
-{
-  "name": "set_cart_item",
-  "description": "Fixe la quantité d'une variante dans le panier du client (0 pour la retirer). Ne passe pas commande. Renvoie le panier complet et sa cartVersion, à présenter au client avant place_order.",
-  "inputSchema": {
-    "type": "object",
-    "required": ["variantId", "quantity"],
-    "additionalProperties": false,
-    "properties": {
-      "variantId": { "type": "string" },
-      "quantity":  { "type": "integer", "minimum": 0, "maximum": 10 }
-    }
-  },
-  "annotations": { "readOnlyHint": false, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false }
-}
-```
 
 - **Sortie** : le panier complet, `cartVersion`, total, frais de livraison et alertes (prix modifié, stock faible).
 - **Erreurs** : `OUT_OF_STOCK` (non retryable, hint : proposer une autre taille ou un produit proche), `QUANTITY_LIMIT` (non retryable, hint : réduire la quantité).
@@ -273,27 +196,6 @@ La décision clé : une **quantité absolue** plutôt qu'un ajout. `set_cart_ite
 
 La décision clé : la commande porte la **`cartVersion` que le client a vue**. Si le panier a changé depuis (stock, prix, autre appareil), la plateforme refuse avec `CART_CHANGED`. Le client approuve ainsi toujours exactement ce qui sera commandé. Le reste suit le même schéma que `create_booking` : premier appel en `PENDING_APPROVAL`, approval hors du modèle, second appel avec la même idempotency key.
 
-```json
-{
-  "name": "place_order",
-  "description": "Passe commande du panier du client. Exige l'approval explicite du client, obtenue hors de la conversation : le premier appel renvoie PENDING_APPROVAL, rappeler ensuite avec la même idempotencyKey. Si la réponse est IN_PROGRESS, rappeler plus tard avec la même clé. Ne jamais générer une nouvelle clé pour réessayer.",
-  "inputSchema": {
-    "type": "object",
-    "required": ["cartVersion", "expectedTotal", "shippingAddressId", "paymentMethodId", "idempotencyKey"],
-    "additionalProperties": false,
-    "properties": {
-      "cartVersion":       { "type": "integer", "minimum": 1 },
-      "expectedTotal":     { "type": "object", "required": ["amount", "currency"],
-                             "properties": { "amount": { "type": "number" }, "currency": { "type": "string", "pattern": "^[A-Z]{3}$" } } },
-      "shippingAddressId": { "type": "string", "description": "Adresse du profil client, jamais une adresse saisie dans le prompt" },
-      "paymentMethodId":   { "type": "string", "description": "Moyen de paiement tokenisé, jamais un numéro de carte" },
-      "idempotencyKey":    { "type": "string", "format": "uuid" }
-    }
-  },
-  "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": true }
-}
-```
-
 | Erreur | Retryable | Hint pour le modèle |
 |---|---|---|
 | `CART_CHANGED` | non | relire le panier, le présenter à nouveau au client |
@@ -311,7 +213,8 @@ La décision clé : la commande porte la **`cartVersion` que le client a vue**. 
 
 | Choix | Pourquoi |
 |---|---|
-| `cartVersion` obligatoire | Verrou optimiste : si le panier a changé depuis que le client l'a vu, la commande est refusée (`CART_CHANGED`). Le client approuve toujours ce qui sera commandé. |
+| Arguments : `cartVersion`, `expectedTotal`, `shippingAddressId`, `paymentMethodId`, `idempotencyKey`, tous requis, aucun autre accepté | Le contrat ne laisse au modèle que des références et des valeurs de contrôle. |
+| `cartVersion` obligatoire (entier, à partir de 1) | Verrou optimiste : si le panier a changé depuis que le client l'a vu, la commande est refusée (`CART_CHANGED`). Le client approuve toujours ce qui sera commandé. |
 | Pas de liste d'articles dans les arguments | La source de vérité est le panier côté serveur ; le modèle ne peut pas glisser un article qui n'y est pas. |
 | `expectedTotal` | Même rôle que `expectedPrice` : jamais de débit d'un autre montant que celui approuvé. |
 | `shippingAddressId` et `paymentMethodId` sont des références | Pas d'adresse ni de numéro de carte dans le contexte du modèle ; une adresse saisie dans le prompt pourrait venir d'une prompt injection. |
@@ -347,6 +250,16 @@ La décision clé : la commande porte la **`cartVersion` que le client a vue**. 
 | Outil `destructiveHint` | Jamais d'auto-approval par le harness ; approval du voyageur obligatoire. |
 | Scope manquant | Refus côté serveur, quelle que soit la demande du modèle. |
 
+## Faire évoluer un outil
+
+Un tool contract a deux lecteurs : le code du client et le modèle, qui relit la description à chaque session. Changer le sens d'une description est donc un changement de contrat, même si le schéma ne bouge pas. La décision de versionnement se prend une fois, dans un ADR.
+
+| Option | Compromis côté clients | Quand |
+|---|---|---|
+| Évolution compatible dans le même outil (champ optionnel ajouté, nouvelle valeur d'`enum` en sortie que le client sait ignorer) | aucun effort ; notification `listChanged` | ajout sans changement de sens |
+| **Nouvel outil** pour un changement incompatible (`create_booking_v2`), l'ancien retiré après une période annoncée | les clients migrent à leur rythme ; le catalogue grossit, et le modèle peut choisir l'ancien outil tant qu'il est listé | peu d'outils touchés, clients nombreux et hors de contrôle |
+| **Version du serveur** (un point d'accès par version majeure) | catalogue propre par version ; chaque client doit changer sa configuration, et deux versions sont à opérer pendant la transition | refonte de plusieurs outils à la fois, clients connus |
+
 ## Pièges et points d'attention
 
 - Exposer un outil par endpoint : l'agent doit deviner l'ordre des appels et la logique métier.
@@ -354,10 +267,11 @@ La décision clé : la commande porte la **`cartVersion` que le client a vue**. 
 - Générer une nouvelle idempotency key à chaque retry : c'est exactement ce qui crée les doubles réservations.
 - Traiter un prix modifié comme une erreur technique : le modèle réessaie au lieu de consulter le voyageur.
 - Faire transiter des données personnelles ou de paiement dans les arguments.
+- Modifier le sens d'une description sans nouvelle version : le schéma reste valide, mais les agents déjà déployés agissent sur l'ancien sens.
 
 ## Voir aussi
 
-- [PoC MCP server voyage](../portfolio/poc-travel-mcp-server.md) : les trois tool contracts implémentés en Java avec Spring AI, et testés.
+- [PoC MCP server voyage](../portfolio/poc-travel-mcp-server.md) : les trois tool contracts implémentés et testés.
 - [Intégrer un MCP server aux systèmes existants](integration-mcp-server.md) : comment ces outils sont branchés sur les backends.
 - [A2A (Agent2Agent)](a2a.md)
 - [Booking saga](../cas-usage-voyage/booking-saga.md)

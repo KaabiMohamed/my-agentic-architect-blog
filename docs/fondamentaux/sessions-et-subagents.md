@@ -25,7 +25,7 @@ Une session est une conversation complète avec son propre environnement ; un su
 | Visible par l'humain | Oui, il peut lui écrire | Non : seul son compte rendu remonte |
 | Durée | Aussi longtemps qu'il faut | Le temps d'une tâche |
 | Communication | Messages | Un prompt en entrée, un compte rendu en sortie |
-| Exemple | « Remettre ChatGPT comme assistant » : un chantier de plusieurs jours | Un reviewer de PR |
+| Exemple | Une migration de framework sur un dépôt : un chantier de plusieurs jours | Un reviewer de PR |
 
 La boucle elle-même est décrite dans [Agent loop et harness](./agent-loop-et-harness.md).
 

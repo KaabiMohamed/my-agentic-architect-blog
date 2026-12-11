@@ -15,6 +15,7 @@ Un *slot* est une information qu'une étape doit recueillir. Un slot **avec preu
 - La comparaison est normalisée (casse, accents, ponctuation, espaces, nombres écrits en lettres), mais jamais approchée.
 - Un nombre doit figurer dans sa citation ; une liste demande une citation par élément ; une confirmation doit être dans le dernier message.
 - Un slot refusé n'arrête pas le tour : le motif revient au modèle, qui redemande.
+- Le catalogue des slots et leur mode de preuve appartiennent au métier ; le taux de refus est un indicateur suivi.
 :::
 
 ## Le concept
@@ -54,68 +55,21 @@ Une liste vide n'est pas une absence : `allergies = []` exige une citation comme
 
 ### La normalisation
 
-Le patient écrit « Sept sur dix, à peu près. » ; le modèle cite « sept sur dix » et propose `intensite = 7`. Le code normalise la citation et le message de la même façon :
+Le patient écrit « Sept sur dix, à peu près. » ; le modèle cite « sept sur dix » et propose `intensite = 7`. Le code normalise la citation et le message de la même façon, puis cherche la citation normalisée, mot pour mot, dans le message normalisé :
 
-```python
-import re
-import unicodedata
+| Règle de normalisation | Exemple | Pourquoi |
+| --- | --- | --- |
+| minuscules | « Sept » → « sept » | la casse ne change pas le sens |
+| accents retirés | « à peu près » → « a peu pres » | un modèle ou un clavier les omet souvent |
+| ponctuation retirée, espaces simplifiés | « dix, à peu » → « dix a peu » | la ponctuation n'est pas une donnée |
+| nombres écrits en lettres convertis en chiffres | « sept sur dix » → « 7 sur 10 » | « sept » et « 7 » doivent prouver la même valeur |
+| comparaison sur mots entiers | « dos » ne se trouve pas dans « dossier » | une troncature ne prouve rien |
 
-_NOMBRES = {
-    "zero": 0, "un": 1, "une": 1, "deux": 2, "trois": 3, "quatre": 4, "cinq": 5,
-    "six": 6, "sept": 7, "huit": 8, "neuf": 9, "dix": 10, "onze": 11, "douze": 12,
-    "quinze": 15, "vingt": 20, "trente": 30,
-}
-
-
-def _sans_accents(texte: str) -> str:
-    decompose = unicodedata.normalize("NFD", texte)
-    return "".join(c for c in decompose if unicodedata.category(c) != "Mn")
-
-
-def normaliser(texte: str) -> str:
-    """Minuscules, sans accents ni ponctuation, espaces simples, nombres en chiffres."""
-    mots = re.findall(r"[a-z]+|\d+", _sans_accents(texte).lower())
-    return " ".join(str(_NOMBRES[m]) if m in _NOMBRES else m for m in mots)
-
-
-def citation_presente(citation: str, message: str) -> bool:
-    """Vrai si la citation normalisée apparaît, mot pour mot, dans le message normalisé."""
-    aiguille = normaliser(citation)
-    if not aiguille:
-        return False
-    return f" {aiguille} " in f" {normaliser(message)} "
-```
-
-`normaliser("Sept sur dix, à peu près.")` donne `"7 sur 10 a peu pres"`. Les espaces ajoutés autour imposent des mots entiers : « dos » ne se trouve pas dans « dossier ». Il n'y a **pas** de comparaison approchée.
+Principe : la comparaison est **normalisée, mais jamais approchée**. Pas de distance d'édition, pas de similarité sémantique : soit la citation est dans le message après normalisation, soit elle n'y est pas.
 
 ### La vérification
 
-```python
-def erreur_de_preuve(
-    spec: "SpecSlot", prop: "PropositionSlot", messages_patient: list[str]
-) -> str | None:
-    citations = [c for c in prop.citations if c.strip()]
-    if not citations:
-        return "aucune citation du patient"
-    if not messages_patient:
-        return "le patient n'a encore rien écrit"
-    if spec.mode == "confirmation":
-        if not any(citation_presente(c, messages_patient[-1]) for c in citations):
-            return "l'accord ne figure pas dans le dernier message du patient"
-        return None
-    absentes = [c for c in citations if not any(citation_presente(c, m) for m in messages_patient)]
-    if absentes:
-        return f"citation introuvable dans les messages du patient : {absentes[0]!r}"
-    if spec.type == "entier" and not any(
-        str(prop.valeur) in normaliser(c).split() for c in citations
-    ):
-        return f"le patient n'a jamais dit {prop.valeur}"
-    if spec.type == "liste" and isinstance(prop.valeur, list) and len(citations) < len(prop.valeur):
-        return "chaque élément de la liste demande sa citation"
-    return None
-```
-
-Cinq règles se lisent directement :
+La vérification applique cinq règles :
 
 1. **Seuls les messages du patient comptent.** Une citation de l'assistant ne prouve rien : si l'assistant a demandé « est-ce plutôt sept sur dix ? » et que le patient a répondu « oui », `intensite = 7` est refusée en mode citation.
 2. **Un nombre doit figurer dans sa citation**, en chiffres ou en lettres.
@@ -123,19 +77,11 @@ Cinq règles se lisent directement :
 4. **Une confirmation doit être dans le dernier message** du patient, et elle prouve l'accord, pas le contenu.
 5. **Un motif de refus est une phrase lisible**, destinée à revenir au modèle.
 
-`erreur_de_preuve` est appelée par `validate_slots` après le contrôle du type et des bornes (voir [Le LLM propose, le code décide](./llm-propose-code-decide.md)). C'est du domaine pur : aucun import de LangGraph ni de LiteLLM, testable avec des chaînes.
+Cinq motifs de refus en découlent : aucune citation, citation introuvable dans les messages du patient, nombre jamais dit, élément de liste sans citation, accord absent du dernier message. La vérification de preuve s'exécute dans le domaine, après le contrôle du type et des bornes (voir [Le LLM propose, le code décide](./llm-propose-code-decide.md)). C'est du domaine pur, sans dépendance au moteur de graphe ni à la passerelle LLM, testable avec des chaînes.
 
 ### Le refus revient au modèle
 
-Un slot refusé n'arrête pas le tour. Le motif est gardé dans l'état du graphe et ajouté au contexte de l'appel suivant :
-
-```python
-def consignes_de_refus(refus: dict[str, str]) -> list[str]:
-    if not refus:
-        return []
-    motifs = "; ".join(f"{nom} : {motif}" for nom, motif in refus.items())
-    return [f"Slots refusés au tour précédent, à redemander : {motifs}."]
-```
+Un slot refusé n'arrête pas le tour. Le motif est gardé dans l'état du graphe et ajouté au contexte de l'appel suivant, sous la forme « slots refusés au tour précédent, à redemander : intensite : le patient n'a jamais dit 8 ».
 
 Le modèle redemande alors, par exemple : « Vous avez parlé d'une douleur forte : pourriez-vous lui donner une note de 0 à 10 ? ».
 
@@ -157,20 +103,31 @@ Le prompt d'extraction le dit sans ambiguïté, et le schéma rend le champ obli
 
 Les exemples viennent de l'example mapping et deviennent des tests d'acceptance (voir [Example mapping et BDD](../conception/example-mapping-bdd.md)) :
 
-```python
-def test_e2_3_un_nombre_en_lettres_est_normalise() -> None:
-    assert citation_presente("sept sur dix", "Sept sur dix, à peu près.")
-    assert normaliser("Douze jours") == "12 jours"
-
-
-def test_e2_4_une_intensite_jamais_dite_est_refusee() -> None:
-    prop = PropositionSlot("intensite", 8, ("ça fait mal",))
-    assert erreur_de_preuve(INTENSITE, prop, ["Ça fait mal, vraiment."]) == (
-        "le patient n'a jamais dit 8"
-    )
-```
+| Exemple | Message du patient | Proposition | Verdict attendu |
+| --- | --- | --- | --- |
+| E2.3 nombre en lettres | « Sept sur dix, à peu près. » | `intensite = 7`, citation « sept sur dix » | acceptée |
+| E2.4 intensité jamais dite | « Ça fait mal, vraiment. » | `intensite = 8`, citation « ça fait mal » | refusée : « le patient n'a jamais dit 8 » |
+| citation de l'assistant | « oui » (après « est-ce plutôt sept sur dix ? ») | `intensite = 7`, citation « sept sur dix » | refusée : citation introuvable dans les messages du patient |
+| liste incomplète | « Je prends du paracétamol et un antihistaminique. » | deux traitements, une seule citation | refusée : chaque élément demande sa citation |
+| liste vide affirmée | « Je n'ai aucune allergie. » | `allergies = []`, citation « aucune allergie » | acceptée |
 
 Côté modèle réel, les evals comptent les slots refusés faute de preuve : autant de valeurs que le modèle a proposées et que le domaine a écartées (voir [Evals avec personas simulés](../fiabilite-evals/evals-personas-simules.md)).
+
+### Qui possède le catalogue des slots
+
+Le catalogue (slots de chaque étape, type, bornes, obligatoire ou non, mode de preuve) est une décision métier, pas un détail de prompt. Il appartient au référent médical du produit, qui le valide ; l'équipe le traduit dans la définition versionnée du parcours, relue en revue avec lui. Changer le mode de preuve d'un slot (passer de `citation` à `confirmation`, par exemple) change ce que le médecin peut croire dans la synthèse : c'est une nouvelle version du parcours, avec ses evals.
+
+### La friction comme indicateur suivi
+
+Le taux de refus est suivi en production, par slot et par version de prompt :
+
+| Indicateur | Ce qu'il signale | Réaction |
+| --- | --- | --- |
+| taux de refus faute de preuve, par slot | un modèle qui reformule ou invente sur ce slot | revoir le prompt d'extraction ou l'exemple donné au modèle |
+| tours ajoutés par refus, par pré-consultation | la friction ressentie par le patient | au-delà d'un seuil fixé avec le produit, revoir la question posée |
+| abandon après un refus | une friction qui coûte le parcours | analyser les conversations concernées avant de relâcher la règle |
+
+Un taux de refus qui monte après une nouvelle version de prompt ou de modèle est une régression, même si aucune erreur technique n'apparaît.
 
 ## Compromis et alternatives
 
@@ -179,14 +136,14 @@ Côté modèle réel, les evals comptent les slots refusés faute de preuve : au
 | Validation de forme seule | simple | laisse passer les valeurs inventées |
 | Comparaison approchée (distance d'édition, embeddings) | tolère paraphrases et fautes de frappe | seuil arbitraire ; une valeur inventée mais proche passe |
 | Un second modèle juge la preuve | comprend le sens | coûteux, et c'est encore un modèle qui décide |
-| **Citation exacte normalisée** | déterministe, explicable, testable sans modèle | refuse des paraphrases légitimes ; coûte parfois un tour |
+| **Citation exacte normalisée** (retenu) | déterministe, explicable, testable sans modèle | refuse des paraphrases légitimes ; coûte parfois un tour |
 
 Le coût principal est **la friction** : un modèle qui reformule (« douleur lombaire » pour « j'ai mal en bas du dos ») voit sa citation refusée et doit redemander ou recopier. C'est voulu : une valeur refusée coûte un tour, une valeur inventée coûte la confiance du médecin dans la synthèse. Le slot peut garder une valeur reformulée **et** une citation exacte : la citation prouve, la valeur résume.
 
 ## Pièges
 
 - **Citations trop courtes.** « oui », « ok » ou « mal » se trouvent dans beaucoup de messages. Une longueur minimale de citation pour les slots en mode citation limite le problème.
-- **Normalisation surprenante.** « un » devient `1` : « un mal de dos » est normalisé en `"1 mal de dos"`. Sans effet sur la comparaison (les deux côtés sont normalisés de la même façon), mais à savoir en lisant les traces. Les composés (« quatre-vingt-dix ») demandent une vraie conversion.
+- **Normalisation surprenante.** « un » devient « 1 » : « un mal de dos » est normalisé en « 1 mal de dos ». Sans effet sur la comparaison (les deux côtés sont normalisés de la même façon), mais à savoir en lisant les traces. Les composés (« quatre-vingt-dix ») demandent une vraie conversion.
 - **Mots entiers seulement.** « dos » ne prouve pas « dossier » : le modèle doit copier, pas tronquer.
 - **Preuve tirée de l'assistant.** Le filtrage par rôle se fait à l'écriture des messages, pas à la lecture.
 - **Confirmation qui prouve trop.** Un « oui » prouve l'accord sur ce qui a été affiché ; si le récapitulatif affiché vient du modèle et non du code, l'accord porte sur un texte invérifié.
@@ -195,7 +152,6 @@ Le coût principal est **la friction** : un modèle qui reformule (« douleur lo
 ## Pour aller plus loin
 
 - Travaux sur l'extraction ancrée et la génération attribuée (*attributed generation*) : demander une source pour chaque valeur, puis la vérifier.
-- Documentation Python, module `unicodedata` (normalisation NFD).
 
 ## Voir aussi
 

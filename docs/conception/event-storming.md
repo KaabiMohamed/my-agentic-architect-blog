@@ -119,20 +119,7 @@ Le niveau conception vérifie que l'agrégat tient ses invariants face aux comma
 - `SignalerRedFlag` fait passer le statut à `suspendue_red_flag` ; `LeverRedFlag` le rend à `en_cours`.
 - `ExpirerPreConsultation` est idempotente : un planificateur qui passe deux fois n'émet qu'un événement.
 
-Les événements deviennent un type fermé dans le code, avec la même convention `contexte.verbe_au_passé` :
-
-```python
-from typing import Literal
-
-EventType = Literal[
-    "pre_consultation.started",
-    "step.completed",
-    "red_flag.detected",
-    "pre_consultation.completed",
-    "pre_consultation.expired",
-    "summary.reviewed",
-]
-```
+Les événements deviennent une liste fermée, partagée par l'agrégat, l'outbox et les abonnés : c'est le langage publié du contexte. Ils suivent tous la convention `objet.verbe_au_passé` : `pre_consultation.started`, `step.completed`, `red_flag.detected`, `pre_consultation.completed`, `pre_consultation.expired`, `summary.reviewed`.
 
 Le détail de l'agrégat est dans [DDD tactique](./ddd-tactique.md).
 

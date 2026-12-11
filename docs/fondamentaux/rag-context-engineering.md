@@ -135,58 +135,44 @@ La mémoire long terme est un RAG sur des données produites par l'agent lui-mê
 5. **Composer** le contexte : chunks délimités, chacun avec son identifiant de source.
 6. **Générer** avec citations : le modèle cite les identifiants de chunks ; le code vérifie que chaque identifiant cité a bien été fourni.
 
-### Un index dans Postgres avec pgvector
+### Fraîcheur de l'index
 
-Pour un architecte qui a déjà Postgres en production, pgvector évite un composant de plus : vecteurs, texte, métadonnées et droits vivent dans la même table, et le filtre de droits est un simple `WHERE`.
+L'index est en retard sur les documents par construction. Ce retard est une **exigence non fonctionnelle** à écrire, pas un accident :
 
-```sql
-CREATE EXTENSION IF NOT EXISTS vector;
+| Exigence | Exemple de cible | Pourquoi |
+| --- | --- | --- |
+| délai entre publication d'un document et sa disponibilité au retrieval | moins d'une heure pour les conditions de vente | une règle publiée mais absente de l'index fait répondre l'agent avec l'ancienne |
+| retrait d'un document supprimé ou révoqué | même délai, ou plus court | un document retiré pour erreur ou pour droits ne doit plus être cité |
+| fraîcheur visible | date d'indexation dans chaque résultat | l'agent et l'utilisateur savent de quand date la source |
+| alerte sur ingestion en échec | âge du dernier document indexé, par source | une ingestion arrêtée ne produit aucune erreur côté requête |
 
-CREATE TABLE chunk (
-    id            bigserial PRIMARY KEY,
-    document_id   text        NOT NULL,
-    version       text        NOT NULL,
-    tenant_id     text        NOT NULL,      -- droits : à qui appartient le document
-    section       text,
-    effective_on  date,
-    content       text        NOT NULL,
-    content_tsv   tsvector GENERATED ALWAYS AS (to_tsvector('french', content)) STORED,
-    embedding     vector(1024) NOT NULL       -- dimension du modèle d'embedding retenu
-);
+Une donnée dont le délai acceptable se compte en secondes (prix, disponibilité) n'a rien à faire dans l'index : c'est un outil temps réel.
 
-CREATE INDEX ON chunk USING hnsw (embedding vector_cosine_ops);
-CREATE INDEX ON chunk USING gin (content_tsv);
-CREATE INDEX ON chunk (tenant_id);
-```
+### pgvector ou base vectorielle dédiée
 
-```sql
--- Recherche hybride filtrée par tenant, fusion par Reciprocal Rank Fusion (k = 60)
-WITH vec AS (
-    SELECT id, row_number() OVER (ORDER BY embedding <=> :query_embedding) AS rang
-    FROM chunk
-    WHERE tenant_id = ANY(:tenants_autorises)
-    ORDER BY embedding <=> :query_embedding
-    LIMIT 50
-),
-lex AS (
-    SELECT id, row_number() OVER (ORDER BY ts_rank(content_tsv, q) DESC) AS rang
-    FROM chunk, websearch_to_tsquery('french', :question) AS q
-    WHERE tenant_id = ANY(:tenants_autorises) AND content_tsv @@ q
-    ORDER BY ts_rank(content_tsv, q) DESC
-    LIMIT 50
-)
-SELECT id, sum(1.0 / (60 + rang)) AS score
-FROM (SELECT * FROM vec UNION ALL SELECT * FROM lex) AS fusion
-GROUP BY id
-ORDER BY score DESC
-LIMIT 40;   -- candidats envoyés au reranker
-```
+Pour un architecte qui a déjà Postgres en production, pgvector évite un composant de plus : vecteurs, texte, métadonnées et droits vivent dans la même table, et le filtre de droits est une condition de la requête. Chaque chunk porte :
 
-Trois remarques :
+| Champ | Rôle | Pourquoi |
+| --- | --- | --- |
+| identifiant du document et version | relier le chunk à sa source exacte | citer, réindexer une version, purger un document |
+| tenant | à qui appartient le document | le filtre de droits s'applique dans la requête |
+| section | où se trouve le passage | la citation renvoie à un endroit lisible |
+| date d'effet | à partir de quand la règle s'applique | filtrer les conditions en vigueur à une date donnée |
+| texte et index plein texte | la recherche lexicale | codes, références et noms propres |
+| embedding (dimension fixée par le modèle) | la recherche vectorielle | les paraphrases ; un index ANN de type HNSW |
+| date d'indexation | la fraîcheur | voir l'exigence ci-dessus |
 
-- `<=>` est la distance cosinus de pgvector ; l'opérateur doit correspondre à la classe d'opérateurs de l'index (`vector_cosine_ops`), sinon l'index n'est pas utilisé.
-- Un index ANN avec un filtre sélectif peut rendre moins de résultats que la `LIMIT` demandée : le filtre s'applique après le parcours de l'index. Pour un tenant qui pèse peu dans la table, vérifier le recall, et envisager un partitionnement par tenant ou les options d'itération de pgvector selon sa version.
-- La dimension `vector(1024)` est un exemple : elle est fixée par le modèle d'embedding choisi.
+La requête lance les deux recherches avec le même filtre de droits, puis les fusionne par Reciprocal Rank Fusion et envoie quelques dizaines de candidats au reranker.
+
+Deux risques à connaître avant de choisir :
+
+- **Index approché et filtre sélectif.** Le filtre s'applique après le parcours de l'index ANN : pour un petit tenant qui pèse peu dans la table, la recherche peut rendre moins de résultats que demandé, donc un recall bas sans erreur visible. Parade : partitionner par tenant (ou par groupe de tenants), et mesurer le recall par tenant, pas en moyenne.
+- **Changer de modèle d'embedding impose de réindexer** tout le corpus : les vecteurs de deux modèles ne sont pas comparables, et la dimension change souvent. Prévoir une double indexation pendant la bascule.
+
+| Option | Quand la choisir |
+| --- | --- |
+| **pgvector dans Postgres** (retenu pour volumes modérés) | Postgres déjà en place ; droits et métadonnées relationnels ; transactions entre données métier et index |
+| base vectorielle dédiée | très gros volumes, filtrage natif pendant le parcours de l'index, besoins de recherche avancés, équipe prête à opérer un composant de plus |
 
 ### RAG naïf ou agentic RAG
 
@@ -226,23 +212,18 @@ L'assistant de voyage (voir [le cas d'usage](../cas-usage-voyage/index.md)) rép
 ### Séquence
 
 1. Le modèle reconnaît une question sur un dossier : il appelle `get_booking`. Le montant remboursable vient de `quote_refund`, jamais d'un chunk.
-2. Pour expliquer la règle, il appelle `search_policies(query: "remboursement fare family Light", filters: {docType: "conditions_vente", market: "FR"})`.
+2. Pour expliquer la règle, il appelle l'outil de recherche de politiques avec une requête (« remboursement fare family Light ») et deux filtres qu'il choisit : le type de document (conditions de vente) et le marché (France).
 3. L'outil applique d'office les filtres que le modèle ne choisit pas : tenant de l'utilisateur, version en vigueur à la date d'émission du billet (`effective_on`).
 4. La réponse cite ses sources :
 
 ```json
 {
-  "results": [
-    {
-      "chunkId": "cgv-2026-03#annulation-4",
-      "document": "Conditions générales de vente",
-      "version": "2026-03",
-      "section": "Annulation et remboursement",
-      "excerpt": "Les billets des fare families Light ne sont pas remboursables…",
-      "url": "https://exemple-voyage.test/cgv/2026-03#annulation"
-    }
-  ],
-  "retrievedAt": "2026-12-08T10:12:00Z"
+  "chunkId": "cgv-2026-03#annulation-4",
+  "document": "Conditions générales de vente",
+  "version": "2026-03",
+  "section": "Annulation et remboursement",
+  "excerpt": "Les billets des fare families Light ne sont pas remboursables…",
+  "indexedAt": "2026-12-08T10:12:00Z"
 }
 ```
 
@@ -295,7 +276,7 @@ Le point d'architecture : le retrieval agit **avec l'identité de l'utilisateur*
 | Agentic RAG | questions multi-étapes, reformulations | coût et latence variables, plus dur à évaluer | questions complexes, volume modéré |
 | Outil ou requête structurée | exact, à jour, droits natifs | à écrire pour chaque besoin | donnée structurée ou temps réel |
 | Base vectorielle dédiée | fonctions avancées, montée en charge | un composant de plus à opérer et sécuriser | très gros volumes, besoins de recherche avancés |
-| pgvector dans Postgres | une seule base, transactions, `WHERE` pour les droits | réglage des index ANN et des filtres à maîtriser | Postgres déjà en place, volumes modérés |
+| **pgvector dans Postgres** (retenu) | une seule base, transactions, droits dans la requête | réglage des index ANN et des filtres à maîtriser | Postgres déjà en place, volumes modérés |
 
 ## Pièges
 
@@ -305,6 +286,8 @@ Le point d'architecture : le retrieval agit **avec l'identité de l'utilisateur*
 - **Filtrer les droits après le retrieval, ou dans le prompt.** Le document interdit est déjà dans le contexte. Le filtre va dans la requête.
 - **Changer de modèle d'embedding sans réindexer.** Les vecteurs ne sont plus comparables ; le recall s'effondre sans erreur visible.
 - **Indexer des données vivantes.** Un prix indexé est faux dès le lendemain. Un outil temps réel.
+- **Ingestion arrêtée sans alerte.** L'index vieillit en silence ; la fraîcheur se surveille par source.
+- **Recall mesuré en moyenne.** Un petit tenant filtré dans un index ANN partagé peut avoir un recall bas que la moyenne cache.
 - **Remplir le contexte parce qu'il est grand.** Dix chunks au lieu de trois, des résultats d'outils complets : la qualité baisse et le coût monte.
 - **Confier au résumé de compaction ce qui doit survivre.** Les identifiants et décisions vivent dans un état structuré.
 
@@ -320,7 +303,7 @@ Le point d'architecture : le retrieval agit **avec l'identité de l'utilisateur*
 
 - [Agent loop et harness](./agent-loop-et-harness.md) : la boucle qui assemble le contexte, et la compaction côté harness
 - [Patterns multi-agent](./patterns-multi-agent.md) : séparer les contextes entre agents
-- [State graphs avec LangGraph](./state-graphs-langgraph.md) : l'état structuré et le checkpointer comme mémoire court terme
+- [State graphs](./state-graphs-langgraph.md) : l'état structuré et le checkpointer comme mémoire court terme
 - [Prompt registry](./prompt-registry.md) : versionner la partie stable du contexte
 - [Recherche de produits](../cas-usage-ecommerce/recherche-produits.md) : retrieval hybride et reranking dans un moteur e-commerce
 - [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) : le contrat d'un outil de retrieval

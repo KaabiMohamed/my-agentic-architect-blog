@@ -39,15 +39,7 @@ Chaque côté possède une clé privée, qui ne quitte jamais sa machine, et un 
 Le keystore est le passeport, détenu par son seul titulaire ; le truststore est la liste des pays dont le douanier accepte les passeports.
 :::
 
-### Formats de fichier
-
-Keystore et truststore utilisent les mêmes formats ; seul le contenu diffère.
-
-| Format | Nature | Usage |
-|---|---|---|
-| **PEM** | texte, un fichier par objet (`tls.crt`, `tls.key`), sans mot de passe | Kubernetes et la plupart des outils hors Java |
-| **PKCS12** (`.p12`) | binaire, protégé par mot de passe, lisible par tous les langages | format par défaut de Java depuis la version 9 |
-| **JKS** (`.jks`) | ancien format propre à Java | conservé pour l'existant |
+Keystore et truststore utilisent les mêmes formats, seul le contenu diffère : PEM (texte, courant hors Java et dans Kubernetes), PKCS12 (binaire, standard multi-langage) ou JKS (historique Java). Le choix suit l'outillage, pas l'architecture.
 
 ## La Certificate Authority (CA)
 
@@ -125,18 +117,13 @@ Chez un partenaire externe, aucun agent ne peut être installé. Les certificats
 | Qui fait le handshake | le serveur embarqué | une API gateway, un ingress ou un service mesh |
 | Où sont les magasins | dans l'application | dans la gateway |
 | Comment l'application connaît l'appelant | elle lit le certificat | la gateway transmet l'identité dans un header |
+| Rechargement d'un certificat renouvelé | à vérifier pour chaque framework et chaque serveur embarqué | en général natif (ingress, service mesh) |
+
+Un critère tranche souvent : **le composant qui termine le mTLS sait-il recharger un certificat à chaud ?** Avec des certificats de quelques heures, un composant qui exige un redémarrage pour lire le nouveau certificat transforme chaque rotation en incident potentiel.
 
 :::caution Header de confiance
 Dans la seconde variante, le header n'est fiable que si la gateway efface toute valeur envoyée par l'appelant et si l'application est injoignable autrement. Sinon, n'importe qui peut écrire le header lui-même.
 :::
-
-## Configuration Spring Boot
-
-Avec Spring Boot, la terminaison dans l'application tient en configuration :
-
-- un bundle SSL (keystore et truststore) ;
-- `server.ssl.client-auth: need` pour exiger le certificat client ;
-- `reload-on-update: true` pour recharger à chaque renouvellement.
 
 ## mTLS et agents
 
@@ -160,7 +147,6 @@ Une Agent Card [A2A](../protocoles/a2a.md) peut exiger le mTLS à côté d'OAuth
 - [RFC 8446 : TLS 1.3](https://www.rfc-editor.org/rfc/rfc8446)
 - [RFC 9440 : Client-Cert HTTP Header Field](https://www.rfc-editor.org/rfc/rfc9440)
 - [What is mutual TLS (mTLS)? (Cloudflare)](https://www.cloudflare.com/learning/access-management/what-is-mutual-tls/)
-- [SSL, Spring Boot Reference](https://docs.spring.io/spring-boot/reference/features/ssl.html)
 - [PKI secrets engine : considerations (HashiCorp Vault)](https://developer.hashicorp.com/vault/docs/secrets/pki/considerations)
 - [PKI secrets engine : rotation primitives (HashiCorp Vault)](https://developer.hashicorp.com/vault/docs/secrets/pki/rotation-primitives)
 - [Certificate Manager : private CA (Infisical)](https://infisical.com/docs/documentation/platform/pki/ca/private-ca)

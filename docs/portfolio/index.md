@@ -26,7 +26,7 @@ Le portfolio d'architecture rassemble les livrables qui montrent comment l'assis
 | [ADR-003 : approval hors du modèle](./adr-003-approval-hors-modele.md) | Comment obtenir un accord du voyageur que le modèle ne peut pas fabriquer ? | Accepté |
 | [ADR-004 : orchestration durable](./adr-004-orchestration-durable.md) | Saga orchestrée par un moteur durable, ou chorégraphie par événements ? | Proposé |
 | [Threat model du cas voyage](./threat-model-voyage.md) | Quelles menaces, sur quelles trust boundaries, avec quelles mesures ? | |
-| [PoC : travel MCP server](./poc-travel-mcp-server.md) | Les décisions tiennent-elles dans du code qui tourne ? | |
+| [PoC : MCP server de réservation de voyage](./poc-travel-mcp-server.md) | Les décisions tiennent-elles dans du code qui tourne ? | |
 
 L'ADR-004 reste « Proposé » : le choix de Temporal doit être confirmé par des mesures (reprise après panne d'un worker, compensations, latence du chemin d'écriture). Le PoC actuel n'embarque pas Temporal : il prouve seulement le contrat côté MCP server (`IN_PROGRESS` au-delà du timeout, puis l'état réel rejoué avec la même clé).
 

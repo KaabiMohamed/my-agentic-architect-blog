@@ -19,7 +19,7 @@ Diagnostic (10-11 déc.) : noter chaque sujet de 0 à 3, puis choisir l'ordre de
 | 3 | 18/11 | Context engineering et mémoire + RAG et pgvector *(révision)* |  | [Context engineering et RAG](../fondamentaux/rag-context-engineering.md) |
 | 4 | 19/11 | Agent vs workflow vs automatisation déterministe |  | [Agent ou workflow](../fondamentaux/agent-ou-workflow.md) |
 | 5 | 20/11 | Patterns : router, supervisor, orchestrator-workers |  | [Patterns multi-agent](../fondamentaux/patterns-multi-agent.md) |
-| 6 | 23/11 | State graphs et checkpoints |  | [State graphs et LangGraph](../fondamentaux/state-graphs-langgraph.md) · [Le LLM propose, le code décide](../fondamentaux/llm-propose-code-decide.md) |
+| 6 | 23/11 | State graphs et checkpoints |  | [State graphs](../fondamentaux/state-graphs-langgraph.md) · [Le LLM propose, le code décide](../fondamentaux/llm-propose-code-decide.md) |
 | 7 | 24/11 | Human-in-the-loop et approvals |  | [Guardrails et escalade](../securite-identite/guardrails-et-escalade.md) · [Pré-consultation : sécurité et escalade](../cas-usage-pre-consultation/securite.md) |
 | 8 | 25/11 | Multi-agent : utile ou hype ? |  | [Patterns multi-agent](../fondamentaux/patterns-multi-agent.md) · [Sessions et subagents](../fondamentaux/sessions-et-subagents.md) |
 | 9 | 26/11 | MCP : clients, serveurs, outils |  | [Interfaces agent-ready](../protocoles/interfaces-agent-ready.md) · [Intégration d'un MCP server](../protocoles/integration-mcp-server.md) · [PoC MCP server voyage](../portfolio/poc-travel-mcp-server.md) |

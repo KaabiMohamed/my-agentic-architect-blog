@@ -229,14 +229,14 @@ Le panneau Versions est souvent oublié. Sans lui, une dégradation après un ch
 
 ## Voir aussi
 
-- [OpenTelemetry : instrumenter, collecter, propager](./opentelemetry.md) : le socle (Collector, propagation, sampling, Java et Spring).
+- [OpenTelemetry, de zéro à hero](./opentelemetry.md) : le socle, par niveaux sur un lab (spans, propagation, Collector, sampling, voies d'instrumentation).
 - [Evals : jeux de test et LLM-as-judge](./evals-llm-as-judge.md) : les traces de production nourrissent le golden dataset.
 - [Deterministic simulation testing](./deterministic-simulation-testing.md) : rejouer ce que la trace a révélé.
 - [Intégrer un MCP server aux systèmes existants](../protocoles/integration-mcp-server.md) : où la trace traverse le MCP server et les adapters.
 - [Exigences non fonctionnelles du voyage](../cas-usage-voyage/exigences.md) : SLO, look-to-book, traçabilité.
 - [Booking saga](../cas-usage-voyage/booking-saga.md) : les étapes de workflow à tracer.
 - [Sécurité et délégation](../cas-usage-voyage/securite.md) : données personnelles et identité propagée.
-- [Prompt registry avec Jinja2](../fondamentaux/prompt-registry.md) : les versions de prompts à porter dans les spans.
+- [Prompt registry](../fondamentaux/prompt-registry.md) : les versions de prompts à porter dans les spans.
 
 ## Sources
 

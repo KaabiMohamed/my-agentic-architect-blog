@@ -85,6 +85,10 @@ La Task est l'unité de travail.
 
 Le client suit la Task en streaming ou reçoit des push notifications. Il n'a pas besoin de rester connecté pendant une Task de vingt minutes.
 
+| Mode de suivi | Compromis | Quand |
+| --- | --- | --- |
+| Streaming ou push notifications | Le streaming donne chaque changement d'état en direct, mais exige une connexion ouverte que le client doit savoir reprendre après une coupure. Les push notifications libèrent le client, mais demandent un webhook exposé, authentifié des deux côtés, et une relecture de la Task, car une notification peut se perdre ou arriver en double. | Streaming pour une Task de quelques minutes suivie en direct par un utilisateur ; push pour une Task de plusieurs heures ou un client qui ne reste pas connecté (backend, mobile). |
+
 ## A2A et MCP
 
 MCP relie un agent à des outils ; A2A relie un agent à un autre agent. Les deux ne sont pas concurrents. En production, un A2A server utilise souvent MCP ou REST pour accéder à ses propres outils.
@@ -169,6 +173,25 @@ Les acteurs du voyage envisagent des agent mesh, avec A2A en interne et, quand c
   - exposer des agents spécialisés (disruption, réclamations, business travel) aux assistants du marché ;
   - rester le system of record qui garantit les fare rules, la sécurité et la traçabilité.
 - Le rôle de l'architecte : trancher, frontière par frontière, entre outil et agent.
+
+## Pièges
+
+- **Un outil déguisé en agent.** Exposer en A2A une opération déterministe (lire un statut, annuler un PNR) ajoute la latence, le coût et le non-déterminisme d'un modèle. Un outil MCP ou une API suffit.
+- **Confondre authentification et autorisation.** Un token valide ne dit pas ce que le client a le droit de demander. Le remote agent contrôle le scope de chaque skill.
+- **Transmettre le token complet de l'utilisateur au remote agent.** Un agent compromis agit avec tous ses droits. Token exchange par saut, avec audience et scope restreints.
+- **Un remote agent qui engage l'utilisateur sans `input-required`.** La décision humaine disparaît de la chaîne. Toute action engageante passe par `input-required`, puis par une confirmation hors du modèle.
+- **Lire un Message comme une instruction.** C'est une donnée venue d'un tiers, donc un vecteur de prompt injection ; elle ne donne aucun droit.
+- **Faire confiance à une Agent Card non vérifiée.** Un imposteur peut publier la même carte. Signature vérifiée, ou registry maîtrisé.
+- **Renvoyer une mission après un timeout sans relire la Task.** Deux Tasks, deux rebookings. Le client relit l'état de la Task existante avant toute nouvelle demande.
+- **Seulement des notifications, sans relecture.** Une push notification perdue laisse le client sur un état faux. L'état de référence est celui de la Task, relu par le client.
+
+## Questions d'architecte
+
+1. **Outil MCP ou agent A2A pour le rebooking d'un vol annulé ?** A2A si la mission demande du jugement, des allers-retours avec le voyageur et franchit une frontière d'organisation ; MCP pour chaque opération typée derrière.
+2. **Comment garantir que le remote agent n'engage pas le voyageur à sa place ?** `input-required` avant toute action engageante, puis une confirmation hors du modèle que le remote agent vérifie.
+3. **Comment le remote agent sait-il au nom de qui il agit ?** Par un token obtenu par token exchange à chaque saut, limité en audience et en scope ; jamais par le contenu du message.
+4. **Streaming ou push notifications pour une Task de plusieurs heures ?** Push, avec un webhook authentifié et une relecture de la Task à chaque notification ; le streaming suppose une connexion tenue pendant toute la durée.
+5. **Comment auditer une mission sans voir les outils internes du remote agent ?** Par un correlation ID de bout en bout, les états de la Task et les Artifacts ; le détail interne reste dans l'audit du remote agent.
 
 ## Voir aussi
 
