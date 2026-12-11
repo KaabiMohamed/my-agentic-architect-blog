@@ -25,7 +25,7 @@ Cet article part de zéro et monte par niveaux. Il s'appuie sur un exemple qui t
 | --- | --- | --- |
 | [0. Les concepts](#niveau-0--les-concepts) | signaux, spans, pièces d'OTel | |
 | [1. Première trace](#niveau-1--première-trace-sans-code) | LGTM, agent Java, variables `OTEL_*` | une trace sur trois services |
-| [2. Spans métier](#niveau-2--spans-métier-erreurs-et-événements) | span manuel, statut d'erreur, événement | une panne et un prix modifié |
+| [2. Spans métier](#niveau-2--spans-métier-erreurs-et-événements) | span manuel, statut d'erreur, événement, combien de spans | une panne et un prix modifié |
 | [3. Métriques](#niveau-3--métriques-métier) | compteur métier, cardinalité | les issues de réservation par seconde |
 | [4. Logs corrélés](#niveau-4--logs-corrélés) | `trace_id` dans les logs | du log à la trace, en un clic |
 | [5. Propagation](#niveau-5--propagation-du-contexte) | `traceparent`, headers Kafka, span link | la trace qui traverse Kafka |
@@ -195,6 +195,26 @@ Deux choses à remarquer sur cette capture :
 
 - Les attributs à gauche (`http.request.method`, `http.response.status_code`, `http.route`, `server.port`) sont les **semantic conventions** : les mêmes noms dans tous les langages et tous les backends.
 - Le statut reste `unset` malgré le 409 : selon les conventions HTTP, un 4xx n'est pas une erreur du **serveur**. Le tail sampling sur les erreurs et les alertes ne seront donc pas noyés par les prix modifiés.
+
+### Combien de spans ?
+
+Un span se stocke, s'affiche et se lit. Trop peu, on ne voit pas où part le temps ; trop, l'arbre devient illisible et coûte cher : une trace de quatre cents spans ne se lit pas mieux qu'une trace vide. Il n'existe pas de nombre officiel, mais les pratiques convergent :
+
+| Où | Un span ? | Pourquoi |
+| --- | --- | --- |
+| Entrée du service (requête HTTP, message consommé) | oui, `SERVER` ou `CONSUMER`, automatique | la racine du travail du service |
+| Chaque appel qui sort : HTTP, base, broker | oui, `CLIENT` ou `PRODUCER`, automatique, **un par tentative** | là où part le temps, d'où viennent les pannes |
+| Étape métier qui peut être lente, échouer seule ou se répéter (repricing, étape de saga) | oui, span manuel | le diagnostic en dépend |
+| Mapping, validation, calcul en mémoire | non : attribut du span courant, ou rien | quelques microsecondes ; une erreur se voit sur le span parent |
+| Jalon ou résultat dans une opération (prix modifié, cache hit) | non : événement ou attribut | l'information sans le bruit |
+| Élément d'une boucle ou d'un lot | non : un span par lot, ou par paquet de 10 à 100 | 10 000 spans par requête, c'est du bruit |
+
+La règle tient en une phrase : **un span là où le temps peut partir ou l'erreur venir d'ailleurs** (réseau, base, autre système), et un span manuel pour une étape métier qu'on veut voir seule. Le reste du contexte (identifiant métier, issue, code d'erreur) va **en attributs** du span courant : Honeycomb recommande des spans riches en attributs plutôt qu'une forêt de sous-spans. Le nom du span reste générique (`booking.reprice`, pas `booking.reprice 4711`) ; l'identifiant va dans un attribut. Comme repère, au-delà d'une vingtaine de spans pour une requête simple, l'instrumentation mérite une relecture.
+
+Les frameworks d'intégration demandent une vigilance de plus, dans les deux sens :
+
+- **Trop fin.** Spring Integration observe tout seul chaque composant d'un flux. Avec `spring.integration.management.observation-patterns: "*"`, chaque étape, mais aussi chaque canal et chaque wire-tap (un `.log()` dans le flux) a son span. On restreint aux étapes nommées (`create-order.*`) pour retrouver un span par étape métier.
+- **Trop pauvre.** En Spring Boot sans framework d'intégration, seuls l'entrée et les appels sortants instrumentés ont un span. Un client SOAP Spring WS n'en crée aucun : il faut un interceptor qui ouvre le span `CLIENT` et envoie `traceparent`. Une lecture de table de transcodage en JDBC n'apparaît pas non plus sans instrumentation dédiée.
 
 ## Niveau 3 : métriques métier
 
@@ -440,6 +460,8 @@ La partie propre aux appels de modèle et aux tool calls (spans `chat` et `execu
 | Un maillon qui ne propage pas (bridge MQ, thread pool, appel asynchrone) | trace coupée, diagnostic impossible au-delà | tester la propagation de bout en bout en recette ; propager le contexte dans les exécuteurs asynchrones |
 | Span manuel sans `makeCurrent()` | les spans automatiques ne s'y rattachent pas, l'arbre est plat | ouvrir un scope autour du code instrumenté |
 | Tail sampling sans load balancing par `trace_id` | chaque instance de gateway voit une partie de la trace et décide au hasard | `loadbalancing` exporter devant les gateways, routé par `trace_id` |
+| Un span par méthode, par étape interne ou par élément de boucle | trace illisible, coût de stockage multiplié | spans aux frontières et aux étapes métier ; attributs et événements pour le reste (voir [Combien de spans ?](#combien-de-spans-)) |
+| Texte d'exception exporté tel quel (`recordException`, description du statut) | une exception peut citer la donnée traitée : Spring Integration met le message en échec (`failedMessage=…`) dans son texte, un parser cite la valeur refusée ; la donnée part dans la trace | retirer `exception.message` et la description du statut avant l'export (dans un `SpanExporter` ou dans la gateway), garder le type d'exception et la pile |
 | Erreurs métier attendues marquées `ERROR` | bruit dans les alertes, traces inutiles conservées | statut `ERROR` pour les erreurs techniques ; événement ou attribut pour les résultats métier |
 | PII dans les attributs et les logs | fuite vers un outil tiers, sujet RGPD | règles de nommage, masquage dans la gateway, revue des attributs |
 | Attributs de resource par défaut non relus | l'agent Java exporte par défaut la ligne de commande du processus (`process.command_args`), avec chemins, voire secrets passés en argument | désactiver le `ProcessResourceProvider` (`OTEL_JAVA_DISABLED_RESOURCE_PROVIDERS`), ou supprimer l'attribut dans la gateway |
@@ -455,7 +477,8 @@ La partie propre aux appels de modèle et aux tool calls (spans `chat` et `execu
 3. **Comment suivre une requête à travers Kafka ?** Le producer injecte `traceparent` dans les headers du record, le consumer l'extrait : span enfant pour un message unitaire, span link pour un batch.
 4. **Head ou tail sampling ?** Tail pour garder toutes les erreurs et les traces lentes, au prix d'une gateway avec load balancing par `trace_id` ; head pour réduire le volume en amont.
 5. **Pourquoi un Collector plutôt qu'un export direct ?** Découplage du backend, masquage centralisé, sampling, routage par tenant, résilience (batch, retry, mémoire tampon), changement de politique sans redéployer les applications.
-6. **Comment éviter que l'observabilité devienne une fuite de données ?** Règles de nommage des attributs, relecture des attributs par défaut, masquage dans la gateway, baggage minimal, rétention courte des traces, audit des écritures hors de la télémétrie.
+6. **Combien de spans pour une requête ?** Pas de nombre officiel : un span par entrée, par appel sortant (un par tentative) et par étape métier qui peut être lente ou échouer seule ; le contexte en attributs, les jalons en événements. Au-delà d'une vingtaine de spans pour une requête simple, on relit.
+7. **Comment éviter que l'observabilité devienne une fuite de données ?** Règles de nommage des attributs, relecture des attributs par défaut, masquage dans la gateway, baggage minimal, rétention courte des traces, audit des écritures hors de la télémétrie.
 
 ## Voir aussi
 
@@ -473,6 +496,12 @@ La partie propre aux appels de modèle et aux tool calls (spans `chat` et `execu
 - [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/)
 - [Agent Java OpenTelemetry](https://opentelemetry.io/docs/zero-code/java/agent/)
 - [Tail sampling processor (collector-contrib)](https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/main/processor/tailsamplingprocessor)
+- [Semantic conventions des spans HTTP](https://opentelemetry.io/docs/specs/semconv/http/http-spans) : un span par tentative d'envoi
+- [Semantic conventions des spans de messaging](https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/)
+- [Dapper, a Large-Scale Distributed Systems Tracing Infrastructure (Google)](https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/)
+- [Tracing Span Design: How Many Is Too Many](https://www.webstackbuilders.com/articles/opentelemetry-span-design-granularity-overhead)
+- [Distributed Tracing: Setup Without Span Overload](https://meetmycto.com/guides/rag-vector-distributed-tracing-opentelemetry)
+- [Structured Events Are the Basis of Observability (Honeycomb)](https://www.honeycomb.io/blog/structured-events-basis-observability)
 - [W3C Trace Context](https://www.w3.org/TR/trace-context/)
 - [W3C Baggage](https://www.w3.org/TR/baggage/)
 - [grafana/otel-lgtm](https://github.com/grafana/docker-otel-lgtm)
