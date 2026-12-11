@@ -15,12 +15,12 @@ Les termes techniques restent en anglais sur ce site (voir les conventions de la
 - **Agent** : Système où un LLM décide lui-même, à chaque tour, de l'étape suivante (appeler un outil, répondre, s'arrêter) dans une boucle. S'oppose au workflow, où le code fixe l'enchaînement. Voir [agent ou workflow](fondamentaux/agent-ou-workflow.md).
 - **Agent loop** : La boucle d'un agent : appel au modèle, exécution des tool calls demandés, réinjection des résultats, jusqu'à une réponse finale ou une limite. Voir [agent loop et harness](fondamentaux/agent-loop-et-harness.md).
 - **Approval out-of-band** : Accord de l'utilisateur obtenu hors de la conversation avec le modèle (notification, écran de confirmation), pour qu'un modèle ne puisse pas s'auto-approuver. Voir [intégration d'un MCP server](protocoles/integration-mcp-server.md).
-- **arc42** : Gabarit de documentation d'architecture en 12 sections, des objectifs aux risques. Voir [arc42](conception/arc42.md) et l'[article de fond](articles-de-fond/arc42.md).
+- **arc42** : Gabarit de documentation d'architecture en 12 sections, des objectifs aux risques. Voir [arc42](conception/arc42.md).
 - **AsyncAPI** : Spécification qui décrit les API événementielles (canaux, messages, schémas), l'équivalent d'OpenAPI pour Kafka et les brokers. Voir [agents et Kafka](integration/agents-kafka.md).
 
 ## C
 
-- **C4 (modèle)** : Quatre niveaux de schémas d'architecture logicielle : contexte, containers, components, code. Voir [C4](conception/c4.md) et l'[article de fond](articles-de-fond/modele-c4.md).
+- **C4 (modèle)** : Quatre niveaux de schémas d'architecture logicielle : contexte, containers, components, code. Voir [C4](conception/c4.md).
 - **CIBA (Client-Initiated Backchannel Authentication)** : Flux OpenID où le client demande l'authentification ou le consentement de l'utilisateur sur un autre appareil, sans redirection. Utile pour une approval out-of-band. Voir [identité des agents](securite-identite/identite-agents-delegation.md).
 - **Compensation** : Action métier qui annule l'effet d'une étape déjà réussie d'une saga (annuler une réservation, rembourser). Voir [booking saga](cas-usage-voyage/booking-saga.md).
 - **Confused deputy** : Un composant avec des droits élevés est amené à les utiliser pour le compte de quelqu'un qui ne les a pas. Risque central pour un MCP server. Voir [sécurité et autorisation MCP](securite-identite/mcp-authorization.md).
@@ -95,6 +95,7 @@ Les termes techniques restent en anglais sur ce site (voir les conventions de la
 
 ## T
 
+- **TOGAF** : Cadre d'architecture d'entreprise de l'Open Group, organisé autour d'un cycle (ADM) et de la gouvernance d'architecture. Voir [TOGAF](conception/togaf.md).
 - **Temporal** : Moteur d'exécution durable : le code d'un workflow est rejoué à partir de son historique d'événements après une panne. Voir [exécution durable](integration/execution-durable-temporal.md).
 - **Threat model** : Analyse structurée de ce qu'il faut protéger, contre qui, par quels chemins, et des contrôles en place. Voir le [threat model voyage](portfolio/threat-model-voyage.md).
 - **Token** : Selon le contexte, unité de texte lue par un modèle (le coût et la context window se comptent en tokens), ou jeton d'accès OAuth.

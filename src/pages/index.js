@@ -11,12 +11,11 @@ const SECTIONS = [
     stereotype: 'concept',
     cartes: [
       {titre: 'Fondamentaux des agents', lien: '/docs/fondamentaux', texte: 'Agent loop et harness, agent ou workflow, context engineering et RAG, patterns multi-agent.'},
-      {titre: 'Conception et méthode', lien: '/docs/conception', texte: 'arc42, C4, ADR, DDD, architecture hexagonale, outbox, ateliers de découverte du besoin.'},
+      {titre: 'Conception et méthode', lien: '/docs/conception', texte: 'arc42, C4, TOGAF, ADR, DDD, architecture hexagonale, outbox, ateliers de découverte du besoin.'},
       {titre: 'Protocoles', lien: '/docs/protocoles', texte: 'Tool contracts agent-ready pour MCP, intégration d’un MCP server, A2A.'},
       {titre: 'Sécurité et identité', lien: '/docs/securite-identite', texte: 'mTLS, OAuth2 et token exchange, prompt injection, autorisation MCP, gouvernance et audit.'},
       {titre: 'Intégration et événements', lien: '/docs/integration', texte: 'Agents sur Kafka et les systèmes existants, exécution durable avec Temporal.'},
       {titre: 'Fiabilité et evals', lien: '/docs/fiabilite-evals', texte: 'Deterministic simulation testing, evals et LLM-as-judge, OpenTelemetry et observabilité des agents.'},
-      {titre: 'Articles de fond', lien: '/docs/articles-de-fond', texte: 'TOGAF, le modèle C4 et arc42 en profondeur.'},
     ],
   },
   {
@@ -88,7 +87,7 @@ export default function Accueil() {
   return (
     <Layout
       title="Architecture d'entreprise, intégration et systèmes agentiques"
-      description="The Architecture Blog : fiches de référence et articles de fond sur l'architecture d'entreprise, l'intégration et les systèmes agentiques, appliqués au voyage, à l'e-commerce et à la pré-consultation.">
+      description="The Architecture Blog : fiches de référence et articles sur l'architecture d'entreprise, l'intégration et les systèmes agentiques, appliqués au voyage, à l'e-commerce et à la pré-consultation.">
       <main className={clsx('blueprint-grid', styles.page)}>
         <header className={styles.hero}>
           <div className={styles.heroTexte}>

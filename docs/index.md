@@ -12,11 +12,11 @@ Documentation de référence sur l'architecture de systèmes agentiques d'entrep
 | --- | --- |
 | [Glossaire](glossaire.md) | Les termes du site, une définition courte et la fiche qui les détaille. |
 | [Fondamentaux des agents](fondamentaux/agent-loop-et-harness.md) | Agent loop et harness, sessions et subagents, agent ou workflow, IA généraliste ou agent dédié, context engineering et RAG, patterns multi-agent. |
+| [Conception et méthode](conception/arc42.md) | arc42, modèle C4, TOGAF, ADR, DDD, architecture hexagonale, outbox et idempotence, ateliers de découverte du besoin. |
 | [Protocoles](protocoles/interfaces-agent-ready.md) | Interfaces agent-ready (tool contracts MCP), intégration d'un MCP server, A2A. |
 | [Sécurité et identité](securite-identite/mtls.md) | mTLS, identité des agents et token exchange, prompt injection et exfiltration, autorisation MCP, gouvernance, audit et multi-tenancy, guardrails. |
 | [Intégration et événements](integration/agents-kafka.md) | Agents dans une architecture Kafka et face aux systèmes existants, exécution durable avec Temporal. |
 | [Fiabilité et evals](fiabilite-evals/deterministic-simulation-testing.md) | Deterministic simulation testing, evals par personas simulés, evals et LLM-as-judge, OpenTelemetry, observabilité des agents. |
-| [Articles de fond](articles-de-fond/togaf.md) | Articles longs sur les cadres d'architecture : TOGAF, modèle C4, arc42. |
 | [Cas d'usage : voyage](cas-usage-voyage/index.md) | Architecture C4, booking saga, sécurité et délégation, exigences non fonctionnelles. |
 | [Cas d'usage : e-commerce](cas-usage-ecommerce/index.md) | Architecture C4, checkout saga, sécurité et contenu non fiable, exigences non fonctionnelles. |
 | [Cas d'usage : pré-consultation](cas-usage-pre-consultation/index.md) | Découverte du besoin, architecture et graphe du tour, red flags et escalade, données de santé. |
