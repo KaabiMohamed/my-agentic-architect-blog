@@ -67,6 +67,25 @@ Les fiches métier des cabinets de recrutement insistent sur le dernier point : 
 
 Ce tableau est une **synthèse de pratique**. Aucun texte normatif (ISO/IEC/IEEE 42010, TOGAF) n'assigne explicitement le LLD à l'architecte logiciel. La frontière HLD / LLD est une convention des grandes entreprises (banques, assurances, DSI). Dans une petite équipe produit, un même architecte ou tech lead couvre les deux.
 
+:::info Architecte technique : un voisin, pas un synonyme
+
+Les deux intitulés se recouvrent, mais ne désignent pas le même métier dans la plupart des grandes entreprises françaises.
+
+| | Architecte logiciel | Architecte technique |
+| --- | --- | --- |
+| Ce qu'il conçoit | La structure interne d'un système : découpage, couches, API, données, patterns | Le socle sur lequel il tourne : hébergement ou cloud, réseau, middleware, bases de données, sécurité, supervision |
+| Ses questions | Comment découper, quels attributs de qualité privilégier, quelles décisions techniques structurantes | Dimensionnement, haute disponibilité, reprise après sinistre, segmentation réseau, socle technique de référence |
+| Interlocuteurs proches | Les développeurs | La production, l'exploitation, les équipes plateforme |
+| Livrables typiques | ADR, vues C4 de niveaux 2 et 3, fitness functions | Dossier d'architecture technique, schémas réseau, plans de déploiement et de reprise, socles de référence |
+
+D'où vient la confusion :
+
+- **En France**, « architecte technique » désigne surtout le versant infrastructure et plateforme. L'APEC sépare « Architecte infrastructures » et « Architecte développement », ce dernier étant le plus proche de l'architecte logiciel ; le Cigref n'a pas de profil « architecte logiciel » et range les compétences voisines sous « Architecte technique ».
+- **Dans le monde anglophone**, *technical architect* est souvent plus large : le cadre public britannique l'emploie pour la conception technique d'un système, logiciel compris.
+- **En pratique**, une petite équipe confie souvent les deux casquettes à la même personne. Dans une grande organisation, ce sont deux rôles qui travaillent côte à côte sous l'architecte solution, comme le montre le schéma de la fiche [Architecte solution](architecte-solution.md).
+
+:::
+
 ### Ce que dit le modèle C4
 
 La FAQ du modèle C4 répartit les niveaux par auteur : le diagramme de contexte est souvent dessiné par un business analyst, le diagramme de containers par l'architecte, et les développeurs s'occupent des niveaux plus détaillés. Le niveau 4 (code) est optionnel et souvent omis, parce que le code en donne déjà une image très proche.
