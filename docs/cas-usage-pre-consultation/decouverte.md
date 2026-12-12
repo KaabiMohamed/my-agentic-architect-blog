@@ -1,7 +1,7 @@
 ---
 title: Découverte du besoin
 sidebar_label: Découverte du besoin
-sidebar_position: 3
+sidebar_position: 2
 description: "Comment le besoin de l'assistant de pré-consultation a été découvert : event storming du parcours, puis example mapping de l'étape Symptômes."
 ---
 

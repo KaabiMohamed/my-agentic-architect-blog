@@ -1,7 +1,7 @@
 ---
 title: Architecture
 sidebar_label: Architecture
-sidebar_position: 4
+sidebar_position: 3
 description: "Vues C4 de l'assistant de pré-consultation, graphe LangGraph d'un tour, ports et adaptateurs, et les ADR du cas d'usage."
 ---
 

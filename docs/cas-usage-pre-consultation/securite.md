@@ -1,7 +1,7 @@
 ---
 title: Sécurité, red flags et escalade
 sidebar_label: Sécurité et escalade
-sidebar_position: 5
+sidebar_position: 4
 description: "Red flags du cas, parcours d'escalade côté cabinet, threat model et minimisation des données de santé ; le mécanisme des guards est détaillé dans Guardrails et escalade."
 ---
 

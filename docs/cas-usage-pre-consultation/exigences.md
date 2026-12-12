@@ -1,7 +1,7 @@
 ---
 title: Exigences non fonctionnelles
 sidebar_label: Exigences non fonctionnelles
-sidebar_position: 2
+sidebar_position: 5
 description: "NFR de l'assistant de pré-consultation : latence par tour, disponibilité, coût, rétention et purge, traçabilité, données de santé et question du statut réglementaire."
 ---
 

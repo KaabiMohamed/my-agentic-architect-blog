@@ -154,10 +154,13 @@ const config = {
             title: 'Concepts',
             items: [
               {label: 'Fondamentaux des agents', to: '/docs/fondamentaux'},
+              {label: "Patterns de conception d'agents", to: '/docs/patterns-agents'},
+              {label: 'Conception et méthode', to: '/docs/conception'},
+              {label: "Le métier d'architecte", to: '/docs/metier-architecte'},
               {label: 'Protocoles', to: '/docs/protocoles'},
+              {label: 'Intégration et événements', to: '/docs/integration'},
               {label: 'Sécurité et identité', to: '/docs/securite-identite'},
               {label: 'Fiabilité et evals', to: '/docs/fiabilite-evals'},
-              {label: 'Intégration et événements', to: '/docs/integration'},
               {label: 'Glossaire', to: '/docs/glossaire'},
             ],
           },
@@ -166,6 +169,7 @@ const config = {
             items: [
               {label: 'Voyage', to: '/docs/cas-usage-voyage'},
               {label: 'E-commerce', to: '/docs/cas-usage-ecommerce'},
+              {label: 'Pré-consultation', to: '/docs/cas-usage-pre-consultation'},
               {label: 'Portfolio (ADR, threat model, PoC)', to: '/docs/portfolio'},
             ],
           },

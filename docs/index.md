@@ -12,11 +12,13 @@ Documentation de référence sur l'architecture de systèmes agentiques d'entrep
 | --- | --- |
 | [Glossaire](glossaire.md) | Les termes du site, une définition courte et la fiche qui les détaille. |
 | [Fondamentaux des agents](fondamentaux/agent-loop-et-harness.md) | Agent loop et harness, sessions et subagents, agent ou workflow, IA généraliste ou agent dédié, context engineering et RAG, patterns multi-agent. |
-| [Conception et méthode](conception/arc42.md) | arc42, modèle C4, TOGAF, ADR, DDD, architecture hexagonale, outbox et idempotence, ateliers de découverte du besoin, rôles d'architecte (entreprise, solution, logiciel). |
+| [Patterns de conception d'agents](fondamentaux/llm-propose-code-decide.md) | Le LLM propose, le code décide ; structured outputs, slots avec preuves, extraction puis rédaction, state graphs, prompt registry. |
+| [Conception et méthode](conception/arc42.md) | Documenter et décider (arc42, modèle C4, TOGAF, ADR), concevoir le domaine (event storming, DDD, architecture hexagonale), du besoin aux tests (example mapping, tests d'acceptance). |
+| [Le métier d'architecte](conception/architecte-entreprise.md) | Architecte d'entreprise, solution et logiciel : périmètre, livrables, gouvernance, carrière et référentiels. |
 | [Protocoles](protocoles/interfaces-agent-ready.md) | Interfaces agent-ready (tool contracts MCP), intégration d'un MCP server, A2A, UCP et ACP (commerce agentique). |
-| [Sécurité et identité](securite-identite/mtls.md) | mTLS, identité des agents et token exchange, prompt injection et exfiltration, autorisation MCP, gouvernance, audit et multi-tenancy, guardrails. |
-| [Intégration et événements](integration/agents-kafka.md) | Agents dans une architecture Kafka et face aux systèmes existants, exécution durable avec Temporal. |
-| [Fiabilité et evals](fiabilite-evals/deterministic-simulation-testing.md) | Deterministic simulation testing, evals par personas simulés, evals et LLM-as-judge, OpenTelemetry, observabilité des agents. |
+| [Intégration et événements](integration/agents-kafka.md) | Agents dans une architecture Kafka et face aux systèmes existants, outbox et idempotence, exécution durable avec Temporal. |
+| [Sécurité et identité](securite-identite/identite-agents-delegation.md) | Identité des agents et token exchange, mTLS, autorisation MCP, prompt injection et exfiltration, guardrails, gouvernance, audit et multi-tenancy. |
+| [Fiabilité et evals](fiabilite-evals/evals-llm-as-judge.md) | Evals et LLM-as-judge, evals par personas simulés, deterministic simulation testing, OpenTelemetry, observabilité des agents. |
 | [Cas d'usage : voyage](cas-usage-voyage/index.md) | Architecture C4, booking saga, sécurité et délégation, exigences non fonctionnelles. |
 | [Cas d'usage : e-commerce](cas-usage-ecommerce/index.md) | Architecture C4, checkout saga, sécurité et contenu non fiable, exigences non fonctionnelles. |
 | [Cas d'usage : pré-consultation](cas-usage-pre-consultation/index.md) | Découverte du besoin, architecture et graphe du tour, red flags et escalade, données de santé. |
