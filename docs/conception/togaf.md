@@ -249,6 +249,7 @@ Ces trois éléments alimentent directement un premier ADR et le dossier [arc42]
 
 - [Le modèle C4](c4.md) et [arc42](arc42.md) : les deux autres cadres de documentation de Conception et méthode.
 - [ADR](adr.md) : consigner les décisions prises pendant l'ADM.
+- [Architecte d'entreprise](architecte-entreprise.md) et [architecte solution](architecte-solution.md) : les rôles qui portent l'ADM au quotidien.
 - [Gouvernance, audit et multi-tenancy des agents](../securite-identite/gouvernance-audit-multitenancy.md) : la gouvernance d'architecture appliquée aux agents.
 - [Portfolio](../portfolio/index.md) : des ADR et un threat model sur le cas voyage.
 
