@@ -53,6 +53,34 @@ Hohpe et Woolf distinguent deux familles : **se souvenir** des messages traités
 
 Deux techniques sont **best-effort** et ne suffisent pas seules : un cache de déduplication avec TTL (Redis `SET NX`), et la détection de doublons du broker (fenêtre de 5 minutes pour SQS FIFO, fenêtre configurable sur Azure Service Bus). Une redelivery après la fenêtre passe.
 
+### Les meilleures alternatives, en schéma
+
+Chaque schéma suit le même scénario : première livraison (1 et 2), redelivery du même message (3 et 4), et en rouge le chemin évité.
+
+**Effet naturellement idempotent.** Le message porte l'état cible : le réécrire ne change rien.
+
+[![Diagramme dynamique C4 en style séquence : broker Kafka, service commande, base des commandes. 1. Le service reçoit order.paid pour la commande 42. 2. Il écrit status = PAID. 3. Il reçoit encore le même message. 4. Il réécrit status = PAID : même état, rien ne change. Chemin évité : appliquer un delta, stock = stock - 1.](/img/schemas/fiche-ic-etat-absolu.drawio.svg)](pathname:///img/schemas/fiche-ic-etat-absolu.drawio.svg)
+
+*Diagramme dynamique C4 : un état absolu se réécrit sans effet (4) ; un delta s'appliquerait deux fois.*
+
+**Contrainte métier.** La base refuse une seconde création pour la même clé métier.
+
+[![Diagramme dynamique C4 en style séquence : broker Kafka, service stock, base avec la table des réservations et une contrainte UNIQUE sur order_id. 1. Le service reçoit order.paid pour la commande 42. 2. Il insère la réservation. 3. Il reçoit encore le message. 4. La seconde insertion viole l'unicité sur order_id et est ignorée. Chemin évité : insérer sans contrainte d'unicité.](/img/schemas/fiche-ic-contrainte-metier.drawio.svg)](pathname:///img/schemas/fiche-ic-contrainte-metier.drawio.svg)
+
+*Diagramme dynamique C4 : la contrainte d'unicité sur order_id refuse la seconde réservation (4).*
+
+**Version par agrégat.** Une mise à jour conditionnelle ignore une version déjà appliquée, ou plus ancienne.
+
+[![Diagramme dynamique C4 en style séquence : broker Kafka, service catalogue, base des produits avec la dernière version appliquée. 1. Le service reçoit product.updated pour le produit 7 en version 12. 2. Il met à jour si la version stockée est inférieure à 12 : une ligne modifiée. 3. Il reçoit encore la version 12. 4. La mise à jour conditionnelle ne modifie aucune ligne. Chemin évité : appliquer sans comparer la version.](/img/schemas/fiche-ic-version.drawio.svg)](pathname:///img/schemas/fiche-ic-version.drawio.svg)
+
+*Diagramme dynamique C4 : la mise à jour conditionnelle ne touche aucune ligne au second passage (4), et protège aussi des messages en retard.*
+
+**Clé propagée en aval.** L'effet est un appel externe : l'`event_id` devient l'idempotency key de l'API.
+
+[![Diagramme dynamique C4 en style séquence : broker Kafka, service remboursement, PSP externe qui gère l'Idempotency-Key. 1. Le service reçoit refund.requested avec l'event_id E1. 2. Il demande le remboursement au PSP avec Idempotency-Key E1. 3. Il reçoit encore E1. 4. Il rappelle avec la même clé E1, et le PSP rejoue sa réponse sans second remboursement. Chemin évité : générer une nouvelle clé à chaque essai.](/img/schemas/fiche-ic-cle-propagee.drawio.svg)](pathname:///img/schemas/fiche-ic-cle-propagee.drawio.svg)
+
+*Diagramme dynamique C4 : le PSP reconnaît la clé E1 et ne rembourse qu'une fois (4).*
+
 ## Garantit / ne garantit pas
 
 | Garantit | Ne garantit pas |
