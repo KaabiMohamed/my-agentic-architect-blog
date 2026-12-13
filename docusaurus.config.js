@@ -155,6 +155,7 @@ const config = {
             items: [
               {label: 'Fondamentaux des agents', to: '/docs/fondamentaux'},
               {label: "Patterns de conception d'agents", to: '/docs/patterns-agents'},
+              {label: 'Fiches patterns', to: '/docs/fiches-patterns'},
               {label: 'Conception et méthode', to: '/docs/conception'},
               {label: "Le métier d'architecte", to: '/docs/metier-architecte'},
               {label: 'Protocoles', to: '/docs/protocoles'},
