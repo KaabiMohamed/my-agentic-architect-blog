@@ -22,16 +22,19 @@ Le même que pour l'outbox : le service de commande écrit en base, puis publie 
 
 ## Le schéma
 
-[![Schéma du pattern listen to yourself. En rouge pointillé, le chemin classique : le service écrit en base, puis publie ; un arrêt entre les deux fait diverger la base et les autres services (dual write). Avec le pattern : le service valide la commande et publie l'événement sur le broker, un journal durable, qui est la seule écriture (1). Le consommateur interne du même service se relit (2) et met à jour la base du service (3). Les autres services, facturation et stock, consomment le même événement (4). Une note indique le prix : le service ne relit pas tout de suite sa propre écriture, il n'y a pas de read-your-writes.](/img/schemas/fiche-listen-to-yourself.drawio.svg)](pathname:///img/schemas/fiche-listen-to-yourself.drawio.svg)
+[![Diagramme dynamique C4 du pattern listen to yourself. Dans la frontière du service de commande : l'API commande, la base de commandes et un consommateur interne ; à l'extérieur : le client, le broker Kafka et la facturation. 1. Le client passe une commande en HTTPS. 2. L'API lit l'état dans la base pour valider, en lecture seule. 3. L'API publie order.placed sur le broker. 4. L'API répond 202 « en cours » au client. 5. Le broker livre order.placed au consommateur interne. 6. Le consommateur met à jour la base. 7. Le broker livre le même événement à la facturation. Une boîte rouge rappelle que l'API n'écrit jamais en base, sinon c'est un dual write entre la base et le broker. Une note indique le prix : entre les étapes 3 et 6, la base montre l'ancien état, et l'API valide sur un état qui peut être en retard.](/img/schemas/fiche-listen-to-yourself.drawio.svg)](pathname:///img/schemas/fiche-listen-to-yourself.drawio.svg)
 
-*Une seule écriture, sur le broker ; la base du service n'est qu'un abonné de plus.*
+*Diagramme dynamique C4 : une seule écriture, sur le broker ; dans son propre service, la base n'est qu'un abonné de plus.*
 
 ## Comment ça marche
 
-1. Le service **valide** la commande avec son état local, puis **publie** l'événement. Une fois que le broker l'a accepté, la commande est acceptée : l'appelant reçoit « en cours », pas le résultat final.
-2. Le **consommateur interne** du service lit l'événement, comme n'importe quel abonné.
-3. Il **met à jour la base du service**, de façon idempotente (`event_id` ou offset déjà traité).
-4. Les **autres services** consomment le même événement, de leur côté.
+1. Le client **passe une commande** à l'API.
+2. L'API **valide** la commande en lisant l'état local, sans jamais écrire en base.
+3. Elle **publie** `order.placed` sur le broker : c'est la seule écriture.
+4. Dès que le broker a accepté l'événement, elle répond **« en cours »** (202), pas le résultat final.
+5. Le broker livre l'événement au **consommateur interne** du service, comme à n'importe quel abonné.
+6. Le consommateur **met à jour la base**, de façon idempotente (`event_id` ou offset déjà traité).
+7. Les **autres services** (ici la facturation) reçoivent le même événement, de leur côté.
 
 ## Garantit / ne garantit pas
 
@@ -72,4 +75,4 @@ Un agent qui agit, puis relit l'état au tour suivant, peut ne pas voir sa propr
 - **Event sourcing** : le journal est aussi la source ; on peut le voir comme une forme poussée de ce pattern, avec un event store. Voir la [fiche](./event-sourcing.md).
 - **CQRS** : la base du service joue le rôle d'un read model.
 - **Idempotent consumer** : obligatoire pour le consommateur interne.
-- Le nom vient d'un article d'Oliver Libutzki, « Listen to Yourself: A Design Pattern for Event-Driven Microservices » (2018, à vérifier).
+- Le nom vient d'un article publié sur Medium, « Listen to Yourself: A Design Pattern for Event-Driven Microservices » (2018), attribué à Oded Shopen (à vérifier). Confluent le présente dans son cours sur les microservices événementiels, en conseillant l'outbox ou l'event sourcing dans de nombreux cas.

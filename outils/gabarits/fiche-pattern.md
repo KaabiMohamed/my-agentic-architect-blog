@@ -12,14 +12,16 @@ Une fiche pattern se lit en 5 minutes. Elle sert à comprendre un pattern de bou
 - Le fichier va dans `docs/fiches-patterns/<nom>.md` et doit être ajouté au groupe « Fiches patterns » de `sidebars.js`.
 - Mettre à jour la carte : statut ✅ et lien dans `docs/fiches-patterns/index.md`, nom ajouté à `ECRITES` dans `outils/schemas/fiche_carte_patterns.py`, puis régénérer le schéma.
 
-## Convention du schéma
+## Convention du schéma : diagramme dynamique C4
 
-- Script `outils/schemas/fiche_<nom>.py`, rendu `static/img/schemas/fiche-<nom>.drawio.svg`, titre « <Pattern> en un coup d'œil ».
-- Les participants sont des boîtes, les flèches sont numérotées et suivent les étapes de « Comment ça marche ».
-- Le chemin naïf, ou le point de panne que le pattern neutralise, est en rouge pointillé, avec une boîte `risque`.
-- La zone qui porte la garantie (transaction, frontière) est encadrée (`frame`, kind `systeme`).
-- Le prix à payer (doublon, latence, compensation) est dans une boîte `note`.
-- Une phrase en italique, en bas du schéma, résume la garantie.
+Le schéma suit la notation du **diagramme dynamique C4** : il montre une interaction précise entre des éléments typés, dans l'ordre.
+
+- Script `outils/schemas/fiche_<nom>.py`, rendu `static/img/schemas/fiche-<nom>.drawio.svg`, titre « <Pattern> · diagramme dynamique C4 ».
+- Chaque élément porte son nom, son type entre crochets (`[Personne]`, `[Container : application]`, `[Container : base de données]`, `[Système logiciel]`) et, si utile, sa responsabilité.
+- La frontière du système est encadrée (`frame`, kind `systeme`) ; ce qui est dehors est en `externe`.
+- Les relations sont numérotées dans l'ordre (« 1. », « 2. »…), avec un verbe et, si utile, la technologie entre crochets (`[HTTPS]`, `[SQL]`, `[Kafka]`). Une réponse ou une lecture est en pointillé.
+- Les étapes de « Comment ça marche » reprennent exactement la numérotation du schéma.
+- Sous le diagramme : une boîte `risque` pour ce que le pattern interdit ou neutralise, une boîte `note` pour le prix à payer, et une phrase en italique qui résume la garantie.
 
 ## Blocs
 
