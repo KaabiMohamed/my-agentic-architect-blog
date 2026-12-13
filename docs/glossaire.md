@@ -41,6 +41,7 @@ Les termes techniques restent en anglais sur ce site (voir les conventions de la
 ## E
 
 - **Evals** : Jeux de test et mesures de la qualité d'un système à base de LLM : assertions déterministes, LLM-as-judge, métriques métier. Voir [evals et LLM-as-judge](fiabilite-evals/evals-llm-as-judge.md).
+- **Event sourcing** : Stocker la suite des événements d'un agrégat plutôt que son état courant ; l'état se recalcule en les rejouant. Voir la [fiche event sourcing](fiches-patterns/event-sourcing.md).
 - **Event storming** : Atelier collaboratif qui reconstitue un processus métier à partir de ses événements de domaine. Voir la [fiche](conception/event-storming.md).
 - **Excessive agency** : Un agent dispose de plus d'outils, de droits ou d'autonomie que sa tâche ne l'exige. Voir le [threat model voyage](portfolio/threat-model-voyage.md).
 
@@ -63,6 +64,7 @@ Les termes techniques restent en anglais sur ce site (voir les conventions de la
 
 ## L
 
+- **Listen to yourself** : Un service publie l'événement d'abord, puis met à jour sa propre base en le consommant lui-même : une seule écriture, au prix du read-your-writes. Voir la [fiche](fiches-patterns/listen-to-yourself.md).
 - **LLM-as-judge** : Utiliser un modèle pour noter les sorties d'un autre selon une rubrique. Utile mais biaisé : à calibrer sur des annotations humaines. Voir [evals et LLM-as-judge](fiabilite-evals/evals-llm-as-judge.md).
 
 ## M
