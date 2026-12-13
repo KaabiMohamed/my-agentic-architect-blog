@@ -20,7 +20,9 @@ Les termes techniques restent en anglais sur ce site (voir les conventions de la
 - **Architecte d'entreprise (enterprise architect)** : Architecte qui répond de la cohérence du portefeuille de l'entreprise (capacités, applications, données, technologies) sur 3 à 5 ans. Il fixe les principes, les standards, les cartographies et la feuille de route, et cadre les initiatives confiées aux architectes solution. En France, on parle aussi d'urbaniste du SI. Voir [Architecte d'entreprise](conception/architecte-entreprise.md).
 - **Architecte logiciel (software architect)** : Architecte d'un système : sa structure interne, ses attributs de qualité et ses décisions techniques, au plus près du code (ADR, vues C4 de niveaux 2 et 3, fitness functions). Le rôle est souvent tenu par un staff ou principal engineer. Voir [Architecte logiciel](conception/architecte-logiciel.md).
 - **Architecte solution (solution architect)** : Architecte d'une solution qui traverse plusieurs systèmes, entre les garde-fous de l'architecture d'entreprise et la conception détaillée des équipes ; il présente ses choix à l'architecture board et les consigne en ADR. Voir [Architecte solution](conception/architecte-solution.md).
-- **Architecte technique** : En France, architecte du socle sur lequel tournent les systèmes : hébergement ou cloud, réseau, middleware, sécurité, haute disponibilité et reprise. Voisin de l'architecte logiciel, qui conçoit la structure interne d'un système, mais pas synonyme. Voir l'encadré de la fiche [Architecte logiciel](conception/architecte-logiciel.md#qui-fait-quoi).
+- **Architecte technique** : En France, architecte du socle sur lequel tournent les systèmes : hébergement ou cloud, réseau, middleware, sécurité, haute disponibilité et reprise. Voisin de l'architecte logiciel, qui conçoit la structure interne d'un système, mais pas synonyme. Voir l'encadré de la fiche [Architecte logiciel](conception/architecte-logiciel.md).
+- **Architectural runway** : Dans SAFe, l'avance d'architecture et d'infrastructure (code, composants, plateforme) qui permet de livrer les prochaines features sans refonte. Elle s'étend par des enablers et s'use à chaque livraison.
+- **ART (Agile Release Train)** : Dans SAFe, un train de 5 à 12 équipes agiles qui planifient, livrent et font la démo ensemble, au rythme d'un PI. Son architecte est le System Architect.
 - **AsyncAPI** : Spécification qui décrit les API événementielles (canaux, messages, schémas), l'équivalent d'OpenAPI pour Kafka et les brokers. Voir [agents et Kafka](integration/agents-kafka.md).
 
 ## C
@@ -43,6 +45,7 @@ Les termes techniques restent en anglais sur ce site (voir les conventions de la
 - **Evals** : Jeux de test et mesures de la qualité d'un système à base de LLM : assertions déterministes, LLM-as-judge, métriques métier. Voir [evals et LLM-as-judge](fiabilite-evals/evals-llm-as-judge.md).
 - **Event sourcing** : Stocker la suite des événements d'un agrégat plutôt que son état courant ; l'état se recalcule en les rejouant. Voir la [fiche event sourcing](fiches-patterns/event-sourcing.md).
 - **Event storming** : Atelier collaboratif qui reconstitue un processus métier à partir de ses événements de domaine. Voir la [fiche](conception/event-storming.md).
+- **Enabler** : Dans SAFe, un élément de backlog qui ne livre pas de fonctionnalité au client mais prépare les suivantes : exploration, architecture, infrastructure ou conformité. Il existe au niveau epic, capability, feature et story.
 - **Excessive agency** : Un agent dispose de plus d'outils, de droits ou d'autonomie que sa tâche ne l'exige. Voir le [threat model voyage](portfolio/threat-model-voyage.md).
 
 ## F
@@ -84,6 +87,7 @@ Les termes techniques restent en anglais sur ce site (voir les conventions de la
 
 - **Prompt injection** : Des instructions cachées dans une entrée (message, page web, email, résultat d'outil) détournent le comportement du modèle. Indirecte quand elles viennent d'un contenu tiers. Voir [prompt injection et exfiltration](securite-identite/prompt-injection.md).
 - **Prompt registry** : Référentiel versionné des prompts, avec revue et déploiement comme du code. Voir la [fiche](fondamentaux/prompt-registry.md).
+- **PI (Planning Interval) et PI Planning** : Dans SAFe, le PI (Program Increment avant la version 6.0) est le cycle de 8 à 12 semaines d'un ART. Le PI Planning est l'événement de deux jours où toutes les équipes planifient ensemble ; l'architecte y présente la vision d'architecture le premier jour.
 
 ## R
 
