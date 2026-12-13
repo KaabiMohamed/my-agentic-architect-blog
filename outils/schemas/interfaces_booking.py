@@ -1,36 +1,40 @@
-from schemas import Diagram
+"""Trois tool contracts, une seule réservation : diagramme dynamique C4, style séquence."""
+import c4
 
-d = Diagram("Trois tool contracts, une seule réservation", 1080, 720, name="Tool contracts booking")
+TYPE_SCHEMA = "dynamique"
 
-X = {"agent": 170, "mcp": 540, "voyageur": 910}
-d.box("agent", 70, 95, 200, 60, "Agent", kind="agent", sub="harness + modèle")
-d.box("mcp", 440, 95, 200, 60, "MCP server", kind="outil", sub="plateforme de voyage")
-d.box("voyageur", 810, 95, 200, 60, "Voyageur", kind="humain", sub="app mobile")
-for k, cx in X.items():
-    d.edge(f"vie-{k}", None, None, p0=(cx, 155), p1=(cx, 640), arrow="none", dashed=True, color="#94a3b8", width=1.2)
+d = c4.diagramme("dynamique", "Trois tool contracts, une seule réservation", 1200, 890, name="Tool contracts booking")
 
+c4.groupe(d, "lecture", 40, 188, 1020, 200, "Lecture seule : 1 à 4")
+c4.groupe(d, "ecriture", 40, 403, 1020, 280, "Écriture engageante : 5 à 10")
 
-def msg(id, s, t, y, label, **kw):
-    d.edge(id, None, None, label, p0=(X[s], y), p1=(X[t], y), offset=(0, -13), **kw)
+c4.container(d, "agent", 70, 90, "Agent", "application", "harness + modèle", agent=True, w=220, h=80)
+c4.container(d, "mcp", 440, 90, "MCP server", "application", "plateforme de voyage", w=220, h=80)
+c4.personne(d, "voyageur", 810, 90, "Voyageur", "app mobile", w=220, h=80)
+for e in ("agent", "mcp", "voyageur"):
+    c4.ligne_de_vie(d, e, 700)
 
+messages = [
+    ("agent", "mcp", 248, "appelle search_offers(CDG, JFK, 2026-12-18)", "MCP", False),
+    ("mcp", "agent", 288, "renvoie offres + offerId + expiresAt", None, True),
+    ("agent", "mcp", 328, "appelle reprice_offer(offerId)", "MCP", False),
+    ("mcp", "agent", 368, "renvoie CONFIRMED · 612 EUR", None, True),
+    ("agent", "mcp", 463, "appelle create_booking(offerId, 612 EUR, K)", "MCP", False),
+    ("mcp", "agent", 503, "renvoie PENDING_APPROVAL", None, True),
+    ("mcp", "voyageur", 543, "envoie une demande d'approval", "push, CIBA", False),
+    ("voyageur", "mcp", 583, "approuve, hors du modèle", None, True),
+    ("agent", "mcp", 623, "rappelle create_booking(…, même K)", "MCP", False),
+    ("mcp", "agent", 663, "renvoie CONFIRMED · PNR", None, True),
+]
+for i, (s, t, y, label, techno, retour) in enumerate(messages):
+    c4.message(d, f"m{i + 1}", s, t, y, label, techno, n=i + 1, reponse=retour)
 
-d.frame("lecture", 40, 175, 1000, 185, "Lecture seule", kind="zone")
-d.text("lecture-tech", 640, 187, 385, 20, "readOnlyHint · scope trips.read", size=12, color="#475569", align="right")
-msg("m1", "agent", "mcp", 235, "1 · search_offers(CDG, JFK, 2026-12-18)")
-msg("m2", "mcp", "agent", 270, "offres + offerId + expiresAt", dashed=True)
-msg("m3", "agent", "mcp", 305, "2 · reprice_offer(offerId)")
-msg("m4", "mcp", "agent", 340, "CONFIRMED · 612 EUR", dashed=True)
-
-d.frame("ecriture", 40, 380, 1000, 245, "Écriture engageante", kind="systeme")
-d.text("ecriture-tech", 560, 392, 465, 20, "destructiveHint · scope trips.book · idempotency key K", size=12, color="#4338ca", align="right")
-msg("m5", "agent", "mcp", 435, "3 · create_booking(offerId, 612 EUR, K)")
-msg("m6", "mcp", "agent", 470, "PENDING_APPROVAL", dashed=True)
-msg("m7", "mcp", "voyageur", 505, "4 · demande d'approval (push, CIBA)", color="#db2777")
-msg("m8", "voyageur", "mcp", 540, "5 · approuve, hors du modèle", dashed=True, color="#db2777")
-msg("m9", "agent", "mcp", 575, "6 · create_booking(…, même K)", color="#4f46e5", width=2.4)
-msg("m10", "mcp", "agent", 610, "CONFIRMED · PNR", dashed=True)
-
-d.text("note", 40, 655, 1000, 50,
-       "Après un timeout, le résultat est inconnu, pas négatif : on rappelle avec la même clé K.\n"
-       "Une nouvelle clé pourrait créer une double réservation.",
+c4.annotation(d, "contrat-lecture", 40, 715, 300, 60, "Contrat de 1 à 4", "readOnlyHint · scope trips.read")
+c4.annotation(d, "contrat-ecriture", 355, 715, 360, 60, "Contrat de 5 à 10", "destructiveHint · scope trips.book · idempotency key K")
+c4.annotation(d, "risque", 730, 715, 330, 60, "✕ Une nouvelle clé après un timeout",
+              "pourrait créer une double réservation", genre="risque")
+d.text("note", 40, 790, 1020, 30,
+       "Après un timeout, le résultat est inconnu, pas négatif : on rappelle avec la même clé K.",
        size=14, italic=True, color="#475569")
+c4.libelle_legende(d, "note", "Contrat de l'outil")
+c4.legende(d, 40, 835, largeur_case=148)

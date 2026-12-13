@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("Où se situe l'architecte solution", 1120, 660, name="Rôle de l'architecte solution")
 
 d.text("sous-titre", 32, 62, 1060, 24,

@@ -64,14 +64,18 @@ def diagramme(type_: str, perimetre: str, largeur: int, hauteur: int, etat: str 
     titre = " · ".join([DIAGRAMMES[type_], perimetre] + ([etat] if etat else []))
     d = Diagram(titre, largeur, hauteur, name=name or titre)
     d.c4 = {"type": type_, "elements": {}, "relations": {}, "annotations": set(),
-            "legende": set(), "frontieres": set(), "groupes": set()}
+            "legende": set(), "frontieres": set(), "groupes": set(), "vies": set()}
     return d
 
 
 def _element(d, id, type_, x, y, nom, techno=None, description=None, w=220, h=None, size=15):
     libelle, kind, shape = ELEMENTS[type_]
     entete = f"[{libelle} : {techno}]" if techno else f"[{libelle}]"
-    lignes = [entete] + (textwrap.wrap(description, max(18, int(w / 7.4))) if description else [])
+    largeur = max(18, int(w / 7.4))
+    lignes = textwrap.wrap(entete, largeur) or [entete]
+    if description:  # un « \n » voulu dans la description est gardé
+        for para in description.split("\n"):
+            lignes += textwrap.wrap(para, largeur) or [""]
     if h is None:
         h = 50 + 17 * len(lignes) + (24 if shape == "cylinder" else 0)
     d.box(id, x, y, w, h, nom, kind=kind, sub="\n".join(lignes), shape=shape, size=size)
@@ -144,16 +148,56 @@ def relation(d, id, src, dst, intention, techno=None, n=None, reponse=False, int
     else:
         kw.setdefault("offset", (0, -13))
         d.edge(id, src, dst, label, dashed=reponse, size=12, **kw)
-    d.c4["relations"][id] = {"label": label, "n": n, "interdit": interdit}
+    d.c4["relations"][id] = {"label": label, "n": n, "interdit": interdit, "reponse": reponse and not interdit}
 
 
-def annotation(d, id, x, y, w, h, titre, texte=None, genre="note"):
-    """Hors modèle : ce que le pattern interdit (genre="risque") ou son prix (genre="note").
+def ligne_de_vie(d, id_element, y_bas):
+    """Style séquence : ligne de vie pointillée sous un élément déjà posé (container, personne…)."""
+    b = d.boxes[id_element]
+    vid = f"vie-{id_element}"
+    d.edge(vid, None, None, p0=(b.cx, b.y + b.h), p1=(b.cx, y_bas), arrow="none", dashed=True,
+           color="#94a3b8", width=1.2)
+    d.c4["vies"].add(vid)
+    return b.cx
 
+
+def message(d, id, src, dst, y, intention, techno=None, n=None, reponse=False, interdit=False, decalage=0, **kw):
+    """Style séquence : message horizontal entre les lignes de vie de src et dst, à la hauteur y.
+
+    src == dst : boucle sur la même ligne de vie (traitement local). `decalage` déplace l'étiquette verticalement.
+    """
+    xs, xd = d.boxes[src].cx, d.boxes[dst].cx
+    if src == dst:
+        kw.setdefault("points", [(xs + 46, y), (xs + 46, y + 24)])
+        relation(d, id, None, None, intention, techno, n=n, reponse=reponse, interdit=interdit,
+                 p0=(xs, y), p1=(xs + 2, y + 24), pos=(xs + 54, y + 2 + decalage, 300), **kw)
+        d.c4["relations"][id].update({"src": src, "dst": dst})
+        return
+    kw.setdefault("offset", (0, -12 + decalage))
+    relation(d, id, None, None, intention, techno, n=n, reponse=reponse, interdit=interdit,
+             p0=(xs, y), p1=(xd, y), **kw)
+    d.c4["relations"][id].update({"src": src, "dst": dst})
+
+
+LEGENDE_ANNOTATIONS = {"risque": "Risque", "note": "Remarque"}
+
+
+def annotation(d, id, x, y, w, h, titre, texte=None, genre="note", legende=None):
+    """Hors modèle : un risque (genre="risque") ou une remarque (genre="note").
+
+    legende : le libellé de ce genre dans la légende. Par défaut « Risque » et « Remarque » ;
+    une fiche pattern passe « Ce que le pattern évite » et « Prix à payer ».
     À placer en dehors des éléments et des frontières, pour ne pas la confondre avec un élément.
     """
     d.box(id, x, y, w, h, titre, kind=genre, sub=texte, size=14)
     d.c4["annotations"].add(id)
+    if legende:
+        d.c4.setdefault("legendes_annotations", {})[genre] = legende
+
+
+def libelle_legende(d, genre, libelle):
+    """Change le libellé d'un genre d'annotation dans la légende (équivaut à annotation(..., legende=))."""
+    d.c4.setdefault("legendes_annotations", {})[genre] = libelle
 
 
 def legende(d, x, y, largeur_case=170):
@@ -170,13 +214,18 @@ def legende(d, x, y, largeur_case=170):
         d.c4["legende"].add(lid)
         cx += largeur_case + 12
     genres = {d.boxes[a].kind for a in d.c4["annotations"]}
-    for genre, libelle in (("risque", "Ce que le pattern évite"), ("note", "Prix à payer")):
+    libelles = {**LEGENDE_ANNOTATIONS, **d.c4.get("legendes_annotations", {})}
+    for genre in ("risque", "note"):
+        libelle = libelles[genre]
         if genre in genres:
             lid = f"leg-{genre}"
             d.box(lid, cx, y, largeur_case, 36, libelle, kind=genre, size=12)
             d.c4["legende"].add(lid)
             cx += largeur_case + 12
-    traits = [("leg-rel", "relation", False, "#334155"), ("leg-rep", "réponse, lecture", True, "#334155")]
+    rels = d.c4["relations"].values()
+    traits = [("leg-rel", "relation", False, "#334155")]
+    if any(r.get("reponse") for r in rels):
+        traits.append(("leg-rep", "réponse, lecture", True, "#334155"))
     if any(r["interdit"] for r in d.c4["relations"].values()):
         traits.append(("leg-int", "chemin évité", True, "#dc2626"))
     for i, (lid, libelle, pointille, couleur) in enumerate(traits):

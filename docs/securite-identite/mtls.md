@@ -59,9 +59,9 @@ La CA est la préfecture qui délivre les passeports : le douanier ne connaît p
 
 L'authentification se joue pendant le handshake TLS, avant tout échange de données applicatives.
 
-[![Diagramme de séquence mTLS : handshake TLS avec échange des certificats client et serveur, preuve signée par le client, puis requête applicative et contrôle d'autorisation](/img/schemas/mtls-sequence.drawio.svg)](pathname:///img/schemas/mtls-sequence.drawio.svg)
+[![Diagramme dynamique C4 en style séquence entre le client, le serveur (TLS termination) et l'application serveur. Handshake TLS : 1, le client ouvre la connexion ; 2, le serveur envoie son certificat et une CertificateRequest ; 3, le client vérifie le serveur ; 4, le client envoie son certificat et la preuve signée CertificateVerify ; 5, le serveur vérifie le client ; 6, la session TLS est établie. Appel : 7, le client envoie la requête chiffrée ; 8, le serveur la transmet à l'application avec l'identité du certificat ; 9, l'application vérifie que cette identité a le droit d'appeler ; 10 et 11, la réponse revient au client. Annotations : si 3 ou 5 échoue, la connexion est coupée ; si 9 échoue, refus HTTP 403](/img/schemas/mtls-sequence.drawio.svg)](pathname:///img/schemas/mtls-sequence.drawio.svg)
 
-*La séquence complète : le handshake mutuel, puis la requête et la vérification des droits.*
+*Diagramme dynamique C4 : la séquence complète, le handshake mutuel, puis la requête et la vérification des droits.*
 
 - **Étape 4, le cœur du mécanisme** : le client signe un morceau de l'échange avec sa clé privée. Il prouve ainsi qu'il possède la clé, et pas seulement une copie du certificat. Aucune clé privée ne circule.
 - **Étape 9, souvent oubliée** : authentifier n'est pas autoriser. Si la CA signe les certificats de cinquante applications, les cinquante passent le handshake. L'application doit encore lire l'identité portée par le certificat et vérifier qu'elle a le droit de faire cet appel.
@@ -70,9 +70,9 @@ L'authentification se joue pendant le handshake TLS, avant tout échange de donn
 
 En production, aucun certificat n'est fabriqué à la main. Une plateforme les signe à la demande des services, par API, et un agent les renouvelle.
 
-[![Architecture mTLS en production : un agent sur chaque service génère la clé, obtient un certificat auprès d'une plateforme PKI grâce à l'identité fournie par l'infrastructure, puis le renouvelle](/img/schemas/mtls-production.drawio.svg)](pathname:///img/schemas/mtls-production.drawio.svg)
+[![Diagramme de containers C4 du mTLS en production. Éléments : la root CA externe (HSM, clé offline) ; la plateforme PKI (Vault PKI, Infisical, AWS Private CA…) avec l'issuing CA, les policies, l'inventory et audit et la revocation (CRL, OCSP) ; le système externe workload identity (Kubernetes service account, IAM role) ; dans le service client et le service serveur, un certificate agent (cert-manager, SPIRE…), l'application, un keystore et un truststore. Relations : la root CA signe l'issuing CA puis repasse offline ; chaque certificate agent prouve sa workload identity, envoie un CSR (clé publique seule) à l'issuing CA et reçoit un certificat short-lived, puis écrit clé et certificat dans son keystore ; l'application cliente appelle l'application serveur en mTLS](/img/schemas/mtls-production.drawio.svg)](pathname:///img/schemas/mtls-production.drawio.svg)
 
-*Des certificats émis et renouvelés par une plateforme, sans intervention humaine.*
+*Diagramme de containers C4 : des certificats émis et renouvelés par une plateforme, sans intervention humaine.*
 
 Trois points distinguent cette approche d'une installation manuelle :
 

@@ -1,36 +1,33 @@
-from schemas import Diagram
+"""Sauvegarde d'un agrégat avec l'outbox : diagramme dynamique C4, style séquence."""
+import c4
 
-d = Diagram("Une transaction : l'état et ses événements, ensemble ou pas du tout", 1160, 730, name="Transaction outbox")
+TYPE_SCHEMA = "dynamique"
 
-X = {"n": 140, "a": 420, "r": 700, "pg": 990}
-d.box("n", 40, 80, 200, 60, "Nœud du graphe", kind="agent", sub="un tour")
-d.box("a", 320, 80, 200, 60, "Agrégat", kind="outil", sub="PreConsultation, version 4")
-d.box("r", 600, 80, 200, 60, "Dépôt", kind="service", sub="port piloté")
-d.box("pg", 890, 72, 200, 76, "PostgreSQL", kind="donnees", shape="cylinder", sub="état + outbox")
+d = c4.diagramme("dynamique", "Sauvegarde d'un tour avec l'outbox", 1180, 820, name="Transaction outbox")
 
-for k, cx in X.items():
-    d.edge(f"vie-{k}", None, None, p0=(cx, 148 if k == "pg" else 140), p1=(cx, 660), arrow="none", dashed=True,
-           color="#94a3b8", width=1.2)
+c4.composant(d, "n", 30, 70, "Nœud du graphe", "LangGraph", "un tour", w=210, h=90)
+c4.composant(d, "a", 320, 70, "Agrégat", "application", "PreConsultation, version 4", w=210, h=90)
+c4.composant(d, "r", 610, 70, "Dépôt", "application", "port piloté", w=210, h=90)
+c4.base(d, "pg", 910, 62, "Base de pré-consultation", "PostgreSQL", "état + outbox", w=230, h=106, size=14)
 
+c4.groupe(d, "tx", 590, 420, 570, 210, "Une seule transaction : 5, 6 et 7")
 
-def msg(id, s, t, y, label, **kw):
-    d.edge(id, None, None, label, p0=(X[s], y), p1=(X[t], y), offset=(0, -13), **kw)
+for e in ("n", "a", "r", "pg"):
+    c4.ligne_de_vie(d, e, 650)
 
+c4.message(d, "m1", "n", "a", 210, "appelle appliquer_tour", n=1)
+c4.message(d, "m2", "a", "a", 245, "enregistre step.completed,\nclé = nom de l'étape", n=2)
+c4.message(d, "m3", "n", "r", 330, "sauvegarde l'agrégat", n=3)
+c4.message(d, "m4", "r", "a", 380, "récupère les événements enregistrés", n=4, reponse=True)
+c4.message(d, "m5", "r", "pg", 485, "écrit l'état si version = 4 → version 5", "SQL", n=5)
+c4.message(d, "m6", "r", "pg", 545, "écrit les événements dans l'outbox ;\nun event_id déjà présent est ignoré", "SQL",
+           n=6, decalage=-14)
+c4.message(d, "m7", "r", "pg", 605, "valide la transaction (commit)", "SQL", n=7)
 
-msg("m1", "n", "a", 190, "1 · appliquer_tour")
-d.box("n2", 300, 210, 240, 56, "2 · enregistre step.completed", kind="note", size=13,
-      sub="clé = nom de l'étape")
-msg("m3", "n", "r", 300, "3 · sauvegarder l'agrégat")
-msg("m4", "r", "a", 340, "4 · récupère les événements enregistrés", dashed=True)
+c4.annotation(d, "conflit", 590, 670, 570, 56, "✕ Étape 5 sans ligne touchée : conflit de version",
+              "annulation : ni état, ni événement", genre="risque")
 
-d.frame("tx", 560, 370, 580, 280, "Une seule transaction", kind="systeme")
-msg("m5", "r", "pg", 430, "5 · état, si version = 4 → version 5")
-d.box("n5", 575, 446, 250, 56, "0 ligne : conflit de version", kind="risque", size=13,
-      sub="annulation : ni état, ni événement")
-msg("m6", "r", "pg", 530, "6 · événements dans l'outbox")
-d.box("n6", 860, 546, 265, 46, "event_id déjà présent : ignoré", kind="note", size=13)
-msg("m7", "pg", "r", 625, "7 · commit", dashed=True)
-
-d.text("note", 30, 678, 1100, 40,
+d.text("note", 30, 745, 1130, 30,
        "event_id = <type>:<pre_consultation_id>:<key>. Un nœud rejoué après une reprise réécrit le même identifiant : l'outbox le dédoublonne à l'émission.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 30, 775, largeur_case=150)

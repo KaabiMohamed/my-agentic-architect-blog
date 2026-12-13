@@ -1,41 +1,40 @@
-from schemas import Diagram
+"""Autorisation MCP (transport HTTP) : découverte, OAuth 2.1, appel. Diagramme dynamique C4, style séquence."""
+import c4
 
-d = Diagram("Autorisation MCP (transport HTTP) : découverte, OAuth 2.1, appel", 1140, 800, name="Flux d'autorisation MCP")
+TYPE_SCHEMA = "dynamique"
 
-X = {"user": 120, "client": 400, "server": 720, "as": 1010}
-d.box("user", 30, 80, 180, 60, "Utilisateur", kind="humain", sub="navigateur")
-d.box("client", 300, 80, 200, 60, "MCP client", kind="agent", sub="harness, client OAuth")
-d.box("server", 620, 80, 200, 60, "MCP server", kind="outil", sub="resource server")
-d.box("as", 910, 80, 200, 60, "Authorization server", kind="service", size=14, sub="IdP de l'entreprise")
-for k, cx in X.items():
-    d.edge(f"vie-{k}", None, None, p0=(cx, 140), p1=(cx, 715), arrow="none", dashed=True, color="#94a3b8", width=1.2)
+d = c4.diagramme("dynamique", "Autorisation MCP (transport HTTP) : découverte, OAuth 2.1, appel", 1280, 950,
+                 name="Flux d'autorisation MCP")
 
+c4.personne(d, "user", 30, 70, "Utilisateur", "navigateur", w=190, h=85)
+c4.container(d, "client", 330, 70, "MCP client", "application", "harness, client OAuth", agent=True, w=210, h=85)
+c4.container(d, "server", 660, 70, "MCP server", "application", "resource server", w=210, h=85)
+c4.container(d, "as", 990, 70, "Authorization server", "application", "IdP de l'entreprise", externe=True, w=230, h=85)
+for e in ("user", "client", "server", "as"):
+    c4.ligne_de_vie(d, e, 815)
 
-def msg(id, s, t, y, label, **kw):
-    d.edge(id, None, None, label, p0=(X[s], y), p1=(X[t], y), offset=kw.pop("offset", (0, -13)), **kw)
+c4.groupe(d, "decouverte", 15, 175, 1250, 225, "Découverte : 1 à 5 · RFC 9728, RFC 8414")
+c4.message(d, "m1", "client", "server", 235, "envoie une requête MCP sans token", "HTTP", n=1)
+c4.message(d, "m2", "server", "client", 275, "répond 401 · WWW-Authenticate : resource_metadata", n=2, reponse=True)
+c4.message(d, "m3", "client", "server", 320, "lit la protected resource metadata (GET)", "HTTP", n=3)
+c4.message(d, "m4", "server", "client", 355, "renvoie authorization_servers, scopes_supported", n=4, reponse=True)
+c4.message(d, "m5", "client", "as", 390, "lit les authorization server metadata (GET)", "HTTP", n=5, pos=(445, 368, 310))
 
+c4.groupe(d, "oauth", 15, 415, 1250, 285,
+          "Autorisation : 6 à 10 · OAuth 2.1, authorization code + PKCE · client pré-enregistré, CIMD ou DCR")
+c4.message(d, "m6", "client", "user", 518,
+           "redirige vers /authorize :\ncode_challenge (S256),\nresource = URI du MCP server", "HTTP", n=6, pos=(135, 452, 290))
+c4.message(d, "m7", "user", "as", 560, "se connecte et consent", "HTTPS", n=7, pos=(775, 538, 320))
+c4.message(d, "m8", "as", "client", 600, "renvoie le code (redirect URI)", n=8, reponse=True, pos=(445, 578, 310))
+c4.message(d, "m9", "client", "as", 645, "POST /token : code_verifier, resource", "HTTP", n=9, pos=(445, 623, 310))
+c4.message(d, "m10", "as", "client", 685, "renvoie l'access token · aud = MCP server", n=10, reponse=True, pos=(445, 663, 310))
 
-d.frame("decouverte", 20, 155, 1100, 215, "Découverte", kind="zone")
-d.text("decouverte-tech", 640, 167, 465, 20, "RFC 9728 · RFC 8414", size=12, color="#475569", align="right")
-msg("m1", "client", "server", 215, "1 · requête MCP sans token")
-msg("m2", "server", "client", 250, "401 · WWW-Authenticate : resource_metadata", dashed=True)
-msg("m3", "client", "server", 290, "2 · GET protected resource metadata")
-msg("m4", "server", "client", 325, "authorization_servers, scopes_supported", dashed=True)
-msg("m5", "client", "as", 360, "3 · GET authorization server metadata", at=0.45)
+c4.groupe(d, "appel", 15, 715, 1250, 90, "Appel : 11")
+c4.message(d, "m11", "client", "server", 775, "appelle tools/call · Authorization: Bearer", "HTTP", n=11,
+           color="#4f46e5", width=2.4)
 
-d.frame("oauth", 20, 385, 1100, 250, "Autorisation · OAuth 2.1, authorization code + PKCE", kind="systeme")
-d.text("oauth-tech", 640, 397, 465, 20, "client pré-enregistré, CIMD ou DCR", size=12, color="#4338ca", align="right")
-msg("m6", "client", "user", 445, "4 · redirection /authorize")
-d.text("m6-detail", 150, 458, 235, 40, "code_challenge (S256)\nresource = URI du MCP server", size=12, color="#475569")
-msg("m7", "user", "as", 520, "5 · login et consentement", at=0.05, color="#db2777")
-msg("m8", "as", "client", 555, "code (redirect URI)", dashed=True, at=0.45)
-msg("m9", "client", "as", 590, "6 · POST /token : code_verifier, resource", at=0.45)
-msg("m10", "as", "client", 625, "access token · aud = MCP server", dashed=True, at=0.45, offset=(0, -13))
-
-d.frame("appel", 20, 650, 1100, 80, "Appel", kind="zone")
-msg("m11", "client", "server", 700, "7 · tools/call · Authorization: Bearer", color="#4f46e5", width=2.4)
-
-d.text("note", 30, 745, 1090, 50,
+d.text("note", 30, 830, 1230, 50,
        "Le MCP server vérifie signature, audience, expiration et scope de l'outil. Vers ses backends, il n'envoie jamais ce token :\n"
        "il obtient ses propres tokens (token exchange ou client credentials).",
        size=14, italic=True, color="#475569")
+c4.legende(d, 30, 895, largeur_case=170)

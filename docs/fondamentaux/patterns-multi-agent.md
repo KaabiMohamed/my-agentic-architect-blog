@@ -116,9 +116,9 @@ Le code mappe `intent` vers un agent, envoie `outOfScope` ou `ambiguous` vers un
 
 L'[assistant de voyage](../cas-usage-voyage/index.md) couvre trois domaines aux règles différentes : la recherche (lecture massive, look-to-book), le servicing (dossier existant, fare rules), la gestion des perturbations (urgence, volume soudain, déclenchée par un événement). L'architecture retenue est un **router**, trois **agents spécialisés en lecture** et un **workflow** pour toutes les écritures.
 
-[![Architecture multi-agent de l'assistant de voyage : le message du voyageur passe par un router qui choisit, selon l'intention, le Search agent, le Servicing agent ou le Disruption agent, ou escalade vers un conseiller ; chaque agent n'a que des outils de lecture ; un événement Kafka de vol annulé déclenche le Disruption agent ; les agents produisent une proposition typée que le workflow d'écriture valide, reprice, fait confirmer par le voyageur hors du modèle et exécute dans la booking saga](/img/schemas/voyage-multi-agent.drawio.svg)](pathname:///img/schemas/voyage-multi-agent.drawio.svg)
+[![Diagramme de containers de l'assistant de voyage multi-agent. Éléments : le voyageur et un conseiller ; dans l'assistant, le router (classifier, structured output), trois agents spécialisés en lecture et proposition (Search agent avec search_offers et reprice_offer, Servicing agent avec get_booking, quote_change et quote_refund, Disruption agent en orchestrator-workers avec get_flight_status), et le workflow d'écriture, du code sans modèle ; en externe, les événements de vol sur Kafka. Relations : le voyageur envoie un message au router ; le router route vers l'un des trois agents selon l'intention, ou escalade vers le conseiller ; le Disruption agent consomme l'événement vol annulé (Kafka) ; chaque agent envoie une proposition typée au workflow, qui valide, reprice, demande la confirmation explicite du voyageur hors du modèle et exécute la booking saga](/img/schemas/voyage-multi-agent.drawio.svg)](pathname:///img/schemas/voyage-multi-agent.drawio.svg)
 
-*Les agents lisent et proposent ; le workflow écrit. Aucun agent n'a d'outil d'écriture.*
+*Diagramme de containers C4 : les agents lisent et proposent ; le workflow écrit. Aucun agent n'a d'outil d'écriture.*
 
 ### Les rôles
 

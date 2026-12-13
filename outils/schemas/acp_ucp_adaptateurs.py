@@ -1,35 +1,46 @@
-from schemas import Diagram
+"""ACP et UCP : deux adaptateurs fins devant un même cœur de checkout, diagramme de composants C4 (hexagonal)."""
+import c4
 
-d = Diagram("ACP et UCP : deux adaptateurs fins, un même cœur de checkout", 1160, 600, name="ACP et UCP")
+TYPE_SCHEMA = "composants"
 
-d.box("agent_acp", 30, 140, 190, 70, "Agent ACP", kind="agent", sub="REST ou MCP")
-d.box("agent_ucp", 30, 340, 190, 70, "Agent UCP", kind="agent", sub="REST, MCP ou A2A")
+d = c4.diagramme("composants", "Checkout : deux adaptateurs fins, un même cœur", 1400, 730, name="ACP et UCP")
 
-d.frame("plateforme", 250, 80, 880, 420, "Plateforme e-commerce : merchant of record", kind="systeme")
+c4.systeme(d, "agent_acp", 20, 170, "Agent ACP", externe=True, w=160, h=80)
+c4.systeme(d, "agent_ucp", 20, 420, "Agent UCP", externe=True, w=160, h=80)
 
-d.box("ad_acp", 280, 125, 230, 100, "Adaptateur ACP", kind="outil",
-      sub="statuts et messages ACP\ntoken délégué\nwebhooks signés", size=15)
-d.box("ad_ucp", 280, 325, 230, 100, "Adaptateur UCP", kind="outil",
-      sub="statuts UCP, continue_url\nhandlers et mandats\nsignatures HTTP", size=15)
+c4.frontiere(d, "plateforme", 240, 80, 940, 490, "Plateforme e-commerce : merchant of record")
+c4.frontiere(d, "checkout", 260, 115, 600, 430, "Checkout", type_="Container")
 
-d.box("coeur", 590, 125, 220, 300, "Cœur de checkout", kind="service",
-      sub="session et cartVersion\ntotaux autoritatifs\nidempotency store\nrègles d'approval\nport Paiement", size=16)
+c4.composant(d, "ad_acp", 330, 150, "Adaptateur ACP", "application",
+             "statuts et messages ACP, token délégué, webhooks signés", w=220, h=120)
+c4.composant(d, "ad_ucp", 330, 400, "Adaptateur UCP", "application",
+             "statuts UCP, continue_url, handlers et mandats, signatures HTTP", w=220, h=120)
+c4.composant(d, "coeur", 640, 150, "Cœur de checkout", "application",
+             "session et cartVersion ; totaux autoritatifs ; idempotency store ; règles d'approval ; port Paiement",
+             w=200, h=370, size=16)
 
-d.box("orch", 880, 125, 210, 80, "Orchestrator", kind="service", sub="checkout saga")
-d.box("wms", 880, 245, 210, 46, "WMS : stock", kind="donnees", size=14)
-d.box("psp", 880, 310, 210, 46, "PSP du marchand", kind="externe", size=14)
-d.box("oms", 880, 375, 210, 46, "OMS : commandes", kind="donnees", size=14)
+c4.container(d, "wms", 950, 130, "WMS", "application", "stock (Warehouse Management System)", w=210, h=95)
+c4.container(d, "orch", 950, 290, "Orchestrator", "application", "checkout saga", w=210, h=90)
+c4.container(d, "oms", 950, 450, "OMS", "application", "commandes (Order Management System)", w=210, h=95)
+c4.systeme(d, "psp", 1210, 470, "PSP du marchand", externe=True, w=175, h=80, size=14)
 
-d.edge("e1", "agent_acp", "ad_acp", exit=(1, 0.5), entry=(0, 0.5))
-d.edge("e2", "agent_ucp", "ad_ucp", exit=(1, 0.5), entry=(0, 0.5))
-d.edge("e3", "ad_acp", "coeur", exit=(1, 0.5), entry=(0, 0.1667))
-d.edge("e4", "ad_ucp", "coeur", exit=(1, 0.5), entry=(0, 0.8333))
-d.edge("e5", "coeur", "orch", "saga", exit=(1, 0.133), entry=(0, 0.5), offset=(0, -12))
-d.edge("s1", "orch", "wms", exit=(1, 0.5), entry=(1, 0.5), points=[(1110, 165), (1110, 268)])
-d.edge("s2", "orch", "psp", exit=(1, 0.5), entry=(1, 0.5), points=[(1110, 165), (1110, 333)])
-d.edge("s3", "orch", "oms", exit=(1, 0.5), entry=(1, 0.5), points=[(1110, 165), (1110, 398)])
+c4.relation(d, "e1", "agent_acp", "ad_acp", "appelle", "ACP : REST\nou MCP", exit=(1, 0.5), entry=(0, 0.5),
+            pos=(186, 166, 140))
+c4.relation(d, "e2", "agent_ucp", "ad_ucp", "appelle", "UCP : REST,\nMCP ou A2A", exit=(1, 0.5), entry=(0, 0.5),
+            pos=(186, 400, 140))
+c4.relation(d, "e3", "ad_acp", "coeur", "appelle le\nport Checkout", exit=(1, 0.5), entry=(0, 60 / 370),
+            pos=(555, 168, 90))
+c4.relation(d, "e4", "ad_ucp", "coeur", "appelle le\nport Checkout", exit=(1, 0.5), entry=(0, 310 / 370),
+            pos=(555, 418, 90))
+c4.relation(d, "e5", "coeur", "orch", "lance la\ncheckout saga", exit=(1, 185 / 370), entry=(0, 0.5),
+            pos=(862, 293, 90))
+c4.relation(d, "s1", "orch", "wms", "réserve le stock", exit=(0.5, 0), entry=(0.5, 1), pos=(1062, 238, 110))
+c4.relation(d, "s2", "orch", "oms", "crée la\ncommande", exit=(0.5, 1), entry=(0.5, 0), pos=(1062, 392, 110))
+c4.relation(d, "s3", "orch", "psp", "autorise\nle paiement", exit=(1, 0.5), entry=(0.5, 0), points=[(1297.5, 335)],
+            pos=(1304, 380, 95))
 
-d.text("note", 30, 520, 1100, 60,
+d.text("note", 20, 590, 1360, 44,
        "Les adaptateurs traduisent les formats, les statuts et les signatures ; ils ne portent aucune règle métier.\n"
        "Le cœur décide une seule fois : prix, stock, idempotence, approval. Les événements de commande partent de l'outbox vers chaque adaptateur.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 20, 665, largeur_case=170)

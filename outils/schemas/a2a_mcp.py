@@ -1,29 +1,39 @@
-from schemas import Diagram
+"""A2A entre agents, MCP entre un agent et ses outils : diagramme de containers C4."""
+import c4
 
-d = Diagram("A2A entre agents, MCP entre un agent et ses outils", 1080, 500, name="A2A et MCP")
+TYPE_SCHEMA = "containers"
+
+d = c4.diagramme("containers", "A2A entre agents, MCP entre un agent et ses outils", 1200, 600, name="A2A et MCP")
 
 # Organisation A : l'assistant qui délègue
-d.frame("orgA", 40, 80, 400, 340, "Organisation A", kind="zone")
-d.box("assistant", 140, 120, 200, 64, "Assistant", kind="agent", sub="A2A client")
-d.box("agenda", 70, 320, 160, 50, "Agenda", kind="outil", size=14)
-d.box("politique", 250, 320, 160, 50, "Travel policy", kind="outil", size=14)
-d.edge("a1", "assistant", "agenda", "MCP", exit=(0.5, 1), entry=(0.5, 0), points=[(240, 260), (150, 260)], at=-0.55, offset=(0, 0))
-d.edge("a2", "assistant", "politique", None, exit=(0.5, 1), entry=(0.5, 0), points=[(240, 260), (330, 260)])
+c4.frontiere(d, "orgA", 30, 80, 470, 380, "Organisation A", type_="Entreprise")
+c4.container(d, "assistant", 145, 125, "Assistant", "application", "A2A client", agent=True, w=240, h=90)
+c4.container(d, "agenda", 55, 340, "Agenda", "application", "outil", w=200, h=90)
+c4.container(d, "politique", 275, 340, "Travel policy", "application", "outil", w=200, h=90)
+c4.relation(d, "a1", "assistant", "agenda", "appelle l'outil", "MCP", exit=(0.3, 1), entry=(0.5, 0),
+            points=[(217, 270), (155, 270)], pos=(162, 292, 120))
+c4.relation(d, "a2", "assistant", "politique", "appelle l'outil", "MCP", exit=(0.7, 1), entry=(0.5, 0),
+            points=[(313, 270), (375, 270)], pos=(382, 292, 115))
 
 # Organisation B : l'agent distant, opaque
-d.frame("orgB", 620, 80, 420, 340, "Organisation B : opaque", kind="systeme")
-d.box("distant", 740, 120, 200, 64, "Remote agent", kind="agent", sub="A2A server")
-d.box("dispo", 650, 320, 120, 50, "Availability", kind="outil", size=14)
-d.box("tarifs", 785, 320, 110, 50, "Pricing", kind="outil", size=14)
-d.box("billet", 905, 320, 120, 50, "Ticketing", kind="outil", size=14)
-d.edge("b1", "distant", "dispo", "MCP ou REST", exit=(0.5, 1), entry=(0.5, 0), points=[(840, 260), (710, 260)], at=-0.62, offset=(-56, 0))
-d.edge("b2", "distant", "tarifs", None, exit=(0.5, 1), entry=(0.5, 0))
-d.edge("b3", "distant", "billet", None, exit=(0.5, 1), entry=(0.5, 0), points=[(840, 260), (965, 260)])
+c4.frontiere(d, "orgB", 680, 80, 490, 380, "Organisation B : opaque", type_="Entreprise")
+c4.container(d, "distant", 805, 125, "Remote agent", "application", "A2A server", agent=True, w=240, h=90)
+c4.container(d, "dispo", 700, 340, "Availability", "application", "outil interne", w=145, h=90, size=14)
+c4.container(d, "tarifs", 853, 340, "Pricing", "application", "outil interne", w=145, h=90, size=14)
+c4.container(d, "billet", 1006, 340, "Ticketing", "application", "outil interne", w=145, h=90, size=14)
+c4.relation(d, "b1", "distant", "dispo", "appelle l'outil", "MCP ou REST", exit=(0.3, 1), entry=(0.5, 0),
+            points=[(877, 280), (772, 280)], pos=(700, 245, 170))
+c4.relation(d, "b2", "distant", "tarifs", "appelle", exit=(0.5, 1), entry=(0.5, 0), pos=(930, 290, 70))
+c4.relation(d, "b3", "distant", "billet", "appelle", exit=(0.7, 1), entry=(0.5, 0),
+            points=[(973, 280), (1078, 280)], pos=(1010, 245, 70))
 
 # A2A entre les deux
-d.edge("m1", "assistant", "distant", "A2A : délègue une mission", exit=(1, 0.35), entry=(0, 0.35), offset=(0, -16))
-d.edge("m2", "distant", "assistant", "task states, artifact", exit=(0, 0.7), entry=(1, 0.7), dashed=True, offset=(0, 16))
+c4.relation(d, "m1", "assistant", "distant", "délègue une mission", "A2A", exit=(1, 0.35), entry=(0, 0.35),
+            pos=(440, 128, 220))
+c4.relation(d, "m2", "distant", "assistant", "renvoie task states et artifact", "A2A", reponse=True,
+            exit=(0, 0.7), entry=(1, 0.7), pos=(408, 192, 280))
 
-d.text("note", 40, 445, 1000, 30,
+d.text("note", 30, 485, 1140, 30,
        "MCP délègue une fonction typée ; A2A délègue une mission à un agent qui raisonne, sans montrer ses outils.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 30, 535, largeur_case=180)

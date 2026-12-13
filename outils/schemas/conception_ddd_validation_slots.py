@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "processus"
+
 d = Diagram("Le service de domaine qui valide les slots proposés", 1180, 470, name="Validation des slots")
 
 d.text("sous-titre", 32, 62, 1100, 24,

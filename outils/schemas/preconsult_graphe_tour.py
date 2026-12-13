@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "etats"
+
 d = Diagram("Assistant de pré-consultation · le graphe d'un tour", 1220, 590, name="Graphe du tour")
 
 d.text("sous-titre", 32, 62, 1100, 24,

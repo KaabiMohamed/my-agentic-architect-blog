@@ -61,9 +61,9 @@ L'extraction renvoie une **liste de faits**, chacun nommant son slot, plutôt qu
 
 ### L'orchestration
 
-[![Séquence d'un tour en deux appels : le nœud d'extraction appelle le modèle avec un prompt court et le schéma de l'étape ; le domaine valide les propositions ; la rédaction reçoit les slots acceptés et les refus, puis le modèle rédige la réponse ; si l'extraction échoue, le tour continue sans slot ; si la rédaction échoue, la réponse de repli fixe est envoyée](/img/schemas/fonda-extraction-redaction.drawio.svg)](pathname:///img/schemas/fonda-extraction-redaction.drawio.svg)
+[![Diagramme dynamique d'un tour en deux appels, en style séquence. Éléments : le graphe du tour (LangGraph), le modèle en extraction (prompt court, température 0), le domaine (agrégat PreConsultation) et le modèle en rédaction (prompt d'étape). Relations : extraction, sautée si aucun slot ne manque : 1, le graphe envoie au modèle d'extraction les messages du patient et les slots de l'étape ; 2, le modèle propose des faits avec preuves. Validation par le code : 3, le graphe applique les propositions au domaine ; 4, le domaine renvoie les slots acceptés et les refus motivés. Rédaction : 5, le graphe envoie au modèle de rédaction le contexte d'étape, les slots acceptés et les refus ; 6, le modèle rédige la réponse au patient. Annotations : si l'extraction échoue, le tour continue sans slot ; si la rédaction échoue, le graphe envoie une réponse de repli fixe](/img/schemas/fonda-extraction-redaction.drawio.svg)](pathname:///img/schemas/fonda-extraction-redaction.drawio.svg)
 
-*Extraire, valider, rédiger : deux appels de modèle, une décision du domaine entre les deux, deux pannes qui n'ont pas le même coût.*
+*Diagramme dynamique C4 : extraire, valider, rédiger ; deux appels de modèle, une décision du domaine entre les deux, deux pannes qui n'ont pas le même coût.*
 
 Trois choix se lisent dans cette séquence :
 

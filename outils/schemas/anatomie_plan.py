@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("Où vit le plan ?", 1080, 520, name="Graph ou agent ouvert")
 
 # --- Graphe : le plan est dans le code ---------------------------------------

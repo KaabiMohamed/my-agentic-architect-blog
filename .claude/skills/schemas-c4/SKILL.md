@@ -24,12 +24,16 @@ Chaque module `outils/schemas/<nom>.py` déclare `TYPE_SCHEMA`. Choisir avec ce 
 | L'ordre des échanges pour un scénario précis (un pattern, un parcours, une panne) | `dynamique` |
 | Où tournent les containers : clusters, régions, nœuds | `deploiement` |
 | Le comportement d'un seul élément : états d'un événement, d'un agrégat, graphe d'un agent | `etats` (complément admis, hors C4) |
+| Les étapes d'un traitement à l'intérieur d'un seul élément : pipeline RAG, couches de guardrails, pipeline d'evals | `processus` (complément admis, hors C4, comme un diagramme d'activité) |
 | Un sujet non technique : rôles, cycle d'une méthode, carte de notions | `conceptuel` (hors C4) |
 
 Repères :
 - **Fiche pattern** : `dynamique` par défaut, parce qu'un pattern se comprend par l'ordre des échanges. Choisir `containers` seulement si le pattern est une structure sans scénario (sidecar, API gateway).
 - **Cas d'usage** : `contexte` puis `containers` pour l'architecture, `dynamique` pour un parcours critique (saga, approval).
-- **Séquence** de type UML entre containers : c'est un `dynamique`, style séquence admis. Les participants restent des éléments C4 typés.
+- **Séquence** de type UML entre containers : c'est un `dynamique`, style séquence admis. Les participants restent des éléments C4 typés, posés en haut, avec `c4.ligne_de_vie` et `c4.message` (voir plus bas).
+- **Architecture hexagonale** : c'est un diagramme de `composants`. La frontière du container (`c4.frontiere(..., type_="Container")`) contient le cœur (cas d'usage, domaine) et les ports. Les adaptateurs sont des composants posés sur le bord. Les flèches disent « appelle » ou « implémente ». Garder la disposition en anneau qui fait comprendre le sens des dépendances : C4 n'impose aucune forme.
+- **DFD d'un threat model** : c'est un diagramme de `containers`. Les frontières de confiance sont des `c4.groupe` (« Frontière de confiance : Internet »), et chaque flux est une relation étiquetée par ce qui circule, avec son protocole.
+- En cas de doute entre `processus` et `dynamique` : si les boîtes sont des étapes d'un traitement, c'est `processus`. Si ce sont des éléments déployables qui s'échangent quelque chose, c'est `dynamique`.
 - En cas de doute entre `etats` et `dynamique` : si les boîtes sont des **éléments logiciels**, c'est `dynamique`. Si ce sont des **états** d'une même chose, c'est `etats`.
 
 `etats` et `conceptuel` ne sont pas une échappatoire. Un schéma qui montre plusieurs applications qui s'échangent quelque chose est technique, même s'il est petit.
@@ -59,6 +63,20 @@ c4.legende(d, 30, 740)
 
 Exemple complet : `outils/schemas/fiche_listen_to_yourself.py`.
 
+**Style séquence** (dynamique avec lignes de vie, pour un protocole ou un échange long) :
+
+```python
+c4.personne(d, "u", 40, 70, "Voyageur", w=170, h=70)            # les participants en haut, alignés
+c4.container(d, "a", 340, 70, "Assistant", "application", agent=True, w=200, h=70)
+for e in ("u", "a"):
+    c4.ligne_de_vie(d, e, 370)                                   # ligne pointillée jusqu'en bas
+c4.message(d, "m1", "u", "a", 180, "demande un vol", "HTTPS", n=1)   # y = hauteur du message
+c4.message(d, "m2", "a", "a", 230, "choisit un outil", n=2)          # même élément : boucle locale
+c4.message(d, "m3", "a", "u", 300, "propose deux vols", n=3, reponse=True)
+```
+
+Espacer les messages d'au moins 40 px ; `decalage=` déplace une étiquette qui gêne.
+
 ### Les règles, et pourquoi
 
 - **Titre « Type · périmètre · état »** (`c4.diagramme` le construit). L'état (« cible », « actuel ») s'ajoute quand la différence compte. Sans type dans le titre, le lecteur ne sait pas à quel zoom il regarde.
@@ -71,7 +89,9 @@ Exemple complet : `outils/schemas/fiche_listen_to_yourself.py`.
 - **Ce qui n'est pas un élément C4 ne devient pas une boîte.** Une table, un topic interne, une file en mémoire se nomment dans le verbe ou la description (« écrit l'événement dans la table outbox »). Une transaction, une zone de confiance ou un réseau se montrent avec `c4.groupe` (le *group* de Structurizr), dont le nom dit ce qui est regroupé et, en dynamique, les relations concernées (« Une seule transaction : 1 et 2 »).
 - **Les frontières portent un nom et un type** (`c4.frontiere`, `c4.noeud` pour le déploiement). Tout ce qui est dedans appartient au système. C'est souvent la frontière qui fait comprendre le pattern.
 - **La couleur suit le type, jamais autre chose** (personne en rose, container en bleu-gris, container agent en indigo, stockage en ambre, composant en vert, externe en gris). La couleur n'est jamais le seul porteur de sens : le libellé entre crochets le dit aussi.
-- **Les annotations restent hors du modèle** : ce que le pattern interdit (`genre="risque"`), son prix (`genre="note"`). Les placer hors des frontières, pour ne pas les confondre avec des éléments.
+- **Les annotations restent hors du modèle** : un risque (`genre="risque"`) ou une remarque (`genre="note"`). Les placer hors des frontières, pour ne pas les confondre avec des éléments. La légende les nomme « Risque » et « Remarque » ; `legende=` (ou `c4.libelle_legende`) change ce libellé quand un mot plus précis existe. Une fiche pattern passe `legende="Ce que le pattern évite"` et `legende="Prix à payer"`.
+- **Une flèche à double sens n'existe pas** : garder une seule flèche, partant de l'initiateur, et mettre la réponse dans le libellé (« envoie un CSR, reçoit un certificat »), ou en faire deux relations numérotées en dynamique.
+- **Une description peut contenir `\n`** pour garder deux lignes voulues (« Prod : … » / « Test : … ») ; le reste est coupé automatiquement.
 - **Une légende** (`c4.legende`), générée à partir des types, des traits et des groupes réellement utilisés.
 - **Une seule phrase libre** (`d.text`, en italique, sous les annotations) peut résumer la garantie du pattern. Aucun autre texte libre : tout le reste est un élément, une relation, un groupe ou une annotation.
 - **Dans l'article**, la légende en italique sous l'image commence par le type (« *Diagramme dynamique C4 : …* »), et le texte alternatif décrit les éléments puis les relations dans l'ordre des numéros.

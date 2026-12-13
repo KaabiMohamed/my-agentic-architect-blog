@@ -21,9 +21,9 @@ La booking saga est le parcours de réservation fiable de l'assistant de voyage 
 
 Search → pricing → repricing → booking → change → cancel.
 
-[![Saga de booking : Search, Pricing, Repricing et Traveler consent en lecture seule, puis Book, Pay et Ticketing, avec Cancel booking et Refund en compensation](/img/schemas/voyage-saga-reservation.drawio.svg)](pathname:///img/schemas/voyage-saga-reservation.drawio.svg)
+[![Diagramme dynamique C4 de la booking saga, en style séquence. Participants : Voyageur (personne), Agent interface, Search, Pricing, Orchestrator, Booking, Payment et Ticketing (containers). Préparation en lecture seule : 1. l'agent interface cherche les offres auprès de Search ; 2. il tarifie l'offre auprès de Pricing ; 3. il revalide le prix (repricing), car l'offre expire ; 4. Pricing répond si le prix a changé ou si l'offre a expiré, et l'on revient au pricing ; 5. l'agent interface demande au voyageur un consentement explicite, out-of-band ; 6. le voyageur donne son accord à l'orchestrator. Saga d'écritures, chacune avec son idempotency key : 7. l'orchestrator réserve auprès de Booking ; 8. il paie auprès de Payment ; 9. il fait émettre le billet par Ticketing ; 10. il marque le voyage confirmé. Compensations : 11. remboursement auprès de Payment si l'émission échoue ; 12. annulation de la réservation auprès de Booking si le paiement ou l'émission échoue](/img/schemas/voyage-saga-reservation.drawio.svg)](pathname:///img/schemas/voyage-saga-reservation.drawio.svg)
 
-*Lecture d'abord, saga ensuite : chaque écriture a son idempotency key et sa compensation.*
+*Diagramme dynamique C4 : lecture d'abord, saga ensuite ; chaque écriture a son idempotency key et sa compensation.*
 
 ## Points de conception
 

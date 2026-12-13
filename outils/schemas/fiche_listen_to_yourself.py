@@ -28,9 +28,9 @@ c4.relation(d, "r7", "fact", "brk", "consomme order.placed", "Kafka", n=7, exit=
             pos=(1140, 372, 180))
 
 c4.annotation(d, "risque", 290, 615, 400, 56, "✕ l'API n'écrit jamais en base",
-              "sinon : dual write entre la base et le broker", genre="risque")
+              "sinon : dual write entre la base et le broker", genre="risque", legende="Ce que le pattern évite")
 c4.annotation(d, "prix", 920, 615, 470, 56, "Prix : entre 3 et 6, la base montre l'ancien état",
-              "l'API valide sur un état qui peut être en retard")
+              "l'API valide sur un état qui peut être en retard", legende="Prix à payer")
 
 d.text("note", 30, 690, 1360, 30,
        "Une seule écriture, sur le broker. La base n'est écrite que par le consommateur interne, comme n'importe quel abonné : elle peut être en retard, jamais divergente.",

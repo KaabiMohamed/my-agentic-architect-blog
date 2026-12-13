@@ -54,9 +54,9 @@ Sans architecture, les symptômes sont connus : rebalances en boucle, propositio
 
 ## Comment ça marche
 
-[![Architecture : à gauche les systèmes existants (TIBCO EMS, IBM MQ, batch PNR) entrent par Kafka Connect dans une anti-corruption layer ; un service de fan-out transforme flight.status.v1 en booking.disrupted.v1 clé par PNR ; l'agent de disruption consomme ce topic, utilise un model gateway et un MCP server, écrit dédup, décision et outbox dans Postgres ; un relais CDC publie rebooking.proposed.v1 et agent.decision.v1 ; le voyageur approuve et l'orchestrator Temporal exécute](/img/schemas/integration-agents-kafka.drawio.svg)](pathname:///img/schemas/integration-agents-kafka.drawio.svg)
+[![Diagramme de containers C4. Éléments : les systèmes existants Flight ops (TIBCO EMS), Réservations (IBM MQ) et Batch PNR (fichiers nocturnes) ; dans l'anti-corruption layer, Kafka Connect et le service Disruption fan-out ; dans Kafka, le Schema Registry et les topics flight.status.v1, booking.disrupted.v1, booking.disrupted.v1.dlt, agent.decision.v1 et rebooking.proposed.v1 ; dans le système Disruption agent, le model gateway, le MCP server, l'agent worker, Postgres et le relais CDC ; hors des systèmes, le voyageur, l'app voyageur et l'orchestrator Temporal. Relations : Kafka Connect consomme les trois systèmes existants et publie flight.status.v1 ; le fan-out consomme flight.status.v1 et publie un événement par PNR sur booking.disrupted.v1 ; l'agent worker consomme booking.disrupted.v1, publie ses échecs sur le DLT, appelle le modèle par le model gateway, lit le PNR et reprice par le MCP server, écrit dédup, décision et outbox dans Postgres ; le relais CDC lit l'outbox et publie agent.decision.v1 et rebooking.proposed.v1 ; l'app voyageur consomme la proposition, le voyageur l'approuve, et l'app envoie l'approval à l'orchestrator par un signal Temporal](/img/schemas/integration-agents-kafka.drawio.svg)](pathname:///img/schemas/integration-agents-kafka.drawio.svg)
 
-*Kafka transporte des faits ; l'agent consomme, décide et publie une proposition par l'outbox ; l'écriture engageante passe par l'approval puis par l'orchestrator.*
+*Diagramme de containers C4 : Kafka transporte des faits ; l'agent consomme, décide et publie une proposition par l'outbox ; l'écriture engageante passe par l'approval puis par l'orchestrator.*
 
 ### Événement déclencheur, état relu
 
@@ -90,9 +90,9 @@ Conséquences à connaître :
 
 Kafka offre l'exactly-once **entre topics Kafka** (producer idempotent, transactions Kafka, consumers qui ne lisent que les transactions validées) : une boucle consume-transform-produce peut ne rien dupliquer. Un agent sort de ce périmètre dès qu'il appelle un modèle, un MCP server ou une base : ces effets ne sont pas dans la transaction Kafka. Le modèle à retenir est donc celui de la fiche [Outbox et idempotence](../conception/outbox-idempotence.md) : **at-least-once, effet une seule fois**.
 
-[![Séquence : l'agent lit E1 sur Kafka, vérifie dans Postgres qu'E1 n'est pas déjà traité, appelle le modèle et le MCP server, écrit dans une seule transaction la décision, l'outbox et processed(E1), puis commit l'offset ; un relais CDC lit l'outbox et publie la proposition avec la clé pnr. Une panne avant l'étape 4 rappelle le LLM ; une panne entre 4 et 5 saute E1 déjà traité](/img/schemas/integration-agents-kafka-outbox.drawio.svg)](pathname:///img/schemas/integration-agents-kafka-outbox.drawio.svg)
+[![Diagramme dynamique C4 en style séquence. Éléments : Kafka (booking.disrupted.v1), l'agent worker, Postgres (dedup, décisions, outbox), le model gateway et le MCP server, le relais CDC. Relations : 1, l'agent fait un poll sur Kafka et reçoit pnr=ABC123, eventId=E1 ; 2, il demande à Postgres si E1 est déjà traité ; 3, Postgres répond non ; 4, il lit le PNR et demande une proposition en structured output ; 5, il reçoit les options A et B ; 6, il écrit dans une seule transaction la décision, l'outbox et processed(E1) ; 7, il commit l'offset ; 8, le relais CDC lit l'outbox dans le journal de réplication ; 9, il publie la proposition sur Kafka avec la clé pnr. Une panne avant l'étape 6 rappelle le LLM ; une panne entre 6 et 7 saute E1 déjà traité](/img/schemas/integration-agents-kafka-outbox.drawio.svg)](pathname:///img/schemas/integration-agents-kafka-outbox.drawio.svg)
 
-*La décision, l'outbox et la marque « traité » partent dans la même transaction ; l'offset est commité ensuite.*
+*Diagramme dynamique C4 : la décision, l'outbox et la marque « traité » partent dans la même transaction (6) ; l'offset est commité ensuite (7).*
 
 Les règles :
 

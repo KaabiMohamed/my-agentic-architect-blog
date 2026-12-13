@@ -52,9 +52,9 @@ Le PoC répond à une question : **les tool contracts de la fiche [Interfaces ag
 
 ## Architecture
 
-[![Architecture hexagonale du PoC : l'agent appelle l'adapter MCP (annotations @McpTool, endpoint /mcp) qui délègue à l'application TravelBookingService ; l'application s'appuie sur le domaine et sur trois ports, OfferProvider, IdempotencyStore et ApprovalService, implémentés par trois adaptateurs en mémoire ; le voyageur approuve par un endpoint REST de simulation, hors MCP, qui appelle SimulatedApprovalService](/img/schemas/poc-travel-mcp-server.drawio.svg)](pathname:///img/schemas/poc-travel-mcp-server.drawio.svg)
+[![Diagramme de composants C4 du container travel-mcp-server (Spring Boot 3.5, Spring AI 1.1), en architecture hexagonale. Éléments : Agent (système externe, client MCP) et Voyageur (personne) hors du serveur ; adaptateurs d'entrée Adapter MCP (Spring AI, @McpTool, /mcp) et Simulation d'approval (REST hors MCP) ; cœur sans Spring ni MCP avec l'Application TravelBookingService, le Domaine (BookingIntent, ErrorCode, Money) et trois ports, OfferProvider, IdempotencyStore et ApprovalService ; adaptateurs de sortie SimulatedOfferProvider, InMemoryIdempotencyStore et SimulatedApprovalService, dont les équivalents de production sont l'agrégateur GDS / NDC, Postgres et le push ou CIBA. Relations : l'agent appelle tools/call sur l'adapter MCP, qui appelle l'application ; l'application appelle le domaine et les trois ports ; chaque adaptateur de sortie implémente son port ; le voyageur approuve par REST via la simulation d'approval, qui appelle approve(key) ou deny(key) sur SimulatedApprovalService](/img/schemas/poc-travel-mcp-server.drawio.svg)](pathname:///img/schemas/poc-travel-mcp-server.drawio.svg)
 
-*Le MCP server n'est qu'un adaptateur d'entrée : le cœur se teste sans framework, et chaque adaptateur en mémoire a un équivalent de production.*
+*Diagramme de composants C4 : le MCP server n'est qu'un adaptateur d'entrée ; le cœur se teste sans framework, et chaque adaptateur en mémoire a un équivalent de production.*
 
 | Couche | Responsabilité / équivalent en production | Pourquoi |
 | --- | --- | --- |

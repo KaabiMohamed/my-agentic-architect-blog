@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("Contenu non fiable : il informe l'agent, il ne le commande pas", 1080, 600, name="Contenu non fiable")
 
 d.frame("untrusted", 40, 90, 300, 400, "Contenu non fiable", kind="frontiere")

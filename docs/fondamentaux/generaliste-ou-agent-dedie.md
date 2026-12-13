@@ -19,9 +19,9 @@ Une entreprise peut rendre ses capacités accessibles aux agents de deux façons
 
 ## Les deux modèles
 
-[![Une plateforme avec un seul MCP server, utilisé à la fois par un assistant généraliste (prompt et modèle hors de contrôle) et par l'agent du marchand (prompt, modèle, interface et evals sous contrôle) ; en variante, l'assistant généraliste délègue une mission entière à l'A2A server, exécutée par l'agent du marchand](/img/schemas/generaliste-dedie.drawio.svg)](pathname:///img/schemas/generaliste-dedie.drawio.svg)
+[![Diagramme de containers. Éléments : côté IA généraliste, un client et l'assistant généraliste, système externe dont le prompt et le modèle sont hors de contrôle ; côté agent dédié, un client et l'agent du marchand, dont le prompt, le modèle, l'interface et les evals sont sous contrôle ; dans la plateforme, le MCP server (tool contracts, garde-fous, guidage dans les réponses), l'A2A server et les systèmes existants (catalogue, panier, gestion des commandes). Relations : chaque client converse avec son assistant ; l'assistant généraliste et l'agent du marchand appellent les outils du MCP server (MCP, tools/call) ; le MCP server appelle les systèmes existants ; en variante, l'assistant généraliste délègue une mission entière à l'A2A server (A2A), qui la fait exécuter par l'agent du marchand](/img/schemas/generaliste-dedie.drawio.svg)](pathname:///img/schemas/generaliste-dedie.drawio.svg)
 
-*Un seul MCP server, deux façons de le servir.*
+*Diagramme de containers C4 : un seul MCP server, deux façons de le servir.*
 
 | | IA généraliste via MCP | Agent dédié |
 |---|---|---|

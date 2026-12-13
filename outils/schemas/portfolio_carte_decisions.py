@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("Assistant de voyage IA · carte des décisions d'architecture", 1140, 730, name="Carte des ADR")
 
 # --- Cartes ADR (en haut) ---------------------------------------------------

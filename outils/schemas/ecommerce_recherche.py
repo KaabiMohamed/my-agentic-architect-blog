@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "processus"
+
 d = Diagram("Recherche de produits : le modèle comprend, le moteur trouve", 1080, 600, name="Recherche de produits")
 
 d.box("client", 40, 100, 120, 64, "Client", kind="humain")

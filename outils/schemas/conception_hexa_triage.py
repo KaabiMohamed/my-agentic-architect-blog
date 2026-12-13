@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "processus"
+
 d = Diagram("Le triage d'un message : deux guards, un seul feu vert", 1200, 590, name="Triage d'entrée")
 
 d.text("sous-titre", 32, 62, 1140, 24,

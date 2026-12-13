@@ -1,41 +1,58 @@
-from schemas import Diagram
+"""Exposer UCP sur la plateforme e-commerce : une façade devant la saga existante, diagramme de containers C4."""
+import c4
 
-d = Diagram("Exposer UCP sur la plateforme e-commerce : une façade devant la saga existante", 1180, 720, name="UCP e-commerce")
+TYPE_SCHEMA = "containers"
 
-d.frame("ext", 30, 90, 260, 560, "Platforms (externes)", kind="zone")
-d.box("p1", 60, 135, 200, 52, "Agent", kind="agent", sub="transport MCP", size=14)
-d.box("p2", 60, 205, 200, 52, "App", kind="agent", sub="transport REST", size=14)
-d.box("p3", 60, 275, 200, 52, "Host", kind="agent", sub="embedded checkout", size=14)
-d.box("cp", 60, 420, 200, 64, "Credential provider", kind="externe", sub="émet le token", size=14)
-d.box("wh", 60, 560, 200, 56, "Webhook platform", kind="externe", size=14)
+d = c4.diagramme("containers", "Plateforme e-commerce : façade UCP devant la saga existante", 1400, 900,
+                 name="UCP e-commerce")
 
-d.frame("plat", 320, 90, 830, 560, "Plateforme e-commerce", kind="systeme")
-d.box("fa", 360, 130, 250, 200, "Façade UCP", kind="service",
-      sub="profil /.well-known/ucp\nnégociation, signatures\nidempotency store\nREST · MCP · embedded")
-d.box("cat", 360, 380, 120, 64, "Catalogue", kind="service", sub="search index", size=14)
-d.box("cart", 490, 380, 120, 64, "Cart", kind="service", sub="service existant", size=14)
-d.box("cs", 680, 130, 220, 84, "Checkout sessions", kind="service", sub="statuts UCP, messages,\nempreinte des termes")
-d.box("ui", 950, 130, 180, 84, "UI checkout", kind="humain", sub="du marchand,\nvia continue_url", size=14)
-d.box("orch", 680, 380, 220, 76, "Orchestrator", kind="agent", sub="checkout saga existante")
-d.box("wms", 960, 340, 170, 46, "WMS", kind="service", size=14)
-d.box("psp", 960, 400, 170, 46, "PSP", kind="externe", size=14)
-d.box("oms", 960, 460, 170, 46, "OMS", kind="service", size=14)
-d.box("ob", 680, 556, 220, 64, "Outbox", kind="donnees", sub="événements de commande", size=14)
+c4.groupe(d, "ext", 20, 85, 230, 675, "Platforms (externes)")
+c4.systeme(d, "p1", 40, 120, "Agent", "platform", externe=True, w=190, h=70, size=14)
+c4.systeme(d, "p2", 40, 210, "App", "platform", externe=True, w=190, h=70, size=14)
+c4.systeme(d, "p3", 40, 300, "Host", "platform, embedded checkout", externe=True, w=190, h=70, size=14)
+c4.systeme(d, "cp", 40, 455, "Credential provider", "émet le token", externe=True, w=190, h=80, size=14)
+c4.systeme(d, "wh", 40, 660, "Webhook platform", externe=True, w=190, h=70, size=14)
 
-for i, p in enumerate(["p1", "p2", "p3"]):
-    d.edge(f"in{i}", p, "fa", "UCP" if i == 1 else None, exit=(1, 0.5), entry=(0, (161 + 70 * i - 130) / 200), offset=(0, -12))
-d.edge("tok", "cp", "p3", "token", exit=(0.5, 0), entry=(0.5, 1), dashed=True)
-d.edge("f1", "fa", "cat", None, exit=(0.24, 1), entry=(0.5, 0))
-d.edge("f2", "fa", "cart", None, exit=(0.76, 1), entry=(0.5, 0))
-d.edge("f3", "fa", "cs", None, exit=(1, 0.2), entry=(0, 0.5))
-d.edge("f4", "cs", "ui", None, exit=(1, 0.5), entry=(0, 0.5), dashed=True)
-d.edge("f5", "cs", "orch", "complete : lance la saga\nworkflowId = id de session", exit=(0.5, 1), entry=(0.5, 0), at=0.0)
-d.edge("o1", "orch", "wms", None, exit=(1, 0.3), entry=(0, 0.5))
-d.edge("o2", "orch", "psp", None, exit=(1, 0.55), entry=(0, 0.5))
-d.edge("o3", "orch", "oms", None, exit=(1, 0.8), entry=(0, 0.5))
-d.edge("o4", "oms", "ob", "événements", exit=(0.5, 1), entry=(1, 0.5), points=[(1045, 588)], at=-0.3)
-d.edge("o5", "ob", "wh", "webhooks signés (Order)", exit=(0, 0.5), entry=(1, 0.5), offset=(0, -12))
+c4.frontiere(d, "plat", 330, 85, 895, 685, "Plateforme e-commerce")
+c4.container(d, "fa", 370, 120, "Façade UCP", "application",
+             "profil /.well-known/ucp, négociation, signatures, idempotency store ; REST · MCP · embedded",
+             w=260, h=250)
+c4.container(d, "cat", 760, 110, "Catalogue", "application", "search index", w=190, h=85, size=14)
+c4.container(d, "cart", 760, 215, "Cart", "application", "service existant", w=190, h=85, size=14)
+c4.container(d, "cs", 760, 330, "Checkout sessions", "application", "statuts UCP, messages, empreinte des termes",
+             w=190, h=110, size=14)
+c4.container(d, "ui", 1035, 330, "UI checkout", "application", "du marchand, via continue_url", w=170, h=110, size=14)
+c4.container(d, "orch", 760, 500, "Orchestrator", "application", "checkout saga existante", w=190, h=95, size=14)
+c4.container(d, "wms", 1035, 475, "WMS", "application", "stock", w=170, h=80, size=14)
+c4.container(d, "oms", 760, 650, "OMS", "application", "commandes", w=190, h=90, size=14)
+c4.base(d, "ob", 420, 640, "Outbox", "application", "événements de commande", w=210, h=110, size=14)
+c4.systeme(d, "psp", 1243, 541, "PSP", "paiement", externe=True, w=152, h=80, size=14)
 
-d.text("note", 30, 668, 1120, 30,
+for i, (p, techno) in enumerate((("p1", "UCP : MCP"), ("p2", "UCP : REST"), ("p3", "UCP : embedded"))):
+    y = 155 + 90 * i
+    c4.relation(d, f"in{i}", p, "fa", "appelle\n", techno, exit=(1, 0.5), entry=(0, (y - 120) / 250),
+                pos=(236, y - 42, 100))
+c4.relation(d, "tok", "p3", "cp", "obtient le token", exit=(0.5, 1), entry=(0.5, 0), pos=(142, 402, 105))
+c4.relation(d, "f1", "fa", "cat", "cherche\nles produits", exit=(1, (152.5 - 120) / 250), entry=(0, 0.5),
+            pos=(640, 114, 115))
+c4.relation(d, "f2", "fa", "cart", "gère le panier", exit=(1, (257.5 - 120) / 250), entry=(0, 0.5),
+            pos=(640, 236, 115))
+c4.relation(d, "f3", "fa", "cs", "crée et met à jour\nles sessions", exit=(1, (355 - 120) / 250),
+            entry=(0, 25 / 110), pos=(638, 317, 120))
+c4.relation(d, "f4", "cs", "ui", "ouvre via\ncontinue_url", reponse=True, exit=(1, 0.5), entry=(0, 0.5),
+            pos=(956, 345, 80))
+c4.relation(d, "f5", "cs", "orch", "complete : lance la saga\nworkflowId = id de session", exit=(0.5, 1),
+            entry=(0.5, 0), pos=(862, 450, 170))
+c4.relation(d, "o1", "orch", "wms", "réserve\nle stock", exit=(1, 15 / 95), entry=(0, 0.5), pos=(958, 518, 75))
+c4.relation(d, "o2", "orch", "psp", "autorise le paiement", exit=(1, 81 / 95), entry=(0, 0.5), pos=(1000, 586, 200))
+c4.relation(d, "o3", "orch", "oms", "crée la commande", exit=(0.5, 1), entry=(0.5, 0), pos=(862, 612, 120))
+c4.relation(d, "o4", "oms", "ob", "écrit les\névénements", exit=(0, 0.5), entry=(1, 55 / 110), pos=(640, 650, 110))
+c4.relation(d, "o5", "fa", "ob", "lit les\névénements", reponse=True, exit=(0.6, 1), entry=(0.6 * 260 / 210 - 50 / 210, 0),
+            pos=(534, 520, 90))
+c4.relation(d, "o6", "fa", "wh", "envoie les webhooks\nsignés (Order)", exit=(0.08, 1), entry=(1, 0.5),
+            points=[(390.8, 695)], pos=(236, 650, 150))
+
+d.text("note", 20, 790, 1360, 30,
        "La façade traduit le protocole et applique ses règles ; la saga, le stock, le paiement et l'OMS ne changent pas.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 20, 840, largeur_case=160)

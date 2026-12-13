@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("La context window est un budget", 1100, 640, name="Composition du contexte")
 
 d.frame("cw", 40, 80, 500, 480, "Context window, à chaque appel", kind="systeme")

@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "processus"
+
 d = Diagram("Le pipeline d'évaluation : du dataset à la porte de release", 1160, 620, name="Pipeline d'évaluation")
 
 d.frame("ci", 30, 80, 1100, 250, "Offline · CI, à chaque changement de modèle, prompt ou outil", kind="systeme")

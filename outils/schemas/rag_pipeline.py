@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "processus"
+
 d = Diagram("Pipeline RAG : l'ingestion prépare, la requête sélectionne", 1160, 650, name="Pipeline RAG")
 
 # --- Ingestion -------------------------------------------------------------

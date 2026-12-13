@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("Injection indirecte : la chaîne d'attaque et les points de coupure", 1160, 630, name="Chaîne d'injection")
 
 ROUGE = "#dc2626"

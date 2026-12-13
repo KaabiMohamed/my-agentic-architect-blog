@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("Une trace de bout en bout : un tour de l'assistant de voyage", 1160, 770, name="Trace de bout en bout")
 
 # Bandeau : la propagation du contexte de trace

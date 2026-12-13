@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "processus"
+
 d = Diagram("Jouer un persona : la boucle simulateur ↔ assistant", 1160, 580, name="Boucle de simulation d'un persona")
 
 d.box("script", 330, 50, 230, 80, "Message scripté", kind="note", size=14,

@@ -1,23 +1,32 @@
-from schemas import Diagram
+"""MCP server de la plateforme de voyage : diagramme de composants C4 (niveau 3)."""
+import c4
 
-d = Diagram("MCP server · C4 niveau 3 : components", 1100, 700, name="C4 components")
+TYPE_SCHEMA = "composants"
 
-d.box("gw", 445, 85, 210, 55, "API gateway", kind="service")
-d.frame("mcp", 60, 170, 980, 470, "MCP server · Spring AI", kind="systeme")
-d.box("az", 425, 215, 250, 80, "Contrôle d'autorisation", kind="risque", size=14, sub="portée du token délégué")
+d = c4.diagramme("composants", "MCP server", 1100, 800, name="C4 components")
+
+c4.container(d, "gw", 435, 70, "API gateway", "Kong", externe=True, w=230, h=70)
+c4.frontiere(d, "mcp", 60, 180, 980, 500, "MCP server", type_="Container : Spring AI")
+c4.composant(d, "az", 410, 230, "Contrôle d'autorisation", "application", "portée du token délégué", w=280, size=14)
 tools = [("t1", 110, "rechercherOffres", "tool"), ("t2", 430, "verifierPrix", "tool"),
-         ("t3", 750, "reserver", "tool · exige une confirmation")]
-for id, x, label, sub in tools:
-    d.box(id, x, 360, 240, 80, label, kind="outil", size=15, sub=sub)
-    d.edge(f"az-{id}", "az", id, exit=(0.5, 1), entry=(0.5, 0))
-    d.edge(f"{id}-bus", None, None, p0=(x + 120, 440), p1=(x + 120, 495), arrow="none")
-d.edge("bus", None, None, p0=(230, 495), p1=(870, 495), arrow="none")
-d.box("cl", 150, 545, 280, 70, "Clients REST", kind="service", size=14, sub="tarification, réservation")
-d.box("au", 670, 545, 280, 70, "Journal d'audit", kind="donnees", size=14)
-d.edge("b-cl", None, "cl", p0=(290, 495), entry=(0.5, 0))
-d.edge("b-au", None, "au", p0=(810, 495), entry=(0.5, 0))
-d.edge("gw-az", "gw", "az", exit=(0.5, 1), entry=(0.5, 0))
+         ("t3", 750, "reserver", "tool, exige une confirmation")]
+for id, x, label, desc in tools:
+    c4.composant(d, id, x, 390, label, "Spring AI", desc, w=240, h=90, size=15)
+c4.composant(d, "cl", 150, 575, "Clients REST", "application", "tarification, réservation", w=280, h=85, size=14)
+c4.composant(d, "au", 670, 575, "Journal d'audit", "application", w=280, h=85, size=14)
 
-d.text("note", 40, 660, 1020, 24,
-       "Autorisation et audit sont des components transverses : chaque tool passe par eux.",
+c4.relation(d, "gw-az", "gw", "az", "transmet les appels d'outils", "MCP / HTTPS", exit=(0.5, 1), entry=(0.5, 0),
+            pos=(560, 152, 260))
+pos_az = {"t1": (320, 330, 80), "t2": (560, 345, 80), "t3": (720, 330, 80)}
+for id, x, label, desc in tools:
+    c4.relation(d, f"az-{id}", "az", id, "autorise", exit=(0.5, 1), entry=(0.5, 0), pos=pos_az[id])
+    # Les appels sortants partagent un tronc horizontal : chaque tool passe par les clients REST et par l'audit.
+    c4.relation(d, f"{id}-cl", id, "cl", "appelle les services", exit=(0.5, 1), entry=(0.5, 0),
+                points=[(x + 120, 525), (290, 525)], pos=(300, 545, 200))
+    c4.relation(d, f"{id}-au", id, "au", "journalise l'appel", exit=(0.5, 1), entry=(0.5, 0),
+                points=[(x + 120, 525), (810, 525)], pos=(820, 545, 200))
+
+d.text("note", 40, 700, 1020, 24,
+       "Autorisation et audit sont des composants transverses : chaque tool passe par eux.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 40, 745, largeur_case=160)

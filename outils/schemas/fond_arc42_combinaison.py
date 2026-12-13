@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("TOGAF, C4 et ADR alimentent le dossier arc42", 1080, 420, name="arc42 combinaison")
 
 d.box("togaf", 60, 90, 260, 76, "TOGAF", kind="externe", sub="principes, cible, contraintes")

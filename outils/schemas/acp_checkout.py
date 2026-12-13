@@ -1,44 +1,40 @@
-from schemas import Diagram
+"""ACP : checkout session et delegated payment, diagramme dynamique C4 en style séquence."""
+import c4
 
-d = Diagram("ACP : checkout session et delegated payment", 1120, 800, name="ACP checkout")
+TYPE_SCHEMA = "dynamique"
 
-INDIGO = "#4f46e5"
+d = c4.diagramme("dynamique", "ACP : checkout session et delegated payment", 1300, 900, name="ACP checkout")
 
-d.frame("rails", 560, 80, 530, 640, "Rails du marchand : merchant of record", kind="systeme")
+c4.groupe(d, "rails", 640, 92, 640, 700, "Rails du merchant of record : 10 et 11")
 
-acteurs = [
-    ("b", 130, "Acheteur", "humain", None),
-    ("a", 390, "Agent", "agent", "surface de conversation"),
-    ("m", 700, "Marchand", "service", "ACP server"),
-    ("p", 960, "PSP du marchand", "externe", "delegate_payment"),
-]
-X = {}
-for id, cx, label, kind, sub in acteurs:
-    X[id] = cx
-    d.box(id, cx - 105, 115, 210, 60, label, kind=kind, sub=sub, size=15)
-    d.edge(f"vie-{id}", None, None, p0=(cx, 175), p1=(cx, 700), arrow="none", dashed=True, color="#94a3b8", width=1.2)
+c4.personne(d, "b", 40, 120, "Acheteur", w=200, h=80)
+c4.systeme(d, "a", 330, 120, "Agent", "surface de conversation", w=220, h=80)
+c4.systeme(d, "m", 680, 120, "Marchand", "ACP server, merchant of record", w=240, h=80)
+c4.systeme(d, "p", 1010, 120, "PSP du marchand", "expose delegate_payment", externe=True, w=240, h=80)
+for e in ("b", "a", "m", "p"):
+    c4.ligne_de_vie(d, e, 780)
 
+Y0, PAS = 250, 40
 messages = [
-    ("a", "m", "1 · create session (items, capabilities)", False, False),
-    ("m", "a", "2 · not_ready_for_payment + payment handlers", True, False),
-    ("a", "m", "3 · update (adresse, livraison)", False, False),
-    ("m", "a", "4 · ready_for_payment, totaux autoritatifs", True, False),
-    ("a", "b", "5 · montre le total exact", False, False),
-    ("b", "a", "6 · confirme l'achat", True, True),
-    ("a", "p", "7 · delegate_payment (carte + allowance)", False, False),
-    ("p", "a", "8 · token à usage unique", True, False),
-    ("a", "m", "9 · complete (token, Idempotency-Key)", False, True),
-    ("m", "p", "10 · autorise avec le token", False, False),
-    ("p", "m", "11 · autorisation accordée", True, False),
-    ("m", "a", "12 · completed + order", True, False),
-    ("m", "a", "13 · webhooks de commande, signés", True, False),
+    ("a", "m", "create session (items, capabilities)", "ACP", False),
+    ("m", "a", "not_ready_for_payment + payment handlers", None, True),
+    ("a", "m", "update (adresse, livraison)", "ACP", False),
+    ("m", "a", "ready_for_payment, totaux autoritatifs", None, True),
+    ("a", "b", "montre le total exact", None, False),
+    ("b", "a", "confirme l'achat", None, False),
+    ("a", "p", "delegate_payment (carte + allowance)", "ACP", False),
+    ("p", "a", "token à usage unique", None, True),
+    ("a", "m", "complete (token, Idempotency-Key)", "ACP", False),
+    ("m", "p", "autorise avec le token", None, False),
+    ("p", "m", "autorisation accordée", None, True),
+    ("m", "a", "completed + order", None, True),
+    ("m", "a", "émet les webhooks de commande, signés", "ACP", False),
 ]
-for i, (s, t, label, retour, cle) in enumerate(messages):
-    y = 215 + i * 37
-    d.edge(f"m{i + 1}", None, None, label, p0=(X[s], y), p1=(X[t], y), dashed=retour,
-           color=INDIGO if cle else "#334155", width=2.4 if cle else 1.6, offset=(0, -12), size=13)
+for i, (s, t, label, techno, retour) in enumerate(messages):
+    c4.message(d, f"m{i + 1}", s, t, Y0 + i * PAS, label, techno, n=i + 1, reponse=retour)
 
-d.text("note", 40, 735, 1040, 50,
-       "L'allowance borne le token : usage unique, cette session, ce marchand, un montant maximum, une expiration.\n"
-       "Si le marchand exige 3DS, la session passe en authentication_required et le complete porte le résultat d'authentification.",
+d.text("note", 40, 800, 1220, 44,
+       "L'allowance borne le token : usage unique, cette session, ce marchand, un montant maximum, une expiration ; "
+       "si le marchand exige 3DS,\nla session passe en authentication_required et le complete porte le résultat d'authentification.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 40, 852, largeur_case=170)

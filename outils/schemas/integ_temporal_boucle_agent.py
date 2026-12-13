@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "processus"
+
 d = Diagram("La boucle d'agent dans un workflow : bornée, en lecture seule", 1220, 590, name="Boucle d'agent durable")
 
 d.box("debut", 20, 150, 120, 50, "Cas de\ndisruption", kind="externe", shape="ellipse", size=13)

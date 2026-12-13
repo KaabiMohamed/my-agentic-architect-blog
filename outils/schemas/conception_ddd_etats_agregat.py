@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "etats"
+
 d = Diagram("L'agrégat PreConsultation : états, commandes, événements", 1180, 660, name="États de l'agrégat")
 
 d.text("sous-titre", 32, 62, 1100, 24,

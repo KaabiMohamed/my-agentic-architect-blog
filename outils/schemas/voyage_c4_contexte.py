@@ -1,25 +1,35 @@
-from schemas import Diagram
+"""Assistant de voyage IA : diagramme de contexte C4."""
+import c4
 
-d = Diagram("Assistant de voyage IA · C4 niveau 1 : system context", 1080, 590, name="C4 context")
+TYPE_SCHEMA = "contexte"
 
-d.box("voyageur", 40, 255, 150, 70, "Voyageur", kind="humain", sub="personne")
-d.box("assistant", 270, 250, 170, 80, "Assistant IA externe", kind="externe", size=15,
-      sub="assistant généraliste\nou agent maison")
-d.box("plateforme", 560, 225, 220, 130, "Plateforme de voyage\nagent-ready", kind="agent", size=17,
-      sub="le système qu'on conçoit")
-d.box("fournisseurs", 890, 105, 170, 76, "Suppliers", kind="externe", size=15, sub="compagnies, hôtels\nvia GDS / NDC")
-d.box("paiement", 890, 252, 170, 76, "Payment", kind="externe", size=15, sub="PSP")
-d.box("idp", 890, 400, 170, 76, "Identity provider", kind="externe", size=15, sub="OAuth2 / OIDC")
-d.box("conseiller", 580, 470, 180, 70, "Agent humain", kind="humain", sub="reprend les edge cases")
+d = c4.diagramme("contexte", "Assistant de voyage IA", 1240, 720, name="C4 context")
 
-d.edge("e1", "voyageur", "assistant", "demande", exit=(1, 0.5), entry=(0, 0.5), offset=(0, -14))
-d.edge("e2", "assistant", "plateforme", "MCP · A2A · REST", exit=(1, 0.5), entry=(0, 0.5), offset=(0, -14))
-d.edge("e3", "plateforme", "fournisseurs", "booking", exit=(1, 0.2), entry=(0, 0.5), points=[(805, 251), (805, 143)], at=0.75, offset=(0, -13))
-d.edge("e4", "plateforme", "paiement", "paie", exit=(1, 0.5), entry=(0, 0.5), offset=(0, -14))
-d.edge("e5", "plateforme", "idp", "tokens", exit=(1, 0.8), entry=(0, 0.5), points=[(805, 329), (805, 438)], at=0.75, offset=(0, -13))
-d.edge("e6", "plateforme", "conseiller", "escalade", exit=(0.5, 1), entry=(0.5, 0), start_arrow="block", offset=(40, 0))
-d.edge("e7", "assistant", "idp", "consentement du voyageur", exit=(0.5, 1), entry=(0, 0.75), points=[(355, 457)], dashed=True, at=-0.1)
+c4.personne(d, "voyageur", 30, 250, "Voyageur", w=170, h=90)
+c4.systeme(d, "assistant", 290, 240, "Assistant IA externe", "assistant généraliste ou agent maison",
+           externe=True, w=220, h=110)
+c4.systeme(d, "plateforme", 660, 230, "Plateforme de voyage\nagent-ready", "le système qu'on conçoit",
+           w=250, h=130, size=16)
+c4.systeme(d, "fournisseurs", 980, 70, "Suppliers", "compagnies, hôtels via GDS ou NDC (canaux de distribution aériens)",
+           externe=True, w=230, h=120)
+c4.systeme(d, "paiement", 980, 245, "Payment", "prestataire de paiement (PSP)", externe=True, w=230, h=100)
+c4.systeme(d, "idp", 980, 410, "Identity provider", "OAuth2 / OIDC", externe=True, w=230, h=100)
+c4.personne(d, "conseiller", 665, 470, "Agent humain", "reprend les edge cases", w=240, h=90)
 
-d.text("note", 40, 555, 1000, 30,
+c4.relation(d, "e1", "voyageur", "assistant", "fait une\ndemande", exit=(1, 0.5), entry=(0, 0.5), pos=(205, 250, 80))
+c4.relation(d, "e2", "assistant", "plateforme", "appelle les\ncapacités", "MCP, A2A, REST",
+            exit=(1, 0.5), entry=(0, 0.5), pos=(520, 236, 130))
+c4.relation(d, "e3", "plateforme", "fournisseurs", "réserve\n(booking)", exit=(1, 0.2), entry=(0, 0.5),
+            points=[(945, 256), (945, 130)], pos=(870, 140, 70))
+c4.relation(d, "e4", "plateforme", "paiement", "paie", exit=(1, 0.5), entry=(0, 0.5), pos=(925, 270, 50))
+c4.relation(d, "e5", "plateforme", "idp", "valide\nles tokens", exit=(1, 0.8), entry=(0, 0.5),
+            points=[(945, 334), (945, 460)], pos=(953, 366, 75))
+c4.relation(d, "e6", "plateforme", "conseiller", "escalade\nles edge cases", exit=(0.5, 1), entry=(0.5, 0),
+            pos=(792, 397, 120))
+c4.relation(d, "e7", "assistant", "idp", "obtient le consentement du voyageur", "OAuth2 / OIDC",
+            exit=(0.5, 1), entry=(0, 0.8), points=[(400, 580), (965, 580), (965, 490)], pos=(420, 556, 400))
+
+d.text("note", 30, 610, 1180, 26,
        "L'assistant converse et propose ; la plateforme décide, exécute et enregistre.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 30, 660, largeur_case=150)

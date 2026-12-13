@@ -1,5 +1,7 @@
 from schemas import Diagram, MUTED
 
+TYPE_SCHEMA = "etats"
+
 d = Diagram("PoC MCP server · l'intention de réservation et ses états", 1240, 770, name="États de BookingIntent")
 
 # Entrée d'un appel create_booking

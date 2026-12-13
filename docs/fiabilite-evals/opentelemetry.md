@@ -94,9 +94,9 @@ Le réflexe à prendre : avant d'ouvrir un span, se demander si un attribut ou u
 
 ### Le lab
 
-[![Le lab en un coup d'œil : booking-service appelle pricing-service en HTTP avec l'en-tête traceparent, puis publie sur le topic Kafka booking.confirmed avec le contexte en header ; notification-service consomme ce topic. Les trois services envoient leur télémétrie en OTLP au Collector de l'image grafana/otel-lgtm, qui route les traces vers Tempo, les logs vers Loki et les métriques vers Prometheus ; Grafana lit les trois.](/img/schemas/otel-lab-vue.drawio.svg)](pathname:///img/schemas/otel-lab-vue.drawio.svg)
+[![Diagramme de containers du lab OpenTelemetry. Système « Services du lab » : booking-service, pricing-service et notification-service (Java avec l'agent OpenTelemetry) et le topic Kafka booking.confirmed. Système « Image grafana/otel-lgtm, un seul conteneur » : le Collector OpenTelemetry, les stockages Tempo (traces), Loki (logs) et Prometheus (métriques), et Grafana. Relations : booking-service appelle pricing-service en HTTP avec l'en-tête traceparent ; booking-service publie la réservation sur booking.confirmed, contexte en header ; notification-service consomme booking.confirmed ; les trois services envoient leur télémétrie au Collector en OTLP ; le Collector écrit les traces dans Tempo, les logs dans Loki et les métriques dans Prometheus ; Grafana lit les trois.](/img/schemas/otel-lab-vue.drawio.svg)](pathname:///img/schemas/otel-lab-vue.drawio.svg)
 
-*Trois services, deux frontières (HTTP et Kafka), un seul conteneur pour collecter, stocker et afficher.*
+*Diagramme de containers C4 : trois services, deux frontières (HTTP et Kafka), un seul conteneur pour collecter, stocker et afficher.*
 
 | Service | Rôle | Comportement simulé |
 | --- | --- | --- |
@@ -228,9 +228,9 @@ La corrélation marche dans les deux sens : depuis une trace, le bouton **Relate
 
 La trace du niveau 1 traverse deux frontières : un appel HTTP et un topic Kafka. À chaque saut, l'émetteur **injecte** le contexte, le récepteur l'**extrait** puis crée son span.
 
-[![Propagation du contexte : l'assistant appelle l'API gateway puis booking-service avec l'en-tête traceparent ; booking-service publie sur le topic Kafka booking.confirmed en mettant le contexte dans un header ; le consumer notification le relit au poll. Le format traceparent contient version, trace_id, span parent et flags. Pour un message unitaire, le span du consumer est enfant du span producer ; pour un traitement par lot, un span par batch est relié à chaque message par un span link. Un maillon qui ne propage pas (MQ legacy, batch, ETL) coupe la trace en deux.](/img/schemas/otel-propagation.drawio.svg)](pathname:///img/schemas/otel-propagation.drawio.svg)
+[![Diagramme dynamique en style séquence. Participants : l'Assistant (client MCP), l'API gateway, booking-service, le topic Kafka booking.confirmed et notification-service (consumer). 1. L'assistant appelle l'API gateway avec traceparent en HTTP. 2. La gateway transmet l'appel à booking-service avec traceparent en HTTP. 3. booking-service publie sur booking.confirmed, contexte en header Kafka. 4. notification-service fait un poll et relit le header. Annotations : le format traceparent contient version, trace_id, span parent et flags ; pour un message unitaire, le span du consumer est enfant du span producer ; pour un traitement par lot, un span par batch est relié à chaque message par un span link ; un maillon qui ne propage pas (MQ legacy, batch, ETL) coupe la trace en deux.](/img/schemas/otel-propagation.drawio.svg)](pathname:///img/schemas/otel-propagation.drawio.svg)
 
-*Chaque saut extrait le contexte entrant, crée son span, puis injecte le contexte sortant.*
+*Diagramme dynamique C4 : chaque saut extrait le contexte entrant, crée son span, puis injecte le contexte sortant.*
 
 L'en-tête W3C a cette forme :
 
@@ -301,9 +301,9 @@ Dans le lab, les services exportent directement vers le Collector intégré à l
 
 ### Le pipeline
 
-[![Pipeline OpenTelemetry : trois applications instrumentées (booking-service avec l'agent Java, MCP server avec Spring Boot et Micrometer, disruption-agent avec le SDK et des spans manuels) envoient en OTLP vers un Collector agent par nœud, qui transmet en OTLP à un Collector gateway central (load balancing par trace_id, tail sampling, masquage des PII, routage par tenant, quotas), lequel exporte vers les backends : traces (Tempo, Jaeger), métriques (Prometheus, Mimir), logs (Loki, Elastic) et un APM du marché.](/img/schemas/otel-pipeline.drawio.svg)](pathname:///img/schemas/otel-pipeline.drawio.svg)
+[![Diagramme de containers du pipeline OpenTelemetry. Groupe « Applications instrumentées » : booking-service (Java, agent OpenTelemetry, zéro code), MCP server (Spring Boot, Micrometer, OTel) et disruption-agent (SDK OpenTelemetry, spans métier manuels). Deux containers OpenTelemetry Collector : le Collector agent (DaemonSet, un par nœud ; receiver OTLP, batch, attributs Kubernetes) et le Collector gateway (pool central ; load balancing par trace_id, tail sampling, masquage des PII, routage par tenant, quotas). Groupe « Backends (au choix) » : les stockages Traces (Tempo ou Jaeger), Métriques (Prometheus ou Mimir), Logs (Loki ou Elastic) et le système externe APM du marché. Relations : chaque application exporte en OTLP vers le Collector agent ; le Collector agent relaie en OTLP au Collector gateway ; la gateway exporte les traces, les métriques et les logs vers leurs stockages, et exporte en OTLP vers l'APM du marché.](/img/schemas/otel-pipeline.drawio.svg)](pathname:///img/schemas/otel-pipeline.drawio.svg)
 
-*Le code ne dépend que de l'API ; la politique (échantillonnage, masquage, destination) vit dans les Collectors.*
+*Diagramme de containers C4 : le code ne dépend que de l'API ; la politique (échantillonnage, masquage, destination) vit dans les Collectors.*
 
 1. **Dans l'application**, le SDK crée les spans, les métriques et les logs, les regroupe en lots et les exporte en OTLP.
 2. **Le Collector agent**, au plus près des applications (un par nœud Kubernetes en DaemonSet, ou en sidecar), absorbe les pics, ajoute les attributs de l'infrastructure (pod, namespace, nœud) et relaie.

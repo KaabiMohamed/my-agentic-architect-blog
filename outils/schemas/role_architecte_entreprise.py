@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("Le périmètre de l'architecte d'entreprise", 1120, 820, name="Rôle de l'architecte d'entreprise")
 
 d.text("sous-titre", 32, 62, 1060, 24,

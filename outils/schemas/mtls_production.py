@@ -1,54 +1,63 @@
-from schemas import Diagram
+"""mTLS en production : une plateforme émet et renouvelle. Diagramme de containers C4."""
+import c4
 
-d = Diagram("mTLS en production : une plateforme émet et renouvelle", 1080, 770, name="mTLS en production")
+TYPE_SCHEMA = "containers"
+
+d = c4.diagramme("containers", "mTLS en production", 1180, 940, name="mTLS en production")
 
 # Racine et plateforme
-d.box("racine", 40, 135, 220, 80, "Root CA", kind="externe", sub="clé offline, dans un HSM\nsert quelques fois par an")
-d.frame("plateforme", 300, 80, 740, 215, "Plateforme PKI", kind="systeme")
-d.text("plateforme-ex", 314, 108, 600, 20, "Vault PKI, Infisical, AWS Private CA…", size=12, color="#475569")
-d.box("emettrice", 320, 140, 165, 70, "Issuing CA", kind="agent", size=14, sub="signe les certificats\ndes services")
-d.box("politiques", 500, 140, 165, 70, "Policies", kind="service", size=14, sub="qui demande quel nom,\npour quelle durée")
-d.box("inventaire", 680, 140, 165, 70, "Inventory et audit", kind="service", size=14, sub="alerte avant\nexpiration")
-d.box("revocation", 860, 140, 165, 70, "Revocation", kind="service", size=14, sub="CRL, OCSP")
-d.edge("e0", "racine", "emettrice", exit=(1, 0.5), entry=(0, 0.5))
-d.badge("b0", 290, 175, "0")
+c4.container(d, "racine", 30, 125, "Root CA", "HSM", "clé offline ; sert quelques fois par an",
+             externe=True, w=190, h=105, size=14)
+c4.frontiere(d, "plateforme", 350, 80, 765, 200, "Plateforme PKI : Vault PKI, Infisical, AWS Private CA…")
+c4.container(d, "emettrice", 370, 130, "Issuing CA", "application", "signe les certificats des services",
+             w=170, h=110, size=14)
+c4.container(d, "politiques", 555, 130, "Policies", "application", "qui demande quel nom, pour quelle durée",
+             w=170, h=110, size=14)
+c4.container(d, "inventaire", 740, 130, "Inventory et audit", "application", "alerte avant expiration",
+             w=170, h=110, size=14)
+c4.container(d, "revocation", 925, 130, "Revocation", "CRL, OCSP", w=170, h=110, size=14)
 
-# Identité d'exécution
-d.box("identite", 390, 325, 300, 64, "Workload identity", kind="externe", size=14,
-      sub="Kubernetes service account, IAM role")
+# Identité fournie par l'infrastructure
+c4.systeme(d, "identite", 430, 360, "Workload identity", "Kubernetes service account, IAM role",
+           externe=True, w=300, h=84, size=14)
 
 # Service client
-d.frame("svc-c", 40, 430, 470, 250, "Service client", kind="zone")
-d.box("agent-c", 60, 470, 200, 60, "Certificate agent", kind="outil", size=14, sub="cert-manager, SPIRE…")
-d.box("app-c", 290, 470, 200, 60, "Application cliente", kind="agent", size=14)
-d.box("ks-c", 60, 570, 200, 84, "Keystore", kind="donnees", shape="cylinder", size=14, sub="clé générée sur place\n+ certificat short-lived")
-d.box("ts-c", 290, 570, 200, 84, "Truststore", kind="donnees", shape="cylinder", size=14, sub="certificat(s) de CA")
+c4.frontiere(d, "svc-c", 30, 510, 500, 300, "Service client")
+c4.container(d, "agent-c", 50, 560, "Certificate agent", "cert-manager, SPIRE…", "génère la clé, renouvelle bien avant l'expiration",
+             w=210, h=100, size=14)
+c4.container(d, "app-c", 300, 560, "Application cliente", "application", w=210, h=100, size=14)
+c4.base(d, "ks-c", 50, 700, "Keystore", "fichier", "clé générée sur place + certificat short-lived", w=210, h=95, size=14)
+c4.base(d, "ts-c", 300, 700, "Truststore", "fichier", "certificat(s) de CA", w=210, h=95, size=14)
 
 # Service serveur
-d.frame("svc-s", 570, 430, 470, 250, "Service serveur", kind="zone")
-d.box("app-s", 590, 470, 200, 60, "Application serveur", kind="agent", size=14)
-d.box("agent-s", 820, 470, 200, 60, "Certificate agent", kind="outil", size=14, sub="cert-manager, SPIRE…")
-d.box("ts-s", 590, 570, 200, 84, "Truststore", kind="donnees", shape="cylinder", size=14, sub="certificat(s) de CA")
-d.box("ks-s", 820, 570, 200, 84, "Keystore", kind="donnees", shape="cylinder", size=14, sub="clé générée sur place\n+ certificat short-lived")
+c4.frontiere(d, "svc-s", 615, 510, 500, 300, "Service serveur")
+c4.container(d, "app-s", 635, 560, "Application serveur", "application", w=210, h=100, size=14)
+c4.container(d, "agent-s", 885, 560, "Certificate agent", "cert-manager, SPIRE…", "génère la clé, renouvelle bien avant l'expiration",
+             w=210, h=100, size=14)
+c4.base(d, "ts-s", 635, 700, "Truststore", "fichier", "certificat(s) de CA", w=210, h=95, size=14)
+c4.base(d, "ks-s", 885, 700, "Keystore", "fichier", "clé générée sur place + certificat short-lived", w=210, h=95, size=14)
 
-# Demandes et certificats
-d.edge("dem-c", "agent-c", "emettrice", exit=(0.5, 0), entry=(0.25, 1), points=[(160, 255), (361.25, 255)], start_arrow="block")
-d.edge("dem-s", "agent-s", "emettrice", exit=(0.5, 0), entry=(0.75, 1), points=[(920, 255), (443.75, 255)], start_arrow="block")
-d.badge("b12c", 160, 300, "1-2")
-d.badge("b3c", 160, 400, "3")
-d.badge("b12s", 920, 300, "1-2")
-d.badge("b3s", 920, 400, "3")
+# Relations
+c4.relation(d, "r-racine", "racine", "emettrice", "signe l'issuing\nCA, puis repasse\noffline",
+            exit=(1, 0.5), entry=(0, (177.5 - 130) / 110), pos=(225, 118, 120))
 
-# L'identité d'exécution prouve « je suis ce service »
-d.edge("id-c", "identite", "agent-c", exit=(0, 0.5), entry=(0.75, 0), points=[(210, 357)], dashed=True, arrow="none", color="#94a3b8")
-d.edge("id-s", "identite", "agent-s", exit=(1, 0.5), entry=(0.25, 0), points=[(870, 357)], dashed=True, arrow="none", color="#94a3b8")
+c4.relation(d, "dem-c", "agent-c", "emettrice", "envoie un CSR (clé publique\nseule), reçoit un certificat\nshort-lived", "API",
+            exit=(0.3, 0), entry=(0.3, 1), points=[(113, 300), (421, 300)], pos=(120, 308, 240))
+c4.relation(d, "dem-s", "agent-s", "emettrice", "envoie un CSR (clé publique\nseule), reçoit un certificat\nshort-lived", "API",
+            exit=(0.7, 0), entry=(0.7, 1), points=[(1032, 300), (489, 300)], pos=(790, 308, 240))
 
-# Dans chaque service
-d.edge("w-c", "agent-c", "ks-c", exit=(0.5, 1), entry=(0.5, 0))
-d.edge("w-s", "agent-s", "ks-s", exit=(0.5, 1), entry=(0.5, 0))
-d.edge("mtls", "app-c", "app-s", "mTLS", exit=(1, 0.5), entry=(0, 0.5), start_arrow="block", color="#4f46e5", width=2.4, offset=(0, -14))
+c4.relation(d, "id-c", "agent-c", "identite", "prouve sa\nworkload identity", reponse=True,
+            exit=(0.75, 0), entry=(0, 0.5), points=[(207.5, 402)], pos=(215, 410, 160))
+c4.relation(d, "id-s", "agent-s", "identite", "prouve sa\nworkload identity", reponse=True,
+            exit=(0.25, 0), entry=(1, 0.5), points=[(937.5, 402)], pos=(770, 410, 160))
 
-d.text("legende", 40, 700, 1000, 60,
-       "0 · La root CA signe l'issuing CA, puis repasse offline.   1-2 · L'agent prouve sa workload identity et envoie un CSR (clé publique seule).\n"
-       "3 · La plateforme renvoie un certificat short-lived ; l'agent le renouvelle bien avant l'expiration.",
-       size=13, color="#475569")
+c4.relation(d, "w-c", "agent-c", "ks-c", "écrit clé\net certificat", exit=(0.5, 1), entry=(0.5, 0), pos=(160, 664, 120))
+c4.relation(d, "w-s", "agent-s", "ks-s", "écrit clé\net certificat", exit=(0.5, 1), entry=(0.5, 0), pos=(995, 664, 120))
+
+c4.relation(d, "mtls", "app-c", "app-s", "appelle", "mTLS", exit=(1, 0.5), entry=(0, 0.5),
+            color="#4f46e5", width=2.4, pos=(520, 576, 110))
+
+d.text("note", 30, 830, 1120, 30,
+       "La clé privée ne quitte jamais le service : seule la clé publique part vers la plateforme, qui renvoie un certificat short-lived.",
+       size=14, italic=True, color="#475569")
+c4.legende(d, 30, 885, largeur_case=160)
