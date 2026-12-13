@@ -20,6 +20,7 @@ x, w, gap = 30, 174, 14
 for i, (id_, lab, sub) in enumerate(etapes):
     d.box(id_, x + i * (w + gap), 120, w, 110, lab, kind="agent" if i in (0, 1) else "service",
           size=15, sub=sub)
+    d.badge(f"b{i + 1}", x + i * (w + gap) + 4, 124, i + 1)
     if i:
         prev = etapes[i - 1][0]
         d.edge(f"e{i}", prev, id_, exit=(1, 0.5), entry=(0, 0.5))
