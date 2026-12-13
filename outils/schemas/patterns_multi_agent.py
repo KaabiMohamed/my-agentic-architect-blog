@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("Patterns multi-agent : qui décide de la suite ?", 1180, 790, name="Patterns multi-agent")
 
 W, H = 270, 310

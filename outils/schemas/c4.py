@@ -64,7 +64,7 @@ def diagramme(type_: str, perimetre: str, largeur: int, hauteur: int, etat: str 
     titre = " · ".join([DIAGRAMMES[type_], perimetre] + ([etat] if etat else []))
     d = Diagram(titre, largeur, hauteur, name=name or titre)
     d.c4 = {"type": type_, "elements": {}, "relations": {}, "annotations": set(),
-            "legende": set(), "frontieres": set(), "groupes": set()}
+            "legende": set(), "frontieres": set(), "groupes": set(), "vies": set()}
     return d
 
 
@@ -145,6 +145,34 @@ def relation(d, id, src, dst, intention, techno=None, n=None, reponse=False, int
         kw.setdefault("offset", (0, -13))
         d.edge(id, src, dst, label, dashed=reponse, size=12, **kw)
     d.c4["relations"][id] = {"label": label, "n": n, "interdit": interdit}
+
+
+def ligne_de_vie(d, id_element, y_bas):
+    """Style séquence : ligne de vie pointillée sous un élément déjà posé (container, personne…)."""
+    b = d.boxes[id_element]
+    vid = f"vie-{id_element}"
+    d.edge(vid, None, None, p0=(b.cx, b.y + b.h), p1=(b.cx, y_bas), arrow="none", dashed=True,
+           color="#94a3b8", width=1.2)
+    d.c4["vies"].add(vid)
+    return b.cx
+
+
+def message(d, id, src, dst, y, intention, techno=None, n=None, reponse=False, interdit=False, decalage=0, **kw):
+    """Style séquence : message horizontal entre les lignes de vie de src et dst, à la hauteur y.
+
+    src == dst : boucle sur la même ligne de vie (traitement local). `decalage` déplace l'étiquette verticalement.
+    """
+    xs, xd = d.boxes[src].cx, d.boxes[dst].cx
+    if src == dst:
+        kw.setdefault("points", [(xs + 46, y), (xs + 46, y + 24)])
+        relation(d, id, None, None, intention, techno, n=n, reponse=reponse, interdit=interdit,
+                 p0=(xs, y), p1=(xs + 2, y + 24), pos=(xs + 54, y + 2 + decalage, 300), **kw)
+        d.c4["relations"][id].update({"src": src, "dst": dst})
+        return
+    kw.setdefault("offset", (0, -12 + decalage))
+    relation(d, id, None, None, intention, techno, n=n, reponse=reponse, interdit=interdit,
+             p0=(xs, y), p1=(xd, y), **kw)
+    d.c4["relations"][id].update({"src": src, "dst": dst})
 
 
 def annotation(d, id, x, y, w, h, titre, texte=None, genre="note"):

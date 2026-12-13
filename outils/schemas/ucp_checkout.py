@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "etats"
+
 d = Diagram("Cycle d'une checkout session UCP, et la reprise par l'humain", 1180, 740, name="UCP checkout")
 
 ROUGE = "#dc2626"

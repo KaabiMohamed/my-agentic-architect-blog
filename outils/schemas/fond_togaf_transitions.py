@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("Ouvrir la plateforme aux agents · trois architectures de transition", 1120, 300, name="Transitions")
 
 etapes = [("t0", "Existant", "API internes,\npas d'agents", "externe"),

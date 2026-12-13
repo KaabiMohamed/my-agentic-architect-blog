@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "etats"
+
 ROUGE = "#dc2626"
 
 d = Diagram("La booking saga en workflow : états, pivot et compensations", 1330, 640, name="Booking workflow")

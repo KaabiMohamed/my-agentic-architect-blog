@@ -1,6 +1,8 @@
 import math
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("TOGAF · le cycle ADM", 1120, 870, name="TOGAF ADM")
 
 CX, CY, RX, RY = 560, 495, 380, 280

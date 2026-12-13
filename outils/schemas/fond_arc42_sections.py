@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("arc42 · les douze sections en trois familles", 1160, 500, name="arc42 sections")
 
 familles = [

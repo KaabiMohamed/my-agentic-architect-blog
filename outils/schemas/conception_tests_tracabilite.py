@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("Traçabilité vérifiée : tableau d'exemples ↔ tests", 1200, 600, name="Traçabilité exemples-tests")
 
 d.text("sous-titre", 32, 62, 1140, 24,

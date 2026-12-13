@@ -1,5 +1,7 @@
 from schemas import Diagram, MUTED
 
+TYPE_SCHEMA = "processus"
+
 d = Diagram("Guardrails · les couches d'un tour", 1240, 720, name="Couches d'un tour")
 
 d.box("msg", 20, 150, 130, 60, "Message\ndu patient", kind="externe", shape="ellipse", size=13)

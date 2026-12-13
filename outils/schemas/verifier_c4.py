@@ -8,6 +8,8 @@ Chaque module de schéma déclare TYPE_SCHEMA :
 - un type C4 : contexte, paysage, containers, composants, dynamique, deploiement ;
 - « etats » : comportement d'un seul élément (états d'un événement, graphe d'un agent),
   admis en complément de C4 ;
+- « processus » : étapes d'un traitement à l'intérieur d'un élément (pipeline RAG, couches de
+  guardrails), admis en complément de C4, comme un diagramme d'activité ;
 - « conceptuel » : schéma non technique (rôles, méthode, carte de notions), hors C4.
 """
 from __future__ import annotations
@@ -23,7 +25,7 @@ from schemas import Box, Edge  # noqa: E402
 import c4  # noqa: E402
 
 OUTILS = {"schemas", "generer", "c4", "verifier_c4"}
-HORS_C4 = {"etats", "conceptuel"}
+HORS_C4 = {"etats", "processus", "conceptuel"}
 
 
 def verifier(nom: str) -> tuple[str, list[str]]:
@@ -43,10 +45,15 @@ def verifier(nom: str) -> tuple[str, list[str]]:
     if meta["type"] != type_:
         ecarts.append(f"TYPE_SCHEMA = {type_} mais diagramme créé en {meta['type']}")
     connus = set(meta["elements"]) | meta["annotations"] | meta["legende"]
+    for rid, r in meta["relations"].items():
+        for cote in ("src", "dst"):
+            if r.get(cote) and r[cote] not in meta["elements"]:
+                ecarts.append(f"message {rid} : {r[cote]} n'est pas un élément C4")
     for it in d.items:
         if isinstance(it, Box) and it.id not in connus:
             ecarts.append(f"boîte « {it.label} » sans type C4 (utiliser c4.container, c4.personne… ou c4.annotation)")
-        if isinstance(it, Edge) and it.id not in meta["relations"] and it.id not in meta["legende"]:
+        if isinstance(it, Edge) and it.id not in meta["relations"] and it.id not in meta["legende"] \
+                and it.id not in meta.get("vies", set()):
             ecarts.append(f"flèche {it.id} sans étiquette C4 (utiliser c4.relation)")
     if sum(1 for r in meta["relations"].values() if r.get("interdit")) > 1:
         ecarts.append("plus d'un chemin interdit : n'en garder qu'un, le plus parlant")

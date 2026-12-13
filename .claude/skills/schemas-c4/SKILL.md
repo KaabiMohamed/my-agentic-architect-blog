@@ -24,12 +24,16 @@ Chaque module `outils/schemas/<nom>.py` déclare `TYPE_SCHEMA`. Choisir avec ce 
 | L'ordre des échanges pour un scénario précis (un pattern, un parcours, une panne) | `dynamique` |
 | Où tournent les containers : clusters, régions, nœuds | `deploiement` |
 | Le comportement d'un seul élément : états d'un événement, d'un agrégat, graphe d'un agent | `etats` (complément admis, hors C4) |
+| Les étapes d'un traitement à l'intérieur d'un seul élément : pipeline RAG, couches de guardrails, pipeline d'evals | `processus` (complément admis, hors C4, comme un diagramme d'activité) |
 | Un sujet non technique : rôles, cycle d'une méthode, carte de notions | `conceptuel` (hors C4) |
 
 Repères :
 - **Fiche pattern** : `dynamique` par défaut, parce qu'un pattern se comprend par l'ordre des échanges. Choisir `containers` seulement si le pattern est une structure sans scénario (sidecar, API gateway).
 - **Cas d'usage** : `contexte` puis `containers` pour l'architecture, `dynamique` pour un parcours critique (saga, approval).
-- **Séquence** de type UML entre containers : c'est un `dynamique`, style séquence admis. Les participants restent des éléments C4 typés.
+- **Séquence** de type UML entre containers : c'est un `dynamique`, style séquence admis. Les participants restent des éléments C4 typés, posés en haut, avec `c4.ligne_de_vie` et `c4.message` (voir plus bas).
+- **Architecture hexagonale** : c'est un diagramme de `composants`. La frontière du container (`c4.frontiere(..., type_="Container")`) contient le cœur (cas d'usage, domaine) et les ports. Les adaptateurs sont des composants posés sur le bord. Les flèches disent « appelle » ou « implémente ». Garder la disposition en anneau qui fait comprendre le sens des dépendances : C4 n'impose aucune forme.
+- **DFD d'un threat model** : c'est un diagramme de `containers`. Les frontières de confiance sont des `c4.groupe` (« Frontière de confiance : Internet »), et chaque flux est une relation étiquetée par ce qui circule, avec son protocole.
+- En cas de doute entre `processus` et `dynamique` : si les boîtes sont des étapes d'un traitement, c'est `processus`. Si ce sont des éléments déployables qui s'échangent quelque chose, c'est `dynamique`.
 - En cas de doute entre `etats` et `dynamique` : si les boîtes sont des **éléments logiciels**, c'est `dynamique`. Si ce sont des **états** d'une même chose, c'est `etats`.
 
 `etats` et `conceptuel` ne sont pas une échappatoire. Un schéma qui montre plusieurs applications qui s'échangent quelque chose est technique, même s'il est petit.
@@ -58,6 +62,20 @@ c4.legende(d, 30, 740)
 ```
 
 Exemple complet : `outils/schemas/fiche_listen_to_yourself.py`.
+
+**Style séquence** (dynamique avec lignes de vie, pour un protocole ou un échange long) :
+
+```python
+c4.personne(d, "u", 40, 70, "Voyageur", w=170, h=70)            # les participants en haut, alignés
+c4.container(d, "a", 340, 70, "Assistant", "application", agent=True, w=200, h=70)
+for e in ("u", "a"):
+    c4.ligne_de_vie(d, e, 370)                                   # ligne pointillée jusqu'en bas
+c4.message(d, "m1", "u", "a", 180, "demande un vol", "HTTPS", n=1)   # y = hauteur du message
+c4.message(d, "m2", "a", "a", 230, "choisit un outil", n=2)          # même élément : boucle locale
+c4.message(d, "m3", "a", "u", 300, "propose deux vols", n=3, reponse=True)
+```
+
+Espacer les messages d'au moins 40 px ; `decalage=` déplace une étiquette qui gêne.
 
 ### Les règles, et pourquoi
 

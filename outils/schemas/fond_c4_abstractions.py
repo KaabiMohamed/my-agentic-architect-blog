@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("C4 · quatre abstractions emboîtées", 1080, 520, name="C4 abstractions")
 
 d.box("p", 60, 100, 260, 80, "Personne", kind="humain", sub="un humain qui utilise le système")

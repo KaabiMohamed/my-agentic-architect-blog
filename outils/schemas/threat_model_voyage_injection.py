@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("Prompt injection indirecte : la chaîne d'attaque et ses maillons cassés", 1140, 580, name="Chaîne d'injection")
 
 etapes = [

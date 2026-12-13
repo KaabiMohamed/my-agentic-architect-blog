@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("Le périmètre de l'architecte logiciel", 1200, 770, name="Rôle de l'architecte logiciel")
 
 d.text("sous-titre", 32, 62, 1140, 24,

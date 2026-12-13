@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "etats"
+
 d = Diagram("La vie d'un événement dans l'outbox", 1180, 560, name="États d'un événement")
 
 d.text("sous-titre", 32, 62, 1120, 24,

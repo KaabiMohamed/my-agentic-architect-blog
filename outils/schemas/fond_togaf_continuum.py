@@ -1,5 +1,7 @@
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 d = Diagram("TOGAF · l'Enterprise Continuum", 1120, 330, name="Enterprise Continuum")
 
 etapes = [("f", "Fondation", "générique à tout SI"), ("s", "Systèmes communs", "ex. sécurité, réseau"),
