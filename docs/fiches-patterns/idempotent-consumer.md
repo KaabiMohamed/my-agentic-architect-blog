@@ -6,14 +6,14 @@ description: "Fiche de 5 minutes : le consommateur enregistre l'identifiant de c
 
 # Idempotent consumer
 
-> **En une phrase** : le consommateur enregistre l'identifiant de chaque message traité, dans la même transaction que son effet, et ignore un message qu'il a déjà traité.
+> **En une phrase** : le consommateur traite un message reçu deux fois sans produire deux effets, soit en se souvenant des messages déjà traités, soit en rendant l'effet lui-même rejouable.
 
 | Carte d'identité | |
 | --- | --- |
 | **Problème** | Un broker *at-least-once* livre parfois deux fois le même message |
-| **Solution** | Une table des messages traités, écrite dans la transaction de l'effet métier |
+| **Solution** | Une trace des messages traités, ou un effet idempotent par construction (upsert, contrainte métier, version) |
 | **Garantie** | L'effet n'a lieu qu'une fois, même si le message arrive plusieurs fois |
-| **Coût** | Une table qui grossit, un identifiant stable exigé du producteur |
+| **Coût** | Selon la technique : une table à purger, un identifiant ou une version stables exigés du producteur |
 | **Famille** | Données et événements |
 
 ## Le problème
@@ -24,7 +24,7 @@ Le service stock reçoit `order.paid` et réserve le stock. Il s'arrête avant d
 
 [![Diagramme dynamique C4 du pattern idempotent consumer, en style séquence. Participants : le broker Kafka (container externe, livraison at-least-once), le service stock (container, consommateur de order.paid) et la base du service (PostgreSQL : table métier et table processed_messages). Première livraison, 1 à 4 : 1. le service fait un poll et reçoit order.paid avec l'event_id E1 ; dans une seule transaction, 2. il insère E1 dans processed_messages et 3. il réserve le stock de la commande ; 4. il s'arrête avant de commiter l'offset. Redelivery du même message, 5 à 8 : 5. il reçoit encore E1 ; 6. l'insertion de E1 échoue sur un conflit de clé, le message est déjà traité ; 7. il annule la transaction, sans aucun effet ; 8. il commite l'offset. En rouge pointillé, le chemin évité : appliquer l'effet sans enregistrer E1 ; la redelivery réserverait alors le stock une seconde fois. Une note indique le prix : une table qui grossit, une rétention à fixer et un event_id stable exigé du producteur.](/img/schemas/fiche-idempotent-consumer.drawio.svg)](pathname:///img/schemas/fiche-idempotent-consumer.drawio.svg)
 
-*Diagramme dynamique C4 : la trace et l'effet sont écrits ensemble (2, 3) ; à la redelivery, la trace bloque l'effet (6, 7).*
+*Diagramme dynamique C4 de la technique la plus générale, la trace des messages traités : la trace et l'effet sont écrits ensemble (2, 3) ; à la redelivery, la trace bloque l'effet (6, 7). Les autres techniques sont décrites plus bas.*
 
 ## Comment ça marche
 
@@ -36,6 +36,22 @@ Le service stock reçoit `order.paid` et réserve le stock. Il s'arrête avant d
 6. L'insertion de l'identifiant **échoue sur la clé primaire** : le message est déjà traité.
 7. Le consommateur **annule la transaction** : aucun effet métier.
 8. Il **commite l'offset**, et le message est enfin acquitté.
+
+## Les techniques
+
+Hohpe et Woolf distinguent deux familles : **se souvenir** des messages traités, ou rendre le message **idempotent par sa sémantique**. En pratique :
+
+| Technique | Principe | Convient quand | Limite |
+| --- | --- | --- | --- |
+| **Trace des messages traités** (le schéma) | `event_id` inséré sous contrainte d'unicité, dans la transaction de l'effet | Cas général, effet en base locale | Une table à purger, un identifiant stable exigé |
+| **Effet naturellement idempotent** | Écrire un état absolu (`status = PAID`, *upsert*), jamais un delta (`stock - 1`) | Le message porte l'état cible, pas une variation | Ne marche pas pour un incrément ou un effet externe |
+| **Contrainte métier** | Une contrainte d'unicité sur la clé métier (une réservation par `order_id`) refuse le doublon | L'effet crée une chose identifiée par le métier | Ne couvre que les créations |
+| **Version ou numéro de séquence** | On ignore un événement dont la version est inférieure ou égale à la dernière appliquée | Événements ordonnés par agrégat (event sourcing, CDC) | Exige un ordre par clé ; un trou de séquence est à traiter |
+| **Offset stocké avec l'effet** | Le consommateur range l'offset Kafka dans sa base, dans la transaction de l'effet, et repart de là | Un seul consommateur par partition, une base transactionnelle | Couplé au broker ; un rejeu par un autre canal n'est pas couvert |
+| **Transactions Kafka** (*exactly-once*) | Lecture, traitement et écriture dans Kafka, dans une transaction Kafka | Le flux va de Kafka vers Kafka (Kafka Streams) | Ne couvre pas un effet en base ou vers une API |
+| **Clé propagée en aval** | L'`event_id` devient l'idempotency key de l'API appelée | L'effet est un appel externe (PSP, fournisseur) | Dépend de l'API en aval ; voir la [fiche idempotency key](./idempotency-key.md) |
+
+Deux techniques sont **best-effort** et ne suffisent pas seules : un cache de déduplication avec TTL (Redis `SET NX`), et la détection de doublons du broker (fenêtre de 5 minutes pour SQS FIFO, fenêtre configurable sur Azure Service Bus). Une redelivery après la fenêtre passe.
 
 ## Garantit / ne garantit pas
 
@@ -49,8 +65,8 @@ Le service stock reçoit `order.paid` et réserve le stock. Il s'arrête avant d
 
 | Utiliser quand | Éviter quand |
 | --- | --- |
-| La livraison est *at-least-once* : Kafka, files, outbox, webhooks | L'effet est idempotent par nature (écrire un état complet, un *upsert* par version) |
-| Un doublon a un coût métier (stock, paiement, notification) | Le consommateur n'a pas de base transactionnelle où écrire la trace |
+| La livraison est *at-least-once* : Kafka, files, outbox, webhooks | Une technique plus simple suffit : effet absolu, contrainte métier (voir le tableau) |
+| Un doublon a un coût métier (stock, paiement, notification) | Le flux reste dans Kafka : les transactions Kafka le couvrent |
 | Plusieurs producteurs ou relais peuvent republier | Le flux est de la télémétrie, où un doublon ne change rien |
 
 ## Pièges classiques
@@ -58,6 +74,7 @@ Le service stock reçoit `order.paid` et réserve le stock. Il s'arrête avant d
 - **Vérifier, puis traiter, en deux transactions.** Deux instances lisent « pas encore traité » en même temps, et les deux appliquent l'effet. C'est l'insertion sous contrainte d'unicité qui décide.
 - **Un identifiant généré à la réception.** Chaque livraison a alors un nouvel identifiant. Il doit venir du producteur, et être déterministe s'il rejoue.
 - **Un effet externe dans la transaction.** Un e-mail envoyé puis une transaction annulée : le rollback ne rappelle pas l'e-mail. L'effet externe passe par une outbox, ou porte lui-même une idempotency key.
+- **Prendre un cache ou le broker pour une garantie.** Un TTL ou une fenêtre de déduplication laisse passer une redelivery tardive.
 - **Purger trop tôt.** Une redelivery tardive arrive après la purge de la trace et passe. La rétention doit couvrir la fenêtre de redelivery du broker.
 
 ## Avec des agents
