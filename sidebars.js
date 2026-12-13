@@ -45,6 +45,7 @@ const sidebars = {
         'fiches-patterns/outbox',
         'fiches-patterns/listen-to-yourself',
         'fiches-patterns/event-sourcing',
+        'fiches-patterns/idempotency-key',
       ],
     },
     groupe('Conception et méthode', 'conception', 'Documenter et décider, concevoir le domaine, passer du besoin aux tests.', [
