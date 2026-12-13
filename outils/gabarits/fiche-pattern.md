@@ -10,6 +10,7 @@ Une fiche pattern se lit en 5 minutes. Elle sert à comprendre un pattern de bou
 - Aucun code. Les identifiants techniques (`event_id`, nom de table) sont autorisés.
 - Les blocs restent dans le même ordre d'une fiche à l'autre.
 - Le fichier va dans `docs/fiches-patterns/<nom>.md` et doit être ajouté au groupe « Fiches patterns » de `sidebars.js`.
+- Mettre à jour la carte : statut ✅ et lien dans `docs/fiches-patterns/index.md`, nom ajouté à `ECRITES` dans `outils/schemas/fiche_carte_patterns.py`, puis régénérer le schéma.
 
 ## Convention du schéma
 

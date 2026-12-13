@@ -35,11 +35,18 @@ const sidebars = {
       'fondamentaux/state-graphs-langgraph',
       'fondamentaux/prompt-registry',
     ]),
-    groupe('Fiches patterns', 'fiches-patterns', 'Un pattern d’architecture en 5 minutes : le problème, un schéma, ce qu’il garantit, quand l’utiliser, les pièges. Pour comprendre ou se rafraîchir la mémoire.', [
-      'fiches-patterns/outbox',
-      'fiches-patterns/listen-to-yourself',
-      'fiches-patterns/event-sourcing',
-    ]),
+    {
+      type: 'category',
+      label: 'Fiches patterns',
+      collapsible: true,
+      collapsed: true,
+      link: {type: 'doc', id: 'fiches-patterns/index'},
+      items: [
+        'fiches-patterns/outbox',
+        'fiches-patterns/listen-to-yourself',
+        'fiches-patterns/event-sourcing',
+      ],
+    },
     groupe('Conception et méthode', 'conception', 'Documenter et décider, concevoir le domaine, passer du besoin aux tests.', [
       groupe('Documenter et décider', 'conception/documenter', 'arc42, modèle C4, TOGAF et ADR.', [
         'conception/arc42',
