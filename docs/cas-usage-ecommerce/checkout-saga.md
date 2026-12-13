@@ -16,9 +16,9 @@ Le checkout transforme un panier réversible en une commande irréversible. La p
 - **Autoriser n'est pas encaisser** : la capture a lieu à l'expédition.
 :::
 
-[![Checkout saga : préparation réversible (search, cart, review cart, customer consent) puis saga orchestrée (reserve stock, authorize payment, create order, commande confirmée), avec les compensations release stock et void authorization en cas d'échec](/img/schemas/ecommerce-checkout-saga.drawio.svg)](pathname:///img/schemas/ecommerce-checkout-saga.drawio.svg)
+[![Diagramme dynamique C4, style séquence. Participants : client, assistant IA externe, agent interface (MCP server), orchestrator, WMS, PSP et OMS. Préparation réversible : 1, l'assistant recherche avec search_products ; 2, il remplit le panier avec set_cart_item, idempotent ; 3, il relit le panier et sa cartVersion figée ; 4, le client donne son accord explicite sur la cartVersion, out-of-band. Saga orchestrée : 5, l'agent interface lance la saga, workflowId égal à l'idempotency key ; 6, l'orchestrator réserve le stock auprès du WMS ; 7, il autorise le paiement auprès du PSP, sans capture ; 8, il crée la commande dans l'OMS ; 9, il confirme la commande. Compensations : 10, si 8 échoue, il annule l'autorisation (void authorization) ; 11, si 7 ou 8 échoue, il libère le stock (release stock)](/img/schemas/ecommerce-checkout-saga.drawio.svg)](pathname:///img/schemas/ecommerce-checkout-saga.drawio.svg)
 
-*Le panier se prépare librement ; la commande s'écrit en saga.*
+*Diagramme dynamique C4 : le panier se prépare librement (1 à 4) ; la commande s'écrit en saga (5 à 9), avec ses compensations (10 et 11).*
 
 ## La préparation, réversible
 
@@ -35,10 +35,10 @@ Si le panier change entre la revue et l'accord (stock épuisé, prix modifié, a
 
 | Étape | Système | Compensation si une étape suivante échoue | Pourquoi cet ordre |
 |---|---|---|---|
-| 1. Réserver le stock | WMS | Libérer le stock | On ne fait payer que ce qui peut être livré. |
-| 2. Autoriser le paiement | PSP | Annuler l'autorisation | Une autorisation se libère sans frais pour le client. |
-| 3. Créer la commande | OMS | Annuler la commande | L'OMS ne voit que des commandes payables et livrables. |
-| 4. Capturer le paiement | PSP | Rembourser | Au moment de l'expédition, hors de la saga de commande. |
+| 6. Réserver le stock | WMS | Libérer le stock | On ne fait payer que ce qui peut être livré. |
+| 7. Autoriser le paiement | PSP | Annuler l'autorisation | Une autorisation se libère sans frais pour le client. |
+| 8. Créer la commande | OMS | Annuler la commande | L'OMS ne voit que des commandes payables et livrables. |
+| Ensuite : capturer le paiement | PSP | Rembourser | Au moment de l'expédition, hors de la saga de commande. |
 
 Le workflow est identifié par l'idempotency key de `place_order` (`workflowId`) : un second appel avec la même clé ne relance rien, il renvoie l'état de la saga.
 
@@ -50,9 +50,9 @@ Un agent ne transforme jamais une intention ambiguë en commande. Sans accord du
 
 | Situation | Comportement |
 |---|---|
-| Stock épuisé à l'étape 1 | Fin de la saga, `OUT_OF_STOCK` ; l'agent propose une autre variante. |
-| Paiement refusé à l'étape 2 | Compensation : stock libéré ; `PAYMENT_DECLINED`. |
-| OMS indisponible à l'étape 3 | Retries bornés, puis compensations : autorisation annulée, stock libéré. |
+| Stock épuisé à l'étape 6 | Fin de la saga, `OUT_OF_STOCK` ; l'agent propose une autre variante. |
+| Paiement refusé à l'étape 7 | Compensation : stock libéré ; `PAYMENT_DECLINED`. |
+| OMS indisponible à l'étape 8 | Retries bornés, puis compensations : autorisation annulée, stock libéré. |
 | Timeout du tool call | `IN_PROGRESS` ; l'agent rappelle avec la même clé. |
 | Commande partiellement livrable | Décision métier à formaliser en ADR : scinder la commande ou demander au client. |
 

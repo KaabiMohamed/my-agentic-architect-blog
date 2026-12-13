@@ -75,9 +75,9 @@ Les modes stricts imposent une forme : chaque objet interdit les propriétés su
 
 ### L'appel, la revalidation, la réparation
 
-[![Séquence d'un appel structuré : l'adaptateur envoie le schéma strict et les messages au modèle via la passerelle, revalide la réponse avec le même schéma ; si elle est valide, l'objet typé est rendu au cas d'usage ; sinon, une seule réparation renvoie la sortie fautive et l'erreur ; un second échec lève une erreur et le cas d'usage applique le chemin dégradé propre à son port](/img/schemas/fonda-structured-reparation.drawio.svg)](pathname:///img/schemas/fonda-structured-reparation.drawio.svg)
+[![Diagramme dynamique d'un appel structuré, en style séquence. Éléments : les composants cas d'usage et adaptateur, et le modèle, appelé via la passerelle LLM. Relations : 1, le cas d'usage fait sa demande à l'adaptateur par un port ; 2, l'adaptateur envoie au modèle les messages et le schéma strict ; 3, le modèle renvoie la sortie JSON ; 4, l'adaptateur la revalide localement avec le même schéma, bornes comprises ; 5, si elle est valide, il renvoie l'objet typé au cas d'usage. Sinon, une seule réparation : 6, l'adaptateur renvoie au modèle la sortie fautive et l'erreur ; 7, le modèle renvoie une nouvelle sortie ; 8, l'adaptateur la revalide. Second échec : 9, l'adaptateur lève l'erreur « sortie invalide » ; 10, le cas d'usage applique le chemin dégradé de son port. Annotations : les chemins dégradés par port, et le prix d'une réparation, qui double la latence](/img/schemas/fonda-structured-reparation.drawio.svg)](pathname:///img/schemas/fonda-structured-reparation.drawio.svg)
 
-*Un appel, une réparation au plus, puis le chemin dégradé du port appelant.*
+*Diagramme dynamique C4 : un appel, une réparation au plus, puis le chemin dégradé du port appelant.*
 
 L'appel structuré vit dans un adaptateur, derrière les ports d'extraction, de guard d'entrée et de relecture. Après deux échecs, l'erreur remonte et **l'appelant** applique le chemin dégradé de son port :
 

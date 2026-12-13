@@ -72,9 +72,9 @@ Le LLM ne connaît pas les facets à l'avance : elles sont calculées par le mot
 | Réponse de l'outil, après l'appel | Les valeurs réellement disponibles, avec leurs compteurs ; la facet à demander en priorité | `terrain: {montagne: 15, chemin: 11}` ; `suggestedClarification: "terrain"` | Le serveur |
 | Instructions du modèle | Quand poser une question plutôt que lister | « Plus de 10 résultats et un critère décisif manque : poser une question avec la facet suggérée » | Le prompt de l'agent, quand on le contrôle |
 
-[![Conversation guidée : le client demande des chaussures de trail, l'agent appelle search_products, reçoit 26 résultats, des facets et suggestedClarification terrain, demande au client montagne ou chemin et quelle pointure, puis relance la recherche avec terrain montagne et taille 42 et compare les 3 meilleurs des 6 résultats](/img/schemas/ecommerce-guidage.drawio.svg)](pathname:///img/schemas/ecommerce-guidage.drawio.svg)
+[![Diagramme dynamique C4, style séquence. Participants : le client (personne), l'agent (container agent) et search_products (container, moteur déterministe). 1, le client demande des chaussures de trail ; 2, l'agent appelle search avec la query chaussures trail (MCP) ; 3, search_products renvoie 26 résultats, des facets et suggestedClarification terrain ; 4, l'agent demande au client montagne ou chemin et quelle pointure ; 5, le client répond montagne, 42 ; 6, l'agent relance search avec terrain montagne et size 42 (MCP) ; 7, search_products renvoie 6 résultats ; 8, l'agent compare les 3 meilleurs avec leurs écarts. Annotation : les facets renvoyées en 3, terrain montagne 15 et chemin 11, size 41, 42 et 43](/img/schemas/ecommerce-guidage.drawio.svg)](pathname:///img/schemas/ecommerce-guidage.drawio.svg)
 
-*Le serveur choisit la facet la plus discriminante ; le modèle formule la question.*
+*Diagramme dynamique C4 : le serveur choisit la facet la plus discriminante (3) ; le modèle formule la question (4).*
 
 **Comment le moteur choisit la facet à suggérer** : celle qui sépare le mieux les résultats (deux valeurs à 15 et 11 séparent mieux qu'une valeur à 25 et une à 1), parmi les facets que le client n'a pas encore précisées. C'est un calcul simple, déterministe, que l'on teste comme n'importe quel code.
 

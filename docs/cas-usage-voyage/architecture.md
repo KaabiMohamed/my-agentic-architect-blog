@@ -18,9 +18,9 @@ L'architecture de l'assistant de voyage IA se décrit en vues C4 : le contexte d
 
 ## Contexte (C4 niveau 1)
 
-[![C4 niveau 1 : le voyageur parle à un assistant IA externe, qui appelle la plateforme de voyage par MCP, A2A ou REST ; la plateforme s'appuie sur les fournisseurs, le paiement et l'identity provider, et escalade les edge cases vers un conseiller](/img/schemas/voyage-c4-contexte.drawio.svg)](pathname:///img/schemas/voyage-c4-contexte.drawio.svg)
+[![Diagramme de contexte C4 de l'assistant de voyage IA. Éléments : Voyageur et Agent humain (personnes), Plateforme de voyage agent-ready (le système qu'on conçoit), Assistant IA externe, Suppliers (compagnies, hôtels via GDS ou NDC), Payment (PSP) et Identity provider (systèmes externes). Relations : le voyageur fait une demande à l'assistant ; l'assistant appelle les capacités de la plateforme par MCP, A2A ou REST ; la plateforme réserve auprès des suppliers, paie via Payment, valide les tokens auprès de l'identity provider et escalade les edge cases vers l'agent humain ; l'assistant obtient le consentement du voyageur auprès de l'identity provider par OAuth2 / OIDC](/img/schemas/voyage-c4-contexte.drawio.svg)](pathname:///img/schemas/voyage-c4-contexte.drawio.svg)
 
-*Le contexte : l'assistant converse et propose, la plateforme décide, exécute et enregistre.*
+*Diagramme de contexte C4 : l'assistant converse et propose, la plateforme décide, exécute et enregistre.*
 
 ## Les composants
 
@@ -32,9 +32,9 @@ L'architecture de l'assistant de voyage IA se décrit en vues C4 : le contexte d
 6. **Systems of record** : sources de vérité de l'inventaire, des tarifs et des dossiers.
 7. **Observabilité et gouvernance** : traces, métriques, audit, evals, supervision.
 
-[![C4 niveau 2 : API gateway, Agent interface, Orchestrator, Search cache, services métier, Systems of record, et une couche d'observabilité et de gouvernance transverse](/img/schemas/voyage-c4-conteneurs.drawio.svg)](pathname:///img/schemas/voyage-c4-conteneurs.drawio.svg)
+[![Diagramme de containers C4 de la plateforme de voyage agent-ready. Éléments : l'Assistant IA externe (système externe) ; dans la plateforme, API gateway, Agent interface (MCP server, A2A server, tool registry), Orchestrator, les services Search, Pricing, Booking, Payment et Servicing, Observabilité et gouvernance (containers), Search cache et Systems of record (stockages). Relations : l'assistant appelle les outils de la gateway par MCP ou A2A ; la gateway transmet l'appel authentifié à l'agent interface ; l'agent interface lit d'abord le Search cache et confie les écritures à l'orchestrator ; l'orchestrator appelle chacun des cinq services ; Servicing s'appuie sur les Systems of record, source de vérité ; la gateway, l'agent interface et l'orchestrator émettent traces et audit vers Observabilité et gouvernance](/img/schemas/voyage-c4-conteneurs.drawio.svg)](pathname:///img/schemas/voyage-c4-conteneurs.drawio.svg)
 
-*Les containers : la lecture passe d'abord par le Search cache, les écritures passent par l'Orchestrator.*
+*Diagramme de containers C4 : la lecture passe d'abord par le Search cache, les écritures passent par l'Orchestrator.*
 
 ## Interfaces agent-ready
 

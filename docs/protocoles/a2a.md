@@ -93,9 +93,9 @@ Le client suit la Task en streaming ou reçoit des push notifications. Il n'a pa
 
 MCP relie un agent à des outils ; A2A relie un agent à un autre agent. Les deux ne sont pas concurrents. En production, un A2A server utilise souvent MCP ou REST pour accéder à ses propres outils.
 
-[![Deux agents reliés entre eux par A2A, chacun relié à ses propres outils par MCP](/img/schemas/a2a-mcp.drawio.svg)](pathname:///img/schemas/a2a-mcp.drawio.svg)
+[![Diagramme de containers : dans l'organisation A, l'Assistant (container agent, A2A client) et deux outils, Agenda et Travel policy ; dans l'organisation B, opaque, le Remote agent (container agent, A2A server) et trois outils internes, Availability, Pricing et Ticketing. L'Assistant appelle ses outils en MCP, le Remote agent appelle les siens en MCP ou REST, l'Assistant délègue une mission au Remote agent en A2A, qui lui renvoie des task states et un artifact](/img/schemas/a2a-mcp.drawio.svg)](pathname:///img/schemas/a2a-mcp.drawio.svg)
 
-*A2A entre les agents, MCP entre chaque agent et ses outils.*
+*Diagramme de containers C4 : A2A entre les agents, MCP entre chaque agent et ses outils.*
 
 | | MCP | A2A |
 | --- | --- | --- |
@@ -113,9 +113,9 @@ MCP relie un agent à des outils ; A2A relie un agent à un autre agent. Les deu
 
 Un vol Paris–New York est annulé. L'assistant d'entreprise du voyageur (A2A client) délègue le rebooking, via A2A, au *Disruption agent* (agent spécialisé dans les vols perturbés) d'une plateforme de distribution du voyage (A2A server).
 
-[![Diagramme de séquence en 11 étapes entre le voyageur, son assistant (A2A client), le Disruption agent du distributeur (A2A server) et ses outils internes, ces deux derniers étant opaques pour l'assistant](/img/schemas/a2a-vol-annule.drawio.svg)](pathname:///img/schemas/a2a-vol-annule.drawio.svg)
+[![Diagramme dynamique en style séquence : le Voyageur (personne), l'Assistant (container agent, A2A client), puis, dans le distributeur opaque pour l'assistant, le Disruption agent (container agent, A2A server) et les Internal tools (MCP, REST). 1 l'Assistant lit l'Agent Card, 2 envoie SendMessage avec le PNR, 3 le Disruption agent répond task working, 4 interroge availability, pricing et policy, 5 les outils renvoient deux options valides, 6 le Disruption agent passe la Task en input-required (A ou B), 7 l'Assistant propose A ou B au Voyageur, 8 le Voyageur choisit A, 9 l'Assistant envoie SendMessage avec le choix A, 10 le Disruption agent lance booking et ticketing, 11 il clôt la Task en completed avec l'artifact (PNR)](/img/schemas/a2a-vol-annule.drawio.svg)](pathname:///img/schemas/a2a-vol-annule.drawio.svg)
 
-*Les 11 étapes du rebooking : lecture de l'Agent Card, envoi du PNR, search des options, choix du voyageur, booking et PNR final.*
+*Diagramme dynamique C4 : les 11 étapes du rebooking, lecture de l'Agent Card, envoi du PNR, search des options, choix du voyageur, booking et PNR final.*
 
 1. L'assistant lit l'Agent Card du Disruption agent.
 2. L'assistant envoie un message avec le PNR.

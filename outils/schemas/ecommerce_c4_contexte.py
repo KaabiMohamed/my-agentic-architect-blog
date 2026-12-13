@@ -1,26 +1,36 @@
-from schemas import Diagram
+"""Assistant e-commerce IA : diagramme de contexte C4."""
+import c4
 
-d = Diagram("Assistant e-commerce IA · C4 niveau 1 : system context", 1080, 590, name="C4 context e-commerce")
+TYPE_SCHEMA = "contexte"
 
-d.box("client", 40, 255, 150, 70, "Client", kind="humain", sub="personne")
-d.box("assistant", 270, 250, 170, 80, "Assistant IA externe", kind="externe", size=15,
-      sub="assistant généraliste\nou agent maison")
-d.box("plateforme", 560, 225, 220, 130, "Plateforme e-commerce\nagent-ready", kind="agent", size=17,
-      sub="le système qu'on conçoit")
-d.box("vendeurs", 890, 105, 170, 76, "Vendeurs", kind="externe", size=15, sub="marques, marketplace\ncatalogue et stock")
-d.box("psp", 890, 252, 170, 76, "Payment", kind="externe", size=15, sub="PSP")
-d.box("transport", 890, 400, 170, 76, "Carriers", kind="externe", size=15, sub="livraison, suivi\nretours")
-d.box("idp", 270, 470, 170, 70, "Identity provider", kind="externe", size=14, sub="OAuth2 / OIDC")
-d.box("support", 580, 470, 180, 70, "Service client", kind="humain", sub="reprend les edge cases")
+d = c4.diagramme("contexte", "Plateforme e-commerce agent-ready", 1350, 720, name="C4 context e-commerce")
 
-d.edge("e1", "client", "assistant", "demande", exit=(1, 0.5), entry=(0, 0.5), offset=(0, -14))
-d.edge("e2", "assistant", "plateforme", "MCP · A2A · REST", exit=(1, 0.5), entry=(0, 0.5), offset=(0, -14))
-d.edge("e3", "plateforme", "vendeurs", "catalogue", exit=(1, 0.2), entry=(0, 0.5), points=[(805, 251), (805, 143)], at=0.0, offset=(-42, 0))
-d.edge("e4", "plateforme", "psp", "paie", exit=(1, 0.5), entry=(0, 0.5), offset=(0, -14))
-d.edge("e5", "plateforme", "transport", "expédie", exit=(1, 0.8), entry=(0, 0.5), points=[(805, 329), (805, 438)], at=0.75, offset=(0, -13))
-d.edge("e6", "plateforme", "support", "escalade", exit=(0.5, 1), entry=(0.5, 0), start_arrow="block", offset=(40, 0))
-d.edge("e7", "assistant", "idp", "consentement", exit=(0.5, 1), entry=(0.5, 0), dashed=True, offset=(52, 0))
+c4.personne(d, "client", 30, 255, "Client", "exprime le besoin, approuve la commande", w=190, h=100)
+c4.systeme(d, "assistant", 330, 250, "Assistant IA externe", "assistant généraliste ou agent maison",
+           externe=True, w=230, h=110)
+c4.systeme(d, "plateforme", 690, 230, "Plateforme e-commerce\nagent-ready",
+           "le système qu'on conçoit : décide, exécute, enregistre", w=280, h=150, size=16)
+c4.systeme(d, "vendeurs", 1100, 80, "Vendeurs", "marques, marketplace ; catalogue et stock", externe=True, w=220, h=100)
+c4.systeme(d, "psp", 1100, 255, "Payment (PSP)", "autorise et capture les paiements", externe=True, w=220, h=100)
+c4.systeme(d, "transport", 1100, 440, "Carriers", "livraison, suivi, retours", externe=True, w=220, h=100)
+c4.systeme(d, "idp", 330, 470, "Identity provider", "authentifie le client, recueille son consentement",
+           externe=True, w=230, h=110)
+c4.personne(d, "support", 715, 480, "Service client", "reprend les edge cases", w=230, h=90)
 
-d.text("note", 40, 555, 1000, 30,
+c4.relation(d, "e1", "client", "assistant", "demande", exit=(1, 0.5), entry=(0, 0.5), pos=(228, 278, 95))
+c4.relation(d, "e2", "assistant", "plateforme", "appelle les outils\n", "MCP, A2A, REST",
+            exit=(1, 0.5), entry=(0, 0.5), pos=(568, 262, 118))
+c4.relation(d, "e3", "plateforme", "vendeurs", "lit le catalogue\net le stock", exit=(1, 0.2), entry=(0, 0.5),
+            points=[(1040, 260), (1040, 130)], pos=(1048, 170, 110))
+c4.relation(d, "e4", "plateforme", "psp", "fait payer", exit=(1, 0.5), entry=(0, 0.5), pos=(990, 286, 90))
+c4.relation(d, "e5", "plateforme", "transport", "fait expédier", exit=(1, 0.8), entry=(0, 0.5),
+            points=[(1040, 350), (1040, 490)], pos=(1048, 400, 100))
+c4.relation(d, "e6", "plateforme", "support", "escalade\nles cas limites", exit=(0.5, 1), entry=(0.5, 0),
+            pos=(838, 410, 120))
+c4.relation(d, "e7", "assistant", "idp", "demande le consentement\ndu client", "OAuth2 / OIDC",
+            exit=(0.5, 1), entry=(0.5, 0), pos=(452, 382, 200))
+
+d.text("note", 30, 600, 1260, 30,
        "L'assistant converse et propose ; la plateforme décide, exécute et enregistre.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 30, 655)

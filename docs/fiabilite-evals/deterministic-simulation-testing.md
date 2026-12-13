@@ -57,9 +57,9 @@ Ce sont les *gray failures* que décrit Joshi : latences, réponses partielles, 
 
 Chaque source d'imprévisibilité de l'agent devient une interface, avec une implémentation réelle et une implémentation simulée. Le cœur d'orchestration ne parle jamais directement au monde extérieur.
 
-[![Le cœur d'orchestration de l'agent, sur un seul thread, dépend de quatre interfaces : LlmClient (vrai modèle en production, replayer en test), ToolGateway (vraies API en production, fault injection en test), Clock (horloge réelle en production, ticks en test) et Random (aléa réel en production, seed fixe en test). Le simulation harness pilote les versions de test : une seed égale un scénario rejouable, avec une trace par tick et la vérification des invariants.](/img/schemas/simulation-banc.drawio.svg)](pathname:///img/schemas/simulation-banc.drawio.svg)
+[![Diagramme de composants du container Agent. Composants : l'Orchestration core, sur un seul thread, sans appel direct au monde extérieur ; quatre interfaces, LlmClient (vrai modèle en production, replayer en test), ToolGateway (vraies API en production, fault injection en test), Clock (horloge réelle en production, ticks en test) et Random (aléa réel en production, seed fixe en test). Hors du container, le Simulation harness : une seed égale un scénario rejouable, avec un log par tick et la vérification des invariants. Relations : l'Orchestration core appelle chacune des quatre interfaces ; le Simulation harness pilote chacune en test.](/img/schemas/simulation-banc.drawio.svg)](pathname:///img/schemas/simulation-banc.drawio.svg)
 
-*En production, le cœur reçoit les vraies implémentations ; en test, le simulation harness lui branche les versions contrôlées.*
+*Diagramme de composants C4 : en production, le cœur reçoit les vraies implémentations ; en test, le simulation harness lui branche les versions contrôlées.*
 
 | Interface | En production | En test |
 | --- | --- | --- |

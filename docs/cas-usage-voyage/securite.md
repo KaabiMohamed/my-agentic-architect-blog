@@ -26,9 +26,9 @@ La sécurité des agents externes repose sur des identités distinctes et une au
 
 ## Délégation d'identité
 
-[![Délégation d'identité : le voyageur consent auprès de l'identity provider, l'assistant reçoit un delegated token, l'échange par token exchange auprès du Security Token Service contre un short-lived token restreint à l'outil « book », et la plateforme demande une confirmation explicite hors du modèle](/img/schemas/voyage-delegation.drawio.svg)](pathname:///img/schemas/voyage-delegation.drawio.svg)
+[![Diagramme dynamique C4 de la délégation d'identité. Éléments : Voyageur (personne), Identity provider (système externe), Assistant IA (container agent), STS, le Security Token Service (container), et, dans la plateforme de voyage, le Tool « book » (container) et Bookings, le system of record (stockage). Relations : 1. le voyageur se connecte et consent auprès de l'identity provider (OIDC) ; 2. l'identity provider délivre à l'assistant un delegated token (audience : assistant ; scopes trips.read et trips.book) ; 3. l'assistant échange ce token auprès du STS (token exchange, RFC 8693) ; 4. le STS émet pour le Tool « book » un token short-lived (audience : tool « book », scope trips.book, quelques minutes) ; 5. le Tool « book » demande au voyageur une confirmation out-of-band, hors du modèle (CIBA) ; 6. le Tool « book » réserve dans Bookings](/img/schemas/voyage-delegation.drawio.svg)](pathname:///img/schemas/voyage-delegation.drawio.svg)
 
-*Un token plus étroit à chaque hop : aucun agent ne reçoit le token complet du voyageur.*
+*Diagramme dynamique C4 : un token plus étroit à chaque hop ; aucun agent ne reçoit le token complet du voyageur.*
 
 ## Voir aussi
 

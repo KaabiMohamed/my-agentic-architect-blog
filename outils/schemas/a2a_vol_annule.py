@@ -1,40 +1,36 @@
-from schemas import Diagram
+"""Un vol annulé, délégué en A2A : diagramme dynamique C4, style séquence."""
+import c4
 
-d = Diagram("Un vol annulé, délégué en A2A", 1080, 720, name="Vol annulé")
+TYPE_SCHEMA = "dynamique"
 
-d.frame("opaque", 555, 80, 495, 580, "Opaque pour l'assistant", kind="systeme")
+d = c4.diagramme("dynamique", "Un vol annulé, délégué en A2A", 1140, 820, name="Vol annulé")
 
-acteurs = [
-    ("v", 130, "Voyageur", "humain", None),
-    ("a", 400, "Assistant", "agent", "A2A client"),
-    ("g", 680, "Disruption agent", "agent", "A2A server du distributeur"),
-    ("o", 930, "Internal tools", "outil", "MCP · REST"),
-]
-X = {}
-for id, cx, label, kind, sub in acteurs:
-    X[id] = cx
-    d.box(id, cx - 100, 115, 200, 60, label, kind=kind, sub=sub, size=15)
-    d.edge(f"vie-{id}", None, None, p0=(cx, 175), p1=(cx, 640), arrow="none", dashed=True, color="#94a3b8", width=1.2)
+c4.frontiere(d, "opaque", 565, 78, 545, 612, "Distributeur : opaque pour l'assistant")
+
+c4.personne(d, "v", 40, 110, "Voyageur", w=200, h=80)
+c4.container(d, "a", 310, 110, "Assistant", "application", "A2A client", agent=True, w=200, h=80)
+c4.container(d, "g", 590, 110, "Disruption agent", "application", "A2A server du distributeur", agent=True, w=230, h=80)
+c4.container(d, "o", 860, 110, "Internal tools", "application", "MCP · REST", w=220, h=80)
+for e in ("v", "a", "g", "o"):
+    c4.ligne_de_vie(d, e, 670)
 
 messages = [
-    ("a", "g", "1 · lit l'Agent Card", False),
-    ("a", "g", "2 · SendMessage (PNR)", False),
-    ("g", "a", "3 · task : working", True),
-    ("g", "o", "4 · availability, pricing, policy", False),
-    ("o", "g", "5 · deux options valides", True),
-    ("g", "a", "6 · input-required (A ou B)", False),
-    ("a", "v", "7 · propose A ou B", False),
-    ("v", "a", "8 · choisit A", True),
-    ("a", "g", "9 · SendMessage (choix A)", False),
-    ("g", "o", "10 · booking, ticketing", False),
-    ("g", "a", "11 · completed + artifact (PNR)", True),
+    ("a", "g", "lit l'Agent Card", "A2A", False),
+    ("a", "g", "envoie SendMessage (PNR)", "A2A", False),
+    ("g", "a", "répond task : working", "A2A", True),
+    ("g", "o", "interroge availability, pricing, policy", "MCP ou REST", False),
+    ("o", "g", "renvoie deux options valides", None, True),
+    ("g", "a", "passe en input-required (A ou B)", "A2A", False),
+    ("a", "v", "propose A ou B", None, False),
+    ("v", "a", "choisit A", None, True),
+    ("a", "g", "envoie SendMessage (choix A)", "A2A", False),
+    ("g", "o", "lance booking, ticketing", "MCP ou REST", False),
+    ("g", "a", "clôt en completed + artifact (PNR)", "A2A", True),
 ]
-for i, (s, t, label, retour) in enumerate(messages):
-    y = 215 + i * 39
-    cle = i == 5
-    d.edge(f"m{i + 1}", None, None, label, p0=(X[s], y), p1=(X[t], y), dashed=retour,
-           color="#4f46e5" if cle else "#334155", width=2.4 if cle else 1.6, offset=(0, -13), size=13)
+for i, (s, t, label, techno, retour) in enumerate(messages):
+    c4.message(d, f"m{i + 1}", s, t, 235 + i * 42, label, techno, n=i + 1, reponse=retour)
 
-d.text("note", 40, 678, 1000, 30,
+d.text("note", 40, 712, 1060, 30,
        "L'assistant ne voit que des task states et un artifact. À l'étape 6, l'agent rend la décision à l'humain (human-in-the-loop).",
        size=14, italic=True, color="#475569")
+c4.legende(d, 40, 765, largeur_case=170)

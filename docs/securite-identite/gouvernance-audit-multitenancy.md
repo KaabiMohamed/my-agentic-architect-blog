@@ -46,9 +46,9 @@ Le principe directeur est celui de [Le LLM propose, le code décide](../fondamen
 
 ## Comment ça marche
 
-[![Control plane de gouvernance : en haut, l'agent & tool registry alimente le policy engine (OPA), à côté des quotas et budgets et du kill switch ; en bas, les agents appellent le tool gateway (PEP), qui consulte le policy engine et les quotas, obéit au kill switch, appelle les outils, déclenche l'approval service et écrit dans un audit log append-only](/img/schemas/gouvernance-plan-controle.drawio.svg)](pathname:///img/schemas/gouvernance-plan-controle.drawio.svg)
+[![Diagramme de containers C4 du control plane de gouvernance. Éléments : dans le système Control plane de gouvernance, l'agent & tool registry, le policy engine (PDP, OPA), les quotas et budgets et le kill switch ; dans le système Runtime, les agents Assistant voyage et Agent servicing, le tool gateway (PEP), les outils search_offers, create_booking et refund_booking, l'approval service (CIBA) et l'audit log (stockage objet WORM, append-only). Relations : le registry publie le bundle vers le policy engine ; chaque agent envoie ses tool calls au tool gateway ; le tool gateway demande allow / deny et les obligations au policy engine, lit le quota restant, reçoit le stop du kill switch, appelle les trois outils, déclenche l'approval service et écrit un événement dans l'audit log](/img/schemas/gouvernance-plan-controle.drawio.svg)](pathname:///img/schemas/gouvernance-plan-controle.drawio.svg)
 
-*Les agents n'appellent jamais un outil en direct : le PEP décide avec la politique, compte avec les budgets et trace dans l'audit.*
+*Diagramme de containers C4 : les agents n'appellent jamais un outil en direct ; le PEP décide avec la politique, compte avec les budgets et trace dans l'audit.*
 
 ### Le registre des agents et des outils
 

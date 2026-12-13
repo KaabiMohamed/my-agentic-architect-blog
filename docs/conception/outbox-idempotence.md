@@ -46,9 +46,9 @@ Le choix retenu garde un seul chemin, durable. Deux conditions le rendent accept
 
 L'agrégat `PreConsultation` accumule ses événements (voir [DDD tactique](./ddd-tactique.md)). Le dépôt les récupère et les écrit avec l'état, dans une transaction, avec un contrôle de version optimiste.
 
-[![Séquence d'une sauvegarde. Le nœud du graphe envoie appliquer_tour à l'agrégat, en version 4, qui enregistre step.completed avec pour clé le nom de l'étape. Le nœud demande au dépôt de sauvegarder l'agrégat ; le dépôt récupère les événements enregistrés. Dans une seule transaction : il écrit l'état seulement si la version est toujours 4, et la passe à 5 ; si aucune ligne n'est touchée, c'est un conflit de version et tout est annulé. Puis il écrit les événements dans l'outbox ; un event_id déjà présent est ignoré. Enfin, commit.](/img/schemas/conception-outbox-transaction.drawio.svg)](pathname:///img/schemas/conception-outbox-transaction.drawio.svg)
+[![Diagramme dynamique C4 en style séquence. Éléments : le nœud du graphe (LangGraph), l'agrégat PreConsultation en version 4, le dépôt (port piloté) et la base de pré-consultation (PostgreSQL : état et outbox). Relations : 1, le nœud appelle appliquer_tour sur l'agrégat ; 2, l'agrégat enregistre step.completed, avec pour clé le nom de l'étape ; 3, le nœud demande au dépôt de sauvegarder l'agrégat ; 4, le dépôt récupère les événements enregistrés. Dans une seule transaction (5, 6 et 7) : 5, le dépôt écrit l'état seulement si la version est toujours 4, et la passe à 5 ; si aucune ligne n'est touchée, c'est un conflit de version et tout est annulé ; 6, il écrit les événements dans l'outbox, un event_id déjà présent est ignoré ; 7, il valide la transaction (commit).](/img/schemas/conception-outbox-transaction.drawio.svg)](pathname:///img/schemas/conception-outbox-transaction.drawio.svg)
 
-*L'état et ses événements sont écrits ensemble, ou pas du tout.*
+*Diagramme dynamique C4 : l'état et ses événements sont écrits ensemble, ou pas du tout.*
 
 Deux garde-fous dans la même transaction :
 

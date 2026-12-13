@@ -31,9 +31,9 @@ c4.relation(d, "naif", "app", "brk", "publier en direct après le commit", inter
             exit=(0.5, 0), entry=(1, 0.5), points=[(185, 74), (1300, 74), (1300, 467)], pos=(840, 52, 300))
 
 c4.annotation(d, "risque", 30, 575, 560, 58, "✕ Un arrêt entre le commit et la publication",
-              "perd l'événement : c'est le dual write que l'outbox supprime", genre="risque")
+              "perd l'événement : c'est le dual write que l'outbox supprime", genre="risque", legende="Ce que le pattern évite")
 c4.annotation(d, "prix", 950, 575, 440, 58, "Prix : livraison at-least-once",
-              "doublons possibles, le consommateur doit être idempotent")
+              "doublons possibles, le consommateur doit être idempotent", legende="Prix à payer")
 
 d.text("note", 30, 655, 1360, 30,
        "L'état et l'événement sont écrits ensemble, ou pas du tout. Le relais republie jusqu'au succès : aucune perte, des doublons possibles.",

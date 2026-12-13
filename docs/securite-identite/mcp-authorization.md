@@ -52,9 +52,9 @@ Le modèle actuel réutilise OAuth sans rien inventer : le serveur décrit ce qu
 
 ## Comment ça marche
 
-[![Diagramme de séquence de l'autorisation MCP entre l'utilisateur, le MCP client, le MCP server et l'authorization server : découverte (requête sans token, réponse 401 avec WWW-Authenticate et resource_metadata, lecture de la Protected Resource Metadata puis des métadonnées de l'authorization server), autorisation OAuth 2.1 avec PKCE et paramètre resource (redirection, login et consentement, code, échange contre un access token dont l'audience est le MCP server), puis tools/call avec le token en header Bearer](/img/schemas/mcp-autorisation-flux.drawio.svg)](pathname:///img/schemas/mcp-autorisation-flux.drawio.svg)
+[![Diagramme dynamique C4 en style séquence entre l'utilisateur (navigateur), le MCP client, le MCP server et l'authorization server. Découverte : 1, requête MCP sans token ; 2, réponse 401 avec WWW-Authenticate et resource_metadata ; 3, lecture de la Protected Resource Metadata ; 4, réponse avec authorization_servers et scopes_supported ; 5, lecture des métadonnées de l'authorization server. Autorisation OAuth 2.1 avec PKCE : 6, redirection vers /authorize avec code_challenge et resource ; 7, login et consentement de l'utilisateur ; 8, code renvoyé au client ; 9, POST /token avec code_verifier et resource ; 10, access token dont l'audience est le MCP server. Appel : 11, tools/call avec le token en header Bearer](/img/schemas/mcp-autorisation-flux.drawio.svg)](pathname:///img/schemas/mcp-autorisation-flux.drawio.svg)
 
-*Le MCP server ne voit jamais le mot de passe de l'utilisateur ; il valide un token émis pour lui.*
+*Diagramme dynamique C4 : le MCP server ne voit jamais le mot de passe de l'utilisateur ; il valide un token émis pour lui.*
 
 ### 1. Découverte
 

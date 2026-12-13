@@ -89,9 +89,9 @@ Le risque propre aux agents aggrave ces failles : le modèle choisit lui-même s
 
 ## Comment ça marche
 
-[![Chaîne de token exchange : le voyageur consent auprès de l'authorization server, l'assistant reçoit T1 pour l'audience du MCP server avec les scopes trips.read et trips.book ; le MCP server échange T1, avec sa workload identity comme actor_token, contre T2 pour l'audience booking-api, scope trips.book, claim act ; le backend appelle le GDS avec les credentials de la plateforme](/img/schemas/identite-token-exchange.drawio.svg)](pathname:///img/schemas/identite-token-exchange.drawio.svg)
+[![Diagramme dynamique C4 du token exchange. Éléments : le voyageur (personne, sub = u-123), l'assistant IA (container agent, client OAuth), l'authorization server externe (IdP et STS), et dans la plateforme de voyage le MCP server voyage (workload mcp-voyage) et la Booking API (system of record), puis le système externe GDS / NDC. Relations : 1, le voyageur se connecte et consent auprès de l'authorization server ; 2, celui-ci délivre T1 à l'assistant (audience du MCP server, scopes trips.read et trips.book) ; 3, l'assistant fait un tools/call avec T1 ; 4, le MCP server échange T1 (RFC 8693), avec sa workload identity comme actor_token et booking-api comme resource ; 5, l'authorization server renvoie T2 (audience booking-api, scope trips.book, claim act) ; 6, le MCP server réserve avec T2 auprès de la Booking API ; 7, la Booking API réserve auprès du GDS avec les credentials de la plateforme](/img/schemas/identite-token-exchange.drawio.svg)](pathname:///img/schemas/identite-token-exchange.drawio.svg)
 
-*À chaque saut, une audience et un scope plus étroits : le token d'origine ne quitte pas le service qui l'a reçu.*
+*Diagramme dynamique C4 : à chaque saut, une audience et un scope plus étroits ; le token d'origine ne quitte pas le service qui l'a reçu.*
 
 ### 1. Le consentement, puis T1
 

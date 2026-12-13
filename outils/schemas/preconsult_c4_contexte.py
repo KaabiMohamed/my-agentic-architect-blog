@@ -1,27 +1,39 @@
-from schemas import Diagram
+"""Assistant de pré-consultation : diagramme de contexte C4."""
+import c4
 
-d = Diagram("Assistant de pré-consultation · C4 niveau 1 : system context", 940, 620, name="C4 context pré-consultation")
+TYPE_SCHEMA = "contexte"
 
-d.box("patient", 40, 245, 150, 80, "Patient", kind="humain", sub="avant son\nrendez-vous")
-d.box("assistant", 300, 225, 240, 120, "Assistant de\npré-consultation", kind="agent", size=17,
-      sub="le système qu'on conçoit")
-d.box("llm", 700, 95, 200, 76, "Modèle de langage", kind="externe", size=15, sub="via un model gateway\nopen-weight en local")
-d.box("agenda", 700, 247, 200, 76, "Agenda du cabinet", kind="externe", size=15, sub="rendez-vous\nexistant, hors périmètre")
-d.box("identite", 700, 400, 200, 76, "Identité patient", kind="externe", size=15, sub="existant")
-d.box("medecin", 250, 460, 160, 76, "Médecin", kind="humain", sub="relit la synthèse\net les escalades")
-d.box("cabinet", 440, 460, 170, 76, "Secrétariat", kind="humain", sub="notifié en cas\nde red flag")
-d.box("urgences", 40, 460, 150, 76, "Urgences", kind="externe", size=15, sub="15 ou 112")
+d = c4.diagramme("contexte", "Assistant de pré-consultation", 1080, 700, name="C4 context pré-consultation")
 
-d.edge("e1", "patient", "assistant", "converse", exit=(1, 0.5), entry=(0, 0.5), offset=(0, -14))
-d.edge("e2", "assistant", "llm", "extraction, rédaction,\nguards", exit=(1, 0.2), entry=(0, 0.5),
-       points=[(620, 249), (620, 133)], at=0.0, offset=(0, 0))
-d.edge("e3", "assistant", "agenda", "rendez-vous lié", exit=(1, 0.5), entry=(0, 0.5), offset=(0, -14))
-d.edge("e4", "assistant", "identite", "identifie", exit=(1, 0.8), entry=(0, 0.5),
-       points=[(620, 321), (620, 438)], at=0.75, offset=(0, -13))
-d.edge("e5", "assistant", "medecin", exit=(0.125, 1), entry=(0.5, 0))
-d.edge("e6", "assistant", "cabinet", exit=(0.9375, 1), entry=(0.5, 0))
-d.edge("e7", "patient", "urgences", "message fixe\nsi red flag", exit=(0.5, 1), entry=(0.5, 0), dashed=True)
+c4.personne(d, "patient", 30, 235, "Patient", "avant son rendez-vous", w=170, h=90)
+c4.systeme(d, "assistant", 380, 220, "Assistant de pré-consultation", "le système qu'on conçoit",
+           w=260, h=120, size=16)
 
-d.text("note", 40, 570, 860, 30,
+c4.systeme(d, "llm", 820, 60, "Modèle de langage", "open-weight en local, via un model gateway",
+           externe=True, w=230, h=100)
+c4.systeme(d, "agenda", 820, 230, "Agenda du cabinet", "rendez-vous existant, hors périmètre",
+           externe=True, w=230, h=100)
+c4.systeme(d, "identite", 820, 400, "Identité patient", "existant", externe=True, w=230, h=90)
+
+c4.systeme(d, "urgences", 30, 470, "Urgences", "15 ou 112", externe=True, w=170, h=90)
+c4.personne(d, "medecin", 360, 470, "Médecin", "relit la synthèse et les escalades", w=170, h=90)
+c4.personne(d, "cabinet", 550, 470, "Secrétariat", "notifié en cas de red flag", w=170, h=90)
+
+c4.relation(d, "e1", "patient", "assistant", "converse", exit=(1, 0.5), entry=(0, 0.5), pos=(230, 256, 120))
+c4.relation(d, "e2", "assistant", "llm", "demande extraction,\nrédaction, guards", exit=(1, 0.2), entry=(0, 0.5),
+            points=[(740, 244), (740, 110)], pos=(750, 175, 160))
+c4.relation(d, "e3", "assistant", "agenda", "lit le rendez-vous lié", exit=(1, 0.5), entry=(0, 0.5),
+            pos=(650, 256, 170))
+c4.relation(d, "e4", "assistant", "identite", "identifie le patient", exit=(1, 0.8), entry=(0, 0.5),
+            points=[(740, 316), (740, 445)], pos=(750, 352, 160))
+c4.relation(d, "e5", "medecin", "assistant", "relit la synthèse\net les escalades", exit=(0.5, 0), entry=((445 - 380) / 260, 1),
+            pos=(318, 380, 125))
+c4.relation(d, "e6", "assistant", "cabinet", "notifie\nles red flags", exit=((635 - 380) / 260, 1), entry=(0.5, 0),
+            pos=(645, 380, 90))
+c4.relation(d, "e7", "patient", "urgences", "contacte, orienté par\nun message fixe si red flag",
+            exit=(0.5, 1), entry=(0.5, 0), pos=(125, 380, 170))
+
+d.text("note", 30, 590, 1020, 30,
        "L'assistant recueille et met en forme ; il ne pose aucun diagnostic. Le médecin relit, le code décide de l'escalade.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 30, 640, largeur_case=150)

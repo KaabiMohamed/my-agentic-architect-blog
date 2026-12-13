@@ -29,17 +29,17 @@ Le modèle ne fait jamais rien lui-même. Il *demande*, le harness *exécute*.
 
 ## Fonctionnement : la boucle, tour par tour
 
-[![La boucle d'agent : l'utilisateur envoie un message au harness, qui transmet le contexte au modèle ; le modèle renvoie un tool call, contrôlé par les permissions et les hooks, puis exécuté par des outils locaux ou des serveurs MCP ; le résultat revient dans le contexte jusqu'à la réponse finale](/img/schemas/anatomie-boucle.drawio.svg)](pathname:///img/schemas/anatomie-boucle.drawio.svg)
+[![Diagramme dynamique de la boucle d'agent. Éléments : l'utilisateur et, dans la session (un conteneur), les composants harness, modèle, permissions (modes, règles, hooks), outils locaux, serveurs MCP et contexte. Relations : 1, l'utilisateur envoie un message au harness ; 2, le harness envoie le contexte au modèle ; 3, le modèle renvoie un tool call ; 4, le harness fait vérifier le tool call par les permissions ; 5, il est exécuté en local par les outils locaux, ou 6, via un serveur MCP ; 7 et 8, le résultat est ajouté au contexte ; 9, le harness relit le contexte et recommence en 2 ; 10, quand le modèle répond sans tool call, le harness renvoie la réponse finale à l'utilisateur](/img/schemas/anatomie-boucle.drawio.svg)](pathname:///img/schemas/anatomie-boucle.drawio.svg)
 
-*La boucle d'agent à l'intérieur d'une session : contexte, tool call, contrôle, exécution, résultat, et on recommence.*
+*Diagramme dynamique C4 : la boucle d'agent à l'intérieur d'une session ; contexte, tool call, contrôle, exécution, résultat, et on recommence.*
 
-Un tour se déroule en cinq temps :
+Un tour se déroule en cinq temps (entre parenthèses, les flèches du schéma) :
 
-1. **Contexte.** Le harness envoie au modèle le system prompt, la description des outils, les instructions du projet (`CLAUDE.md`), la conversation et les résultats précédents.
-2. **Réponse du modèle.** Soit du texte, ce qui termine le tour, soit un **tool call**.
-3. **Contrôle.** Avant toute exécution, le harness applique le mode de permissions, les règles d'autorisation et les *hooks* (scripts lancés avant ou après un outil). Un refus revient au modèle comme un résultat ordinaire : c'est à lui de faire autrement.
-4. **Exécution.** Si le tool call passe, le harness l'exécute, localement ou par un client MCP.
-5. **Résultat.** Le résultat est ajouté au contexte, et la boucle recommence, jusqu'à une réponse sans tool call.
+- **Contexte** (2). Le harness envoie au modèle le system prompt, la description des outils, les instructions du projet (`CLAUDE.md`), la conversation et les résultats précédents.
+- **Réponse du modèle** (3). Soit du texte, ce qui termine le tour, soit un **tool call**.
+- **Contrôle** (4). Avant toute exécution, le harness applique le mode de permissions, les règles d'autorisation et les *hooks* (scripts lancés avant ou après un outil). Un refus revient au modèle comme un résultat ordinaire : c'est à lui de faire autrement.
+- **Exécution** (5 ou 6). Si le tool call passe, le harness l'exécute, localement ou par un client MCP.
+- **Résultat** (7 ou 8, puis 9). Le résultat est ajouté au contexte, et la boucle recommence, jusqu'à une réponse sans tool call (10).
 
 Rien de magique : c'est le pattern ReAct (raisonner, agir, observer), industrialisé.
 

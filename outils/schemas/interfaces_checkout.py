@@ -1,36 +1,40 @@
-from schemas import Diagram
+"""Trois tool contracts, une seule commande : diagramme dynamique C4, style séquence."""
+import c4
 
-d = Diagram("Trois tool contracts, une seule commande", 1080, 720, name="Tool contracts checkout")
+TYPE_SCHEMA = "dynamique"
 
-X = {"agent": 170, "mcp": 540, "client": 910}
-d.box("agent", 70, 95, 200, 60, "Agent", kind="agent", sub="harness + modèle")
-d.box("mcp", 440, 95, 200, 60, "MCP server", kind="outil", sub="boutique en ligne")
-d.box("client", 810, 95, 200, 60, "Client", kind="humain", sub="app mobile")
-for k, cx in X.items():
-    d.edge(f"vie-{k}", None, None, p0=(cx, 155), p1=(cx, 640), arrow="none", dashed=True, color="#94a3b8", width=1.2)
+d = c4.diagramme("dynamique", "Trois tool contracts, une seule commande", 1200, 890, name="Tool contracts checkout")
 
+c4.groupe(d, "lecture", 40, 188, 1020, 200, "Recherche et panier, réversibles : 1 à 4")
+c4.groupe(d, "ecriture", 40, 403, 1020, 280, "Commande, irréversible : 5 à 10")
 
-def msg(id, s, t, y, label, **kw):
-    d.edge(id, None, None, label, p0=(X[s], y), p1=(X[t], y), offset=(0, -13), **kw)
+c4.container(d, "agent", 70, 90, "Agent", "application", "harness + modèle", agent=True, w=220, h=80)
+c4.container(d, "mcp", 440, 90, "MCP server", "application", "boutique en ligne", w=220, h=80)
+c4.personne(d, "client", 810, 90, "Client", "app mobile", w=220, h=80)
+for e in ("agent", "mcp", "client"):
+    c4.ligne_de_vie(d, e, 700)
 
+messages = [
+    ("agent", "mcp", 248, "appelle search_products(« chaussures trail », 42)", "MCP", False),
+    ("mcp", "agent", 288, "renvoie produits + variantId + stock", None, True),
+    ("agent", "mcp", 328, "appelle set_cart_item(variantId, quantity: 1)", "MCP", False),
+    ("mcp", "agent", 368, "renvoie cartVersion 3 · total 89 EUR", None, True),
+    ("agent", "mcp", 463, "appelle place_order(cartVersion 3, 89 EUR, K)", "MCP", False),
+    ("mcp", "agent", 503, "renvoie PENDING_APPROVAL", None, True),
+    ("mcp", "client", 543, "envoie une demande d'approval", "push", False),
+    ("client", "mcp", 583, "approuve, hors du modèle", None, True),
+    ("agent", "mcp", 623, "rappelle place_order(…, même K)", "MCP", False),
+    ("mcp", "agent", 663, "renvoie CONFIRMED · orderId", None, True),
+]
+for i, (s, t, y, label, techno, retour) in enumerate(messages):
+    c4.message(d, f"m{i + 1}", s, t, y, label, techno, n=i + 1, reponse=retour)
 
-d.frame("lecture", 40, 175, 1000, 185, "Recherche et panier : réversible", kind="zone")
-d.text("lecture-tech", 600, 187, 425, 20, "set_cart_item : quantité absolue, idempotent", size=12, color="#475569", align="right")
-msg("m1", "agent", "mcp", 235, "1 · search_products(« chaussures trail », 42)")
-msg("m2", "mcp", "agent", 270, "produits + variantId + stock", dashed=True)
-msg("m3", "agent", "mcp", 305, "2 · set_cart_item(variantId, quantity: 1)")
-msg("m4", "mcp", "agent", 340, "cartVersion 3 · total 89 EUR", dashed=True)
-
-d.frame("ecriture", 40, 380, 1000, 245, "Commande : irréversible", kind="systeme")
-d.text("ecriture-tech", 560, 392, 465, 20, "destructiveHint · scope orders.place · idempotency key K", size=12, color="#4338ca", align="right")
-msg("m5", "agent", "mcp", 435, "3 · place_order(cartVersion 3, 89 EUR, K)")
-msg("m6", "mcp", "agent", 470, "PENDING_APPROVAL", dashed=True)
-msg("m7", "mcp", "client", 505, "4 · demande d'approval (push)", color="#db2777")
-msg("m8", "client", "mcp", 540, "5 · approuve, hors du modèle", dashed=True, color="#db2777")
-msg("m9", "agent", "mcp", 575, "6 · place_order(…, même K)", color="#4f46e5", width=2.4)
-msg("m10", "mcp", "agent", 610, "CONFIRMED · orderId", dashed=True)
-
-d.text("note", 40, 655, 1000, 50,
-       "Si le panier change entre l'approval et la commande, cartVersion ne correspond plus : CART_CHANGED.\n"
+c4.annotation(d, "contrat-lecture", 40, 715, 300, 60, "Contrat de set_cart_item (3)", "quantité absolue, idempotent")
+c4.annotation(d, "contrat-ecriture", 355, 715, 360, 60, "Contrat de 5 à 10", "destructiveHint · scope orders.place · idempotency key K")
+c4.annotation(d, "risque", 730, 715, 330, 60, "✕ Un panier modifié après l'approval",
+              "cartVersion ne correspond plus : CART_CHANGED", genre="risque")
+d.text("note", 40, 790, 1020, 30,
        "Le client approuve toujours exactement ce qui sera commandé.",
        size=14, italic=True, color="#475569")
+c4.libelle_legende(d, "note", "Contrat de l'outil")
+c4.legende(d, 40, 835, largeur_case=148)

@@ -80,9 +80,9 @@ Des évolutions de la spécification MCP prévoient une elicitation qui redirige
 2. Le voyageur reçoit la demande sur un canal de la plateforme : notification push dans l'application, ou CIBA quand l'identity provider le permet. L'écran affiche l'offre, le prix et les passagers, **rendus par la plateforme** à partir du payload.
 3. L'agent rappelle `create_booking` avec **la même clé K**. Si l'approval est `APPROVED` pour la même empreinte, le workflow démarre ; sinon la plateforme renvoie l'état (`PENDING_APPROVAL`, `APPROVAL_DENIED`, `APPROVAL_EXPIRED`).
 
-[![Séquence en six étapes : search_offers et reprice_offer en lecture seule, puis create_booking avec une idempotency key K qui renvoie PENDING_APPROVAL, une approval du voyageur hors du modèle, et un second create_booking avec la même clé K qui renvoie CONFIRMED et le PNR](/img/schemas/interfaces-booking.drawio.svg)](pathname:///img/schemas/interfaces-booking.drawio.svg)
+[![Diagramme dynamique en style séquence entre l'Agent (container agent), le MCP server de la plateforme de voyage et le Voyageur (personne). Lecture seule, 1 à 4 : 1 l'Agent appelle search_offers(CDG, JFK, 2026-12-18), 2 le MCP server renvoie les offres avec offerId et expiresAt, 3 l'Agent appelle reprice_offer(offerId), 4 le MCP server renvoie CONFIRMED à 612 EUR. Écriture engageante, 5 à 10 : 5 l'Agent appelle create_booking(offerId, 612 EUR, K), 6 le MCP server renvoie PENDING_APPROVAL, 7 il envoie une demande d'approval au Voyageur en push ou CIBA, 8 le Voyageur approuve hors du modèle, 9 l'Agent rappelle create_booking avec la même clé K, 10 le MCP server renvoie CONFIRMED et le PNR](/img/schemas/interfaces-booking.drawio.svg)](pathname:///img/schemas/interfaces-booking.drawio.svg)
 
-*L'approval naît sur un canal du voyageur ; la clé K relie l'intention, l'accord et l'exécution.*
+*Diagramme dynamique C4 : l'approval naît sur un canal du voyageur (7 et 8) ; la clé K relie l'intention, l'accord et l'exécution.*
 
 | Avantages | Inconvénients |
 | --- | --- |

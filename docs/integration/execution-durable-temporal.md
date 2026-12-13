@@ -59,9 +59,9 @@ Le dernier point est propre aux agents : **rejouer un agent depuis le début ne 
 
 ## Comment ça marche
 
-[![Trois zones : le Temporal Service avec l'event history et les task queues ; le worker qui exécute le workflow déterministe (reprice, proposeRebooking, attente d'approval avec timer de 2 h, saga createPnr, authorize, ticket, puis compensate) ; les workers d'activities (MCP server, model gateway, booking et PSP, compensations) ; le voyageur envoie le signal approve ; l'historique est rejoué vers le workflow après une panne](/img/schemas/temporal-workflow-agent.drawio.svg)](pathname:///img/schemas/temporal-workflow-agent.drawio.svg)
+[![Diagramme dynamique C4 en style séquence. Éléments : le voyageur, le worker de workflow (code déterministe), le Temporal Service (event history et task queues), le worker d'activities, et les systèmes externes MCP server et backends, model gateway et LLM, booking, PSP et ticketing. Relations : 1, le workflow planifie reprice ; 2, le worker d'activities appelle reprice sur le MCP server ; 3, le workflow planifie proposeRebooking ; 4, le worker d'activities appelle le modèle ; 5, il rend la réponse du LLM au service ; 6, le workflow attend approve avec un timer de 2 h ; 7, le voyageur envoie le signal approve(A) ; 8, le workflow planifie la saga createPnr, authorize, ticket ; 9, le worker d'activities appelle createPnr, authorizePayment et issueTicket ; 10, il signale l'échec d'issueTicket ; 11, le workflow lance saga.compensate() et planifie voidAuthorization ; 12, le worker d'activities appelle voidAuthorization ; 13, après une panne, un worker de workflow relit l'historique. Notes : l'extrait de l'event history, les interdits du code de workflow, la RetryPolicy par activity](/img/schemas/temporal-workflow-agent.drawio.svg)](pathname:///img/schemas/temporal-workflow-agent.drawio.svg)
 
-*Le workflow décide, les activities agissent, l'historique se souvient : au rejeu, la réponse du LLM est relue, pas recalculée.*
+*Diagramme dynamique C4 : le workflow décide, les activities agissent, l'historique se souvient ; au rejeu (13), la réponse du LLM est relue, pas recalculée.*
 
 ### Le rejeu
 

@@ -59,9 +59,9 @@ Le graphe LangGraph est dans la couche application : il **est** l'orchestration 
 
 ### L'hexagone
 
-[![Schéma de l'hexagone de l'assistant. À gauche, côté pilotant : l'API, la CLI locale, les tests et les evals appellent le port « traiter un tour ». Au centre, l'application contient le graphe du tour et le domaine (agrégat PreConsultation et validation des slots), qui ne dépend de rien. Le graphe appelle quatre ports pilotés : guards, modèle, dépôt, horloge. À droite, côté piloté : la model gateway implémente les ports guards et modèle, PostgreSQL implémente le dépôt, l'horloge système implémente l'horloge ; en test, un faux par port. Les flèches de dépendance du code pointent toutes vers l'intérieur.](/img/schemas/conception-hexagone.drawio.svg)](pathname:///img/schemas/conception-hexagone.drawio.svg)
+[![Diagramme de composants C4 de l'hexagone de l'assistant. Éléments : dans le container Application de pré-consultation, le port pilotant « traiter un tour », le graphe du tour (LangGraph), le domaine pur (agrégat PreConsultation et validation des slots, qui ne dépend de rien) et quatre ports pilotés : guards, modèle, dépôt, horloge. Sur le bord gauche, les adaptateurs pilotants : l'API, la CLI locale, les tests et les evals. Sur le bord droit, les adaptateurs pilotés : la model gateway (LiteLLM), le dépôt PostgreSQL et l'horloge système ; une annotation rappelle qu'en test, il y a un faux par port. Relations : l'API, la CLI et les tests appellent « traiter un tour », qui appelle le graphe ; le graphe appelle l'agrégat et les quatre ports pilotés ; la model gateway implémente les ports guards et modèle, le dépôt PostgreSQL implémente le dépôt, l'horloge système implémente l'horloge : les dépendances du code pointent toutes vers l'intérieur.](/img/schemas/conception-hexagone.drawio.svg)](pathname:///img/schemas/conception-hexagone.drawio.svg)
 
-*L'appel va vers l'extérieur ; la dépendance du code, toujours vers l'intérieur.*
+*Diagramme de composants C4 : l'appel va vers l'extérieur ; la dépendance du code, toujours vers l'intérieur.*
 
 ### Les ports
 

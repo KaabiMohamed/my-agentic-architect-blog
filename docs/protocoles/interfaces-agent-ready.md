@@ -44,9 +44,9 @@ Exemple observé : la liste d'outils MCP de Brin pesait 113 Ko, au-delà d'une l
 
 ## Exemple : trois outils pour réserver un vol (voyage)
 
-[![Séquence en six étapes : search_offers et reprice_offer en lecture seule, puis create_booking avec une idempotency key K qui renvoie PENDING_APPROVAL, une approval du voyageur hors du modèle, et un second create_booking avec la même clé K qui renvoie CONFIRMED et le PNR](/img/schemas/interfaces-booking.drawio.svg)](pathname:///img/schemas/interfaces-booking.drawio.svg)
+[![Diagramme dynamique en style séquence entre l'Agent (container agent), le MCP server de la plateforme de voyage et le Voyageur (personne). Lecture seule, 1 à 4 : 1 l'Agent appelle search_offers(CDG, JFK, 2026-12-18), 2 le MCP server renvoie les offres avec offerId et expiresAt, 3 l'Agent appelle reprice_offer(offerId), 4 le MCP server renvoie CONFIRMED à 612 EUR. Écriture engageante, 5 à 10 : 5 l'Agent appelle create_booking(offerId, 612 EUR, K), 6 le MCP server renvoie PENDING_APPROVAL, 7 il envoie une demande d'approval au Voyageur en push ou CIBA, 8 le Voyageur approuve hors du modèle, 9 l'Agent rappelle create_booking avec la même clé K, 10 le MCP server renvoie CONFIRMED et le PNR](/img/schemas/interfaces-booking.drawio.svg)](pathname:///img/schemas/interfaces-booking.drawio.svg)
 
-*Deux lectures, une écriture en deux temps : l'approval passe par le voyageur, jamais par le modèle.*
+*Diagramme dynamique C4 : deux lectures, une écriture en deux temps ; l'approval passe par le voyageur, jamais par le modèle.*
 
 ### `search_offers` : lecture seule
 
@@ -149,9 +149,9 @@ Le contrat, réduit à ce qui engage ; les propriétés sont détaillées dans l
 
 ## Exemple : trois outils pour passer commande (e-commerce)
 
-[![Séquence en six étapes : search_products et set_cart_item, réversibles, puis place_order avec la version du panier, le total attendu et une idempotency key K qui renvoie PENDING_APPROVAL, une approval du client hors du modèle, et un second place_order avec la même clé K qui renvoie CONFIRMED et l'orderId](/img/schemas/interfaces-checkout.drawio.svg)](pathname:///img/schemas/interfaces-checkout.drawio.svg)
+[![Diagramme dynamique en style séquence entre l'Agent (container agent), le MCP server de la boutique en ligne et le Client (personne). Recherche et panier, réversibles, 1 à 4 : 1 l'Agent appelle search_products(« chaussures trail », 42), 2 le MCP server renvoie les produits avec variantId et stock, 3 l'Agent appelle set_cart_item(variantId, quantity: 1), 4 le MCP server renvoie cartVersion 3 et un total de 89 EUR. Commande, irréversible, 5 à 10 : 5 l'Agent appelle place_order(cartVersion 3, 89 EUR, K), 6 le MCP server renvoie PENDING_APPROVAL, 7 il envoie une demande d'approval au Client en push, 8 le Client approuve hors du modèle, 9 l'Agent rappelle place_order avec la même clé K, 10 le MCP server renvoie CONFIRMED et l'orderId](/img/schemas/interfaces-checkout.drawio.svg)](pathname:///img/schemas/interfaces-checkout.drawio.svg)
 
-*Même structure que le voyage : la recherche et le panier sont réversibles, la commande passe par une approval du client.*
+*Diagramme dynamique C4 : même structure que le voyage ; la recherche et le panier sont réversibles, la commande passe par une approval du client.*
 
 ### `search_products` : lecture seule
 

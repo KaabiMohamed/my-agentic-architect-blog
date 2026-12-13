@@ -1,44 +1,54 @@
-from schemas import Diagram, MUTED
+"""PoC travel MCP server : architecture hexagonale en diagramme de composants C4."""
+import c4
 
-d = Diagram("PoC travel MCP server : architecture hexagonale", 1130, 680, name="PoC travel MCP server")
+TYPE_SCHEMA = "composants"
+
+d = c4.diagramme("composants", "PoC travel MCP server : architecture hexagonale", 1240, 760,
+                 name="PoC travel MCP server")
 
 # Hors du serveur : qui appelle, qui approuve
-d.box("agent", 30, 235, 150, 70, "Agent", kind="agent", sub="MCP client")
-d.box("voyageur", 30, 435, 150, 70, "Voyageur", kind="humain", sub="app mobile")
+c4.systeme(d, "agent", 12, 225, "Agent", "client MCP", externe=True, w=166, h=80)
+c4.personne(d, "voyageur", 12, 435, "Voyageur", "app mobile", w=166, h=80)
 
-d.frame("server", 240, 60, 860, 545, "travel-mcp-server · Spring Boot 3.5 · Spring AI 1.1", kind="systeme")
+c4.frontiere(d, "server", 235, 70, 990, 560, "travel-mcp-server, Spring Boot 3.5 et Spring AI 1.1", type_="Container")
 
 # Adaptateurs d'entrée
-d.text("t-in", 265, 180, 190, 24, "Adaptateurs d'entrée", size=13, bold=True, color=MUTED)
-d.box("mcp", 265, 215, 190, 110, "Adapter MCP", kind="outil", size=14, sub="@McpTool · /mcp")
-d.box("sim", 265, 430, 190, 80, "Simulation d'approval", kind="humain", size=13, sub="REST hors MCP")
+c4.groupe(d, "in", 255, 170, 215, 380, "Adaptateurs d'entrée")
+c4.composant(d, "mcp", 270, 215, "Adapter MCP", "Spring AI", "@McpTool · /mcp", w=185, h=100)
+c4.composant(d, "sim", 270, 425, "Simulation d'approval", "Spring Boot", "REST hors MCP", w=185, h=100, size=14)
 
 # Cœur hexagonal
-d.frame("core", 490, 100, 355, 410, "Cœur : sans Spring ni MCP", kind="zone")
-d.box("app", 510, 140, 160, 250, "Application", kind="agent", size=14, sub="TravelBookingService")
-d.box("p-offer", 705, 140, 125, 60, "OfferProvider", kind="service", size=12, sub="port")
-d.box("p-idem", 705, 245, 125, 60, "IdempotencyStore", kind="service", size=12, sub="port")
-d.box("p-appr", 705, 340, 125, 60, "ApprovalService", kind="service", size=12, sub="port")
-d.box("domain", 510, 420, 320, 70, "Domaine", kind="note", size=14, sub="BookingIntent · ErrorCode · Money")
+c4.groupe(d, "core", 500, 110, 400, 415, "Cœur : sans Spring ni MCP")
+c4.composant(d, "app", 520, 150, "Application", "Java", "TravelBookingService", w=160, h=245)
+c4.composant(d, "p-offer", 740, 150, "OfferProvider", "Java", "port", w=140, h=75, size=14)
+c4.composant(d, "p-idem", 740, 235, "IdempotencyStore", "Java", "port", w=140, h=75, size=13)
+c4.composant(d, "p-appr", 740, 320, "ApprovalService", "Java", "port", w=140, h=75, size=14)
+c4.composant(d, "domain", 520, 425, "Domaine", "Java", "BookingIntent · ErrorCode · Money", w=360, h=80)
 
 # Adaptateurs de sortie
-d.text("t-out", 880, 100, 205, 24, "Adaptateurs de sortie", size=13, bold=True, color=MUTED)
-d.box("a-offer", 880, 130, 205, 80, "SimulatedOfferProvider", kind="externe", size=13, sub="prod : agrégateur GDS / NDC")
-d.box("a-idem", 880, 235, 205, 80, "InMemoryIdempotencyStore", kind="donnees", shape="cylinder", size=13, sub="prod : Postgres")
-d.box("a-appr", 880, 330, 205, 80, "SimulatedApprovalService", kind="humain", size=13, sub="prod : push · CIBA")
+c4.groupe(d, "out", 960, 110, 250, 300, "Adaptateurs de sortie")
+c4.composant(d, "a-offer", 980, 150, "SimulatedOfferProvider", "Java", "prod : agrégateur GDS / NDC", w=215, h=75, size=14)
+c4.composant(d, "a-idem", 980, 235, "InMemoryIdempotencyStore", "Java", "prod : Postgres", w=215, h=75, size=13)
+c4.composant(d, "a-appr", 980, 320, "SimulatedApprovalService", "Java", "prod : push · CIBA", w=215, h=75, size=14)
 
-# Flux
-d.edge("e-agent", "agent", "mcp", "tools/call", exit=(1, 0.5), entry=(0, 0.5), offset=(0, -14))
-d.edge("e-mcp", "mcp", "app", exit=(1, 0.5), entry=(0, 0.52))
-d.edge("e-app-dom", "app", "domain", exit=(0.5, 1), entry=(0.25, 0))
+# Relations
+c4.relation(d, "e-agent", "agent", "mcp", "appelle\ntools/call\n", "MCP", exit=(1, 0.5), entry=(0, 0.5),
+            pos=(182, 212, 55))
+c4.relation(d, "e-mcp", "mcp", "app", "appelle", exit=(1, 0.5), entry=(0, (265 - 150) / 245), pos=(464, 240, 55))
+c4.relation(d, "e-app-dom", "app", "domain", "appelle", exit=(0.5, 1), entry=(160 / 360 / 2, 0),
+            pos=(606, 402, 60))
 for p in ("p-offer", "p-idem", "p-appr"):
-    d.edge(f"e-app-{p}", "app", p, exit=(1, (d.boxes[p].cy - 140) / 250), entry=(0, 0.5))
+    cy = d.boxes[p].cy
+    c4.relation(d, f"e-app-{p}", "app", p, "appelle", exit=(1, (cy - 150) / 245), entry=(0, 0.5),
+                pos=(686, cy - 22, 55))
 for p, a in (("p-offer", "a-offer"), ("p-idem", "a-idem"), ("p-appr", "a-appr")):
-    d.edge(f"e-{a}", a, p, exit=(0, 0.5), entry=(1, 0.5), dashed=True, arrow="open")
-d.edge("e-voy", "voyageur", "sim", "approuve", exit=(1, 0.5), entry=(0, 0.5), offset=(0, -14), color="#db2777")
-d.edge("e-sim", "sim", "a-appr", "approve(key) · deny(key)", exit=(0.5, 1), entry=(0.5, 1),
-       points=[(360, 560), (982, 560)], color="#db2777", offset=(0, -12))
+    cy = d.boxes[p].cy
+    c4.relation(d, f"e-{a}", a, p, "implémente", exit=(0, 0.5), entry=(1, 0.5), pos=(884, cy - 22, 75))
+c4.relation(d, "e-voy", "voyageur", "sim", "approuve\n", "REST", exit=(1, 0.5), entry=(0, 0.5), pos=(182, 437, 55))
+c4.relation(d, "e-sim", "sim", "a-appr", "appelle approve(key) · deny(key)", exit=(0.5, 1), entry=(0.5, 1),
+            points=[(362.5, 590), (1087.5, 590)], pos=(560, 568, 300))
 
-d.text("legend", 40, 620, 1040, 24,
-       "Flèche pleine : appel. Flèche pointillée : l'adaptateur implémente le port. Aucun outil MCP n'approuve : l'accord arrive par le canal du voyageur.",
-       size=13, italic=True, color=MUTED)
+d.text("note", 25, 650, 1180, 26,
+       "Aucun outil MCP n'approuve : l'accord arrive par le canal du voyageur.",
+       size=14, italic=True, color="#475569")
+c4.legende(d, 25, 700, largeur_case=150)

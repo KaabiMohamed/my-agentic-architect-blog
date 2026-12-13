@@ -1,47 +1,55 @@
-from schemas import Diagram
+"""Assistant de voyage multi-agent : diagramme de containers C4."""
+import c4
 
-d = Diagram("Assistant de voyage : un router, trois agents qui proposent, un workflow qui écrit", 1180, 720,
-            name="Voyage multi-agent")
+TYPE_SCHEMA = "containers"
 
-d.box("voyageur", 40, 100, 150, 66, "Voyageur", kind="humain")
-d.box("router", 250, 92, 200, 82, "Router", kind="agent", size=15, sub="classifier, structured output\nle code choisit la route")
-d.edge("e-v", "voyageur", "router", "message", exit=(1, 0.5), entry=(0, 0.5), offset=(0, -12))
+d = c4.diagramme("containers", "Assistant de voyage multi-agent", 1400, 905, name="Voyage multi-agent")
 
-d.box("conseiller", 250, 250, 200, 62, "Conseiller", kind="humain", sub="hors périmètre ou doute")
-d.edge("e-c", "router", "conseiller", "escalade", exit=(0.5, 1), entry=(0.5, 0), offset=(36, 0))
+c4.personne(d, "voyageur", 30, 130, "Voyageur", w=180, h=80)
+c4.personne(d, "conseiller", 30, 330, "Conseiller", "hors périmètre ou doute", w=180, h=90)
 
-d.frame("agents", 520, 70, 620, 345, "Agents spécialisés : lecture et proposition", kind="systeme")
-agents = [
-    ("search", 110, "Search agent", "options et prix", "search_offers · reprice_offer", "lecture seule"),
-    ("servicing", 215, "Servicing agent", "change, cancel, refund", "get_booking · quote_change · quote_refund", "lecture seule, sur le dossier"),
-    ("disruption", 320, "Disruption agent", "orchestrator-workers", "get_flight_status · workers en parallèle", "alternatives : compagnie, partenaires, train"),
+c4.frontiere(d, "assistant", 250, 90, 1145, 515, "Assistant de voyage")
+c4.container(d, "router", 300, 125, "Router", "application",
+             "classifier, structured output ; le code choisit la route", agent=True, w=200, h=120, size=14)
+
+c4.groupe(d, "agents", 600, 110, 380, 480, "Agents spécialisés : lecture et proposition")
+AG = [
+    ("search", 150, "Search agent", "options et prix ; lecture seule : search_offers, reprice_offer"),
+    ("servicing", 300, "Servicing agent",
+     "change, cancel, refund ; lecture seule, sur le dossier : get_booking, quote_change, quote_refund"),
+    ("disruption", 450, "Disruption agent",
+     "orchestrator-workers : get_flight_status, workers en parallèle (compagnie, partenaires, train)"),
 ]
-for id, y, label, sub, tools, tsub in agents:
-    d.box(id, 545, y, 190, 70, label, kind="agent", size=14, sub=sub)
-    d.box("t-" + id, 775, y + 5, 340, 60, tools, kind="outil", size=13, sub=tsub)
-    d.edge("et-" + id, id, "t-" + id, exit=(1, 0.5), entry=(0, 0.5))
-    d.edge("er-" + id, "router", id, exit=(1, 0.5), entry=(0, 0.5), points=[(490, 133), (490, y + 35)])
-d.text("t-int", 458, 100, 60, 20, "intention", size=12, color="#475569")
+for id, y, nom, desc in AG:
+    c4.container(d, id, 620, y, nom, "application", desc, agent=True, w=340, h=120, size=14)
 
-d.box("event", 250, 420, 200, 56, "Vol annulé", kind="externe", size=14, sub="événement Kafka")
-d.edge("e-ev", "event", "disruption", exit=(1, 0.5), entry=(0.2, 1), points=[(583, 448)])
+c4.container(d, "wf", 1110, 240, "Workflow d'écriture", "application",
+             "code, pas de modèle : valide (schéma, droits, politique), reprice (l'offre expire), "
+             "fait confirmer, exécute la booking saga (idempotency key, compensation)", w=270, h=200, size=14)
 
-d.frame("wf", 520, 480, 620, 150, "", kind="zone")
-d.text("wf-lab", 700, 488, 425, 20, "WORKFLOW D'ÉCRITURE : CODE, PAS DE MODÈLE", size=13, bold=True, color="#475569", align="right")
-etapes = [
-    ("valid", "Valider", "schéma, droits,\npolitique", "service"),
-    ("reprice", "Repricing", "l'offre expire", "service"),
-    ("confirm", "Confirmation", "voyageur,\nhors modèle", "humain"),
-    ("saga", "Booking saga", "idempotency key,\ncompensation", "service"),
-]
-for i, (id, label, sub, kind) in enumerate(etapes):
-    x = 575 + i * 142
-    d.box(id, x, 525, 125, 80, label, kind=kind, size=14, sub=sub)
-    if i:
-        d.edge(f"w{i}", etapes[i - 1][0], id, exit=(1, 0.5), entry=(0, 0.5))
-d.edge("e-prop", "disruption", "valid", "proposition typée", exit=(0.5, 1), entry=(0.5, 0), at=-0.1, offset=(62, 0), size=12)
+c4.container(d, "evt", 620, 680, "Événements de vol", "Kafka", "dont vol annulé", externe=True, w=340, h=90)
 
-d.text("note", 40, 650, 1100, 50,
+c4.relation(d, "e-v", "voyageur", "router", "envoie un\nmessage", exit=(1, 0.6), entry=(0, (178 - 125) / 120),
+            pos=(218, 136, 80))
+c4.relation(d, "e-c", "router", "conseiller", "escalade", exit=(0.3, 1), entry=(1, 0.5),
+            points=[(360, 375)], pos=(366, 290, 70))
+for id, y, nom, _ in AG:
+    c4.relation(d, "er-" + id, "router", id, "route :\n" + nom.split()[0].lower(), exit=(1, 0.5), entry=(0, 0.5),
+                points=[(530, 185), (530, y + 60)], pos=(535, y + 18, 64))
+PROP = {"search": ([(1050, 210), (1050, 270)], (0, 0.15), -36),
+        "servicing": ([], (0, 0.6), -36),
+        "disruption": ([(1050, 510), (1050, 410)], (0, 0.85), 4)}
+for id, y, _, _ in AG:
+    pts, entree, dy = PROP[id]
+    c4.relation(d, "ep-" + id, id, "wf", "envoie une\nproposition typée", exit=(1, 0.5), entry=entree,
+                points=pts, pos=(985, y + 60 + dy, 120))
+c4.relation(d, "e-ev", "disruption", "evt", "consomme vol annulé", "Kafka", exit=(0.5, 1), entry=(0.5, 0),
+            pos=(800, 625, 220))
+c4.relation(d, "e-conf", "wf", "voyageur", "demande la confirmation explicite, hors modèle", exit=(0.5, 0),
+            entry=(0.5, 0), points=[(1245, 66), (120, 66)], pos=(700, 44, 360))
+
+d.text("note", 30, 790, 1360, 44,
        "Les trois agents produisent une proposition typée (offre, changement, réacheminement) ; aucun n'a d'outil d'écriture.\n"
        "Seul le workflow écrit dans le system of record, après repricing et confirmation explicite du voyageur.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 30, 855, largeur_case=150)

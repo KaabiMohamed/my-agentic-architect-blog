@@ -1,39 +1,33 @@
-from schemas import Diagram
+"""UCP : découverte, négociation, paiement, diagramme dynamique C4 en style séquence."""
+import c4
 
-d = Diagram("UCP : découverte, négociation, paiement", 1180, 790, name="UCP acteurs")
+TYPE_SCHEMA = "dynamique"
 
-d.frame("decouverte", 20, 190, 1140, 270, "Découverte et négociation", kind="zone")
-d.frame("paiement", 20, 480, 1140, 230, "Paiement", kind="systeme")
+d = c4.diagramme("dynamique", "UCP : découverte, négociation, paiement", 1300, 900, name="UCP acteurs")
 
-acteurs = [
-    ("cp", 140, 180, "Credential provider", "externe", "wallet, tokenisation"),
-    ("pf", 430, 200, "Platform", "agent", "agent, app, super app"),
-    ("bz", 800, 200, "Business", "service", "merchant of record"),
-    ("psp", 1060, 180, "PSP", "externe", "autorise, débite"),
-]
-X = {}
-for id, cx, w, label, kind, sub in acteurs:
-    X[id] = cx
-    d.box(id, cx - w / 2, 105, w, 64, label, kind=kind, sub=sub, size=15)
-    d.edge(f"vie-{id}", None, None, p0=(cx, 169), p1=(cx, 725), arrow="none", dashed=True, color="#94a3b8", width=1.2)
+c4.groupe(d, "decouverte", 20, 205, 1260, 290, "Découverte et négociation : 1 à 6")
+c4.groupe(d, "paiement", 20, 510, 1260, 270, "Paiement : 7 à 11")
 
-messages = [
-    (230, "pf", "bz", "1 · lit /.well-known/ucp (mis en cache)", False),
-    (270, "bz", "pf", "2 · services, capabilities, payment handlers, keys", True),
-    (310, "pf", "bz", "3 · create checkout + UCP-Agent (URL du profil)", False),
-    (350, "bz", "pf", "4 · récupère le profil platform", False),
-    (430, "bz", "pf", "6 · checkout + capabilities actives", True),
-    (530, "pf", "cp", "7 · exécute le handler", False),
-    (570, "cp", "pf", "8 · token opaque", True),
-    (610, "pf", "bz", "9 · complete checkout (token ou mandat)", False),
-    (650, "bz", "psp", "10 · débite", False),
-    (690, "bz", "pf", "11 · completed + order", True),
-]
-for i, (y, s, t, label, retour) in enumerate(messages):
-    d.edge(f"m{i + 1}", None, None, label, p0=(X[s], y), p1=(X[t], y), dashed=retour, offset=(0, -13), size=13)
+c4.systeme(d, "cp", 40, 100, "Credential provider", "wallet, tokenisation", externe=True, w=220, h=80)
+c4.systeme(d, "pf", 340, 100, "Platform", "agent, app, super app", w=220, h=80)
+c4.systeme(d, "bz", 700, 100, "Business", "merchant of record", w=220, h=80)
+c4.systeme(d, "psp", 1040, 100, "PSP", "autorise, débite", externe=True, w=220, h=80)
+for e in ("cp", "pf", "bz", "psp"):
+    c4.ligne_de_vie(d, e, 790)
 
-d.box("inter", X["bz"] - 150, 372, 300, 34, "5 · intersection : nom, version, extensions", kind="note", size=13)
+c4.message(d, "m1", "pf", "bz", 255, "lit /.well-known/ucp (mis en cache)", "HTTPS", n=1)
+c4.message(d, "m2", "bz", "pf", 295, "services, capabilities, payment handlers, keys", n=2, reponse=True)
+c4.message(d, "m3", "pf", "bz", 335, "create checkout + UCP-Agent (URL du profil)", "UCP", n=3)
+c4.message(d, "m4", "bz", "pf", 375, "récupère le profil platform", "HTTPS", n=4)
+c4.message(d, "m5", "bz", "bz", 400, "calcule l'intersection :\nnom, version, extensions", n=5)
+c4.message(d, "m6", "bz", "pf", 465, "checkout + capabilities actives", n=6, reponse=True)
+c4.message(d, "m7", "pf", "cp", 560, "exécute le handler", n=7)
+c4.message(d, "m8", "cp", "pf", 600, "token opaque", n=8, reponse=True)
+c4.message(d, "m9", "pf", "bz", 640, "complete checkout (token ou mandat)", "UCP", n=9)
+c4.message(d, "m10", "bz", "psp", 690, "débite", n=10)
+c4.message(d, "m11", "bz", "pf", 740, "completed + order", n=11, reponse=True)
 
-d.text("note", 20, 742, 1140, 30,
-       "Le business choisit les capabilities actives (server-selects). Le token va du credential provider au PSP sans que la platform voie la carte.",
+d.text("note", 20, 805, 1260, 30,
+       "Le business choisit les capabilities actives (server-selects) ; le token va du credential provider au PSP sans que la platform voie la carte.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 20, 850, largeur_case=170)

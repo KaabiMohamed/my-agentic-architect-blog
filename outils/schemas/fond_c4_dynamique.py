@@ -1,34 +1,30 @@
-from schemas import Diagram
+"""Plateforme de voyage : réservation par un agent, diagramme dynamique C4 en style séquence."""
+import c4
 
-d = Diagram("C4 dynamique · réservation par un agent", 1160, 650, name="C4 dynamique")
+TYPE_SCHEMA = "dynamique"
 
-X = {"a": 110, "gw": 360, "m": 590, "p": 820, "b": 1050}
-heads = [("a", "Assistant IA", "externe"), ("gw", "API gateway", "service"), ("m", "MCP server", "agent"),
-         ("p", "Tarification", "service"), ("b", "Réservation", "service")]
-for k, label, kind in heads:
-    d.box(k, X[k] - 90, 80, 180, 54, label, kind=kind, size=15)
-    d.edge(f"vie-{k}", None, None, p0=(X[k], 134), p1=(X[k], 580), arrow="none", dashed=True, color="#94a3b8", width=1.2)
+d = c4.diagramme("dynamique", "Réservation par un agent", 1260, 780, name="C4 dynamique")
 
+c4.systeme(d, "a", 30, 80, "Assistant IA", externe=True, w=200, h=80, size=15)
+c4.container(d, "gw", 280, 80, "API gateway", "Kong", w=200, h=80, size=15)
+c4.container(d, "m", 530, 80, "MCP server", "Spring AI", w=200, h=80, size=15)
+c4.container(d, "p", 780, 80, "Tarification", "Spring Boot", w=200, h=80, size=15)
+c4.container(d, "b", 1030, 80, "Réservation", "Spring Boot", w=200, h=80, size=15)
+for e in ("a", "gw", "m", "p", "b"):
+    c4.ligne_de_vie(d, e, 640)
 
-def msg(id, s, t, y, label, **kw):
-    dy = -13 - 8 * label.count("\n")
-    d.edge(id, None, None, label, p0=(X[s], y), p1=(X[t], y), offset=(0, dy), **kw)
+c4.message(d, "m1", "a", "gw", 225, "appelle le tool reserver(offreId)\navec le token délégué\n", "MCP / HTTPS",
+           n=1, decalage=-16)
+c4.message(d, "m2", "gw", "m", 275, "transmet : token validé,\nquotas OK", "MCP / HTTPS", n=2, decalage=-8)
+c4.message(d, "m3", "m", "p", 325, "demande si le prix est toujours valable", "REST", n=3)
+c4.message(d, "m4", "p", "m", 370, "confirme : valable 15 min", n=4, reponse=True)
+c4.message(d, "m5", "m", "a", 415, "demande la confirmation : récapitulatif", n=5, reponse=True)
+c4.message(d, "m6", "a", "m", 460, "transmet la confirmation du voyageur", "MCP / HTTPS", n=6)
+c4.message(d, "m7", "m", "b", 505, "crée la réservation", "REST", n=7)
+c4.message(d, "m8", "b", "m", 550, "renvoie le PNR créé", n=8, reponse=True)
+c4.message(d, "m9", "m", "a", 595, "renvoie la référence de réservation", n=9, reponse=True)
 
-
-msgs = [
-    ("a", "gw", "1 · tool call reserver(offreId)\n+ token délégué", False),
-    ("gw", "m", "2 · token validé, quotas OK", False),
-    ("m", "p", "3 · le prix est-il toujours valable ?", False),
-    ("p", "m", "4 · oui, valable 15 min", True),
-    ("m", "a", "5 · confirmation requise : récapitulatif", True),
-    ("a", "m", "6 · le voyageur a confirmé", False),
-    ("m", "b", "7 · créer la réservation", False),
-    ("b", "m", "8 · PNR créé", True),
-    ("m", "a", "9 · référence de réservation", True),
-]
-for i, (s, t, label, dashed) in enumerate(msgs):
-    msg(f"m{i + 1}", s, t, 195 + i * 45, label, dashed=dashed, size=12)
-
-d.text("note", 40, 600, 1080, 24,
+d.text("note", 30, 665, 1200, 24,
        "Le prix est revalidé avant la confirmation du voyageur ; la réservation n'est créée qu'après.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 30, 715, largeur_case=160)

@@ -19,9 +19,9 @@ Le MCP server est la façade entre les agents et les systèmes existants : il tr
 
 ## Vue d'ensemble
 
-[![Architecture d'intégration : l'agent appelle le MCP server en Streamable HTTP avec un token validé grâce à l'identity provider ; dans le serveur, transport et sécurité, tool handlers, approval service, idempotency store, search cache, orchestrator Temporal pour les écritures et adapters vers les systèmes existants (agrégateur GDS/NDC, booking et ticketing, search et catalogue, cart service, OMS, PSP)](/img/schemas/integration-mcp-server.drawio.svg)](pathname:///img/schemas/integration-mcp-server.drawio.svg)
+[![Diagramme de composants du MCP server (container Java, Spring AI) : transport et sécurité, tool handlers, approval service, orchestrator Temporal pour les écritures et adapters (anti-corruption layer). Autour : l'Agent (MCP client), l'identity provider, le voyageur ou client, l'idempotency store PostgreSQL, le search cache Redis et six systèmes existants (agrégateur GDS/NDC, booking et ticketing, search et catalogue, cart service, OMS, PSP). L'Agent appelle tools/call en Streamable HTTP ; le transport récupère les clés JWKS de l'identity provider et transmet l'appel autorisé aux tool handlers ; les handlers enregistrent l'intention dans l'idempotency store, mettent en cache les recherches, demandent l'approval, lancent les écritures dans l'orchestrator et appellent les adapters pour les lectures ; l'orchestrator exécute la saga via les adapters, qui appellent les systèmes existants ; l'approval service envoie la demande au voyageur, qui approuve](/img/schemas/integration-mcp-server.drawio.svg)](pathname:///img/schemas/integration-mcp-server.drawio.svg)
 
-*Le MCP server est une anti-corruption layer : les agents voient des capacités métier stables, les backends restent inchangés.*
+*Diagramme de composants C4 : le MCP server est une anti-corruption layer ; les agents voient des capacités métier stables, les backends restent inchangés.*
 
 ## Les composants et leurs choix
 

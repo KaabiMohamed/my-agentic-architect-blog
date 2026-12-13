@@ -1,44 +1,52 @@
-from schemas import Diagram
+"""Le control plane de gouvernance autour des agents et des outils. Diagramme de containers C4."""
+import c4
 
-d = Diagram("Le control plane de gouvernance autour des agents et des outils", 1180, 660, name="Gouvernance")
+TYPE_SCHEMA = "containers"
+
+d = c4.diagramme("containers", "Control plane de gouvernance autour des agents et des outils", 1190, 800,
+                 name="Gouvernance")
 
 # Control plane
-d.frame("cp", 40, 80, 1100, 150, "Control plane de gouvernance", kind="systeme")
-d.box("registry", 70, 120, 210, 80, "Agent & tool registry", kind="service", size=14,
-      sub="owner · scopes · evals · statut")
-d.box("policy", 350, 120, 240, 80, "Policy engine (PDP)", kind="service", size=14, sub="policy-as-code · OPA")
-d.box("budget", 630, 120, 240, 80, "Quotas et budgets", kind="donnees", size=14, sub="par tenant · par agent")
-d.box("kill", 890, 120, 220, 80, "Kill switch", kind="risque", size=14, sub="agent · outil · tenant")
+c4.frontiere(d, "cp", 30, 80, 1130, 175, "Control plane de gouvernance")
+c4.container(d, "registry", 50, 125, "Agent & tool registry", "application", "owner · scopes · evals · statut",
+             w=210, h=100, size=14)
+c4.container(d, "policy", 340, 125, "Policy engine (PDP)", "OPA", "policy-as-code", w=230, h=100, size=14)
+c4.container(d, "budget", 615, 125, "Quotas et budgets", "application", "par tenant · par agent", w=230, h=100, size=14)
+c4.container(d, "kill", 890, 125, "Kill switch", "application", "agent · outil · tenant", w=240, h=100, size=14)
 
-d.edge("r-p", "registry", "policy", "bundle", exit=(1, 0.5), entry=(0, 0.5), offset=(0, -13))
+c4.relation(d, "r-p", "registry", "policy", "publie\nle bundle", exit=(1, 0.5), entry=(0, 0.5), pos=(266, 140, 72))
 
 # Runtime
-d.frame("rt", 40, 270, 1100, 300, "Runtime", kind="zone")
-d.box("a1", 70, 315, 200, 50, "Assistant voyage", kind="agent", size=14)
-d.box("a2", 70, 385, 200, 50, "Agent servicing", kind="agent", size=14)
-d.box("gw", 330, 330, 780, 90, "Tool gateway (PEP)", kind="outil", size=15,
-      sub="identité · tenant · décision de policy · budget · approval · écriture d'audit")
+c4.frontiere(d, "rt", 30, 295, 1130, 385, "Runtime")
+c4.container(d, "a1", 50, 345, "Assistant voyage", "application", agent=True, w=210, h=75, size=14)
+c4.container(d, "a2", 50, 440, "Agent servicing", "application", agent=True, w=210, h=75, size=14)
+c4.container(d, "gw", 360, 345, "Tool gateway (PEP)", "application",
+             "identité · tenant · décision de policy · budget · approval · écriture d'audit", w=770, h=170)
 
-d.edge("p-gw", "policy", "gw", "allow / deny\n+ obligations", exit=(0.5, 1), entry=(140 / 780, 0), start_arrow="block", offset=(0, 2))
-d.edge("b-gw", "budget", "gw", "quota restant", exit=(0.5, 1), entry=(420 / 780, 0), start_arrow="block")
-d.edge("k-gw", "kill", "gw", "stop", exit=(0.5, 1), entry=(670 / 780, 0), dashed=True, color="#dc2626")
+c4.relation(d, "a1-gw", "a1", "gw", "envoie un\ntool call", exit=(1, 0.5), entry=(0, 37.5 / 170), pos=(268, 343, 90))
+c4.relation(d, "a2-gw", "a2", "gw", "envoie un\ntool call", exit=(1, 0.5), entry=(0, 132.5 / 170), pos=(268, 438, 90))
 
-d.edge("a1-gw", "a1", "gw", "tool call", exit=(1, 0.5), entry=(0, 10 / 90), offset=(0, -12))
-d.edge("a2-gw", "a2", "gw", exit=(1, 0.5), entry=(0, 80 / 90))
+c4.relation(d, "gw-p", "gw", "policy", "demande allow / deny\n+ obligations", exit=(95 / 770, 0), entry=(0.5, 1),
+            pos=(462, 262, 160))
+c4.relation(d, "gw-b", "gw", "budget", "lit le quota\nrestant", reponse=True, exit=(370 / 770, 0), entry=(0.5, 1),
+            pos=(737, 262, 110))
+c4.relation(d, "k-gw", "kill", "gw", "stop", exit=(0.5, 1), entry=(650 / 770, 0), pos=(1017, 272, 60))
 
-# Outils
-tools = [("t1", 380, "search_offers", "lecture"), ("t2", 560, "create_booking", "écriture · approval"),
-         ("t3", 740, "refund_booking", "écriture · plafond")]
-for id, x, label, sub in tools:
-    d.box(id, x, 480, 160, 60, label, kind="outil", size=14, sub=sub)
-    d.edge(f"gw-{id}", "gw", id, exit=((x + 80 - 330) / 780, 1), entry=(0.5, 0))
+# Outils, approval, audit
+c4.container(d, "approval", 50, 575, "Approval service", "CIBA", "push", w=210, h=80, size=14)
+outils = [("t1", 415, "search_offers", "lecture"), ("t2", 600, "create_booking", "écriture · approval"),
+          ("t3", 785, "refund_booking", "écriture · plafond")]
+for id, x, nom, desc in outils:
+    c4.container(d, id, x, 575, nom, "application", desc, w=170, h=80, size=14)
+    c4.relation(d, f"gw-{id}", "gw", id, "appelle", exit=((x + 85 - 360) / 770, 1), entry=(0.5, 0),
+                pos=(x + 90, 532, 70))
+c4.base(d, "audit", 970, 565, "Audit log", "stockage objet WORM", "append-only", w=185, h=100, size=14)
+c4.relation(d, "gw-audit", "gw", "audit", "écrit un\névénement", exit=(702.5 / 770, 1), entry=(0.5, 0),
+            pos=(1068, 522, 85))
+c4.relation(d, "gw-ap", "gw", "approval", "déclenche\nune approval", exit=(25 / 770, 1), entry=(1, 0.5),
+            points=[(385, 615)], pos=(270, 530, 100))
 
-d.box("audit", 930, 470, 180, 80, "Audit log", kind="donnees", shape="cylinder", size=14, sub="append-only · WORM")
-d.edge("gw-audit", "gw", "audit", "événement", exit=(690 / 780, 1), entry=(0.5, 0), offset=(-40, 0))
-
-d.box("approval", 70, 470, 200, 70, "Approval service", kind="humain", size=14, sub="CIBA · push")
-d.edge("gw-ap", "gw", "approval", exit=(20 / 780, 1), entry=(1, 0.5), points=[(350, 505)])
-
-d.text("note", 40, 600, 1100, 40,
+d.text("note", 30, 700, 1130, 30,
        "Les agents n'appellent jamais un outil en direct : chaque tool call passe par le PEP, qui décide, compte et trace.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 30, 750, largeur_case=170)

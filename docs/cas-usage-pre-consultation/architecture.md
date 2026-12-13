@@ -18,9 +18,9 @@ Les vues C4 de l'assistant de pré-consultation, le graphe d'un tour, le découp
 
 ## System context
 
-[![C4 niveau 1 : le patient converse avec l'assistant de pré-consultation, qui s'appuie sur un modèle de langage, l'agenda du cabinet et l'identité patient ; le médecin relit la synthèse, le secrétariat est notifié des red flags, et le patient est orienté vers le 15 ou le 112 par un message fixe](/img/schemas/preconsult-c4-contexte.drawio.svg)](pathname:///img/schemas/preconsult-c4-contexte.drawio.svg)
+[![Diagramme de contexte C4. Éléments : le patient, le médecin et le secrétariat (personnes) ; l'assistant de pré-consultation (le système conçu) ; le modèle de langage, l'agenda du cabinet, l'identité patient et les urgences (systèmes externes). Relations : le patient converse avec l'assistant ; l'assistant demande au modèle de langage l'extraction, la rédaction et les guards, lit le rendez-vous lié dans l'agenda et identifie le patient ; le médecin relit la synthèse et les escalades ; l'assistant notifie les red flags au secrétariat ; le patient contacte les urgences, orienté par un message fixe si red flag](/img/schemas/preconsult-c4-contexte.drawio.svg)](pathname:///img/schemas/preconsult-c4-contexte.drawio.svg)
 
-*Le contexte : l'assistant recueille et met en forme ; le médecin relit ; le code décide de l'escalade.*
+*Diagramme de contexte C4 : l'assistant recueille et met en forme ; le médecin relit ; le code décide de l'escalade.*
 
 | Acteur ou système | Rôle |
 |---|---|
@@ -35,9 +35,9 @@ Les vues C4 de l'assistant de pré-consultation, le graphe d'un tour, le découp
 
 ## Containers
 
-[![C4 niveau 2 : interface patient, service de pré-consultation, graphe du tour LangGraph, prompt registry, model gateway, PostgreSQL (agrégat, checkpoints, outbox), relais outbox, console médecin et observabilité](/img/schemas/preconsult-c4-conteneurs.drawio.svg)](pathname:///img/schemas/preconsult-c4-conteneurs.drawio.svg)
+[![Diagramme de containers C4. Éléments : le patient, le secrétariat et le médecin (personnes) ; dans le système Assistant de pré-consultation, l'interface patient, le service de pré-consultation, le graphe du tour (LangGraph), le prompt registry (Jinja2), la model gateway (LiteLLM), la base de pré-consultation (PostgreSQL : agrégat, checkpoints, outbox), le relais outbox et la console médecin ; le modèle de langage (système externe) ; une annotation sur l'observabilité. Relations : le patient converse avec l'interface en HTTPS ; l'interface envoie les messages au service par API ; le service lance le tour dans le graphe et écrit l'agrégat et ses événements dans la base, dans la même transaction ; le graphe charge les prompts et demande à la model gateway l'extraction, la rédaction et les guards ; la gateway appelle le modèle ; le relais lit l'outbox et notifie le secrétariat ; le médecin relit la synthèse dans la console, qui la demande au service et enregistre la relecture par API](/img/schemas/preconsult-c4-conteneurs.drawio.svg)](pathname:///img/schemas/preconsult-c4-conteneurs.drawio.svg)
 
-*Les containers : l'agrégat et ses événements sont écrits dans la même transaction ; le relais outbox déclenche les réactions.*
+*Diagramme de containers C4 : l'agrégat et ses événements sont écrits dans la même transaction ; le relais outbox déclenche les réactions.*
 
 | Container | Rôle | Pourquoi ce découpage |
 |---|---|---|
@@ -46,7 +46,7 @@ Les vues C4 de l'assistant de pré-consultation, le graphe d'un tour, le découp
 | Graphe du tour | LangGraph : guards, extraction, rédaction | L'enchaînement d'un tour est explicite, testable nœud par nœud, reprenable grâce aux checkpoints. |
 | Prompt registry | Templates Jinja2 versionnés | Les prompts sont du code : relus, versionnés, tracés. |
 | Model gateway | LiteLLM, structured outputs | Changer de modèle ou de fournisseur sans toucher au graphe. |
-| PostgreSQL | Agrégat, checkpoints, outbox | Une seule base, une seule transaction pour l'état et ses événements. |
+| Base de pré-consultation (PostgreSQL) | Agrégat, checkpoints, outbox | Une seule base, une seule transaction pour l'état et ses événements. |
 | Relais outbox | Synthèse, notification, purge | Les réactions sont asynchrones, rejouables et idempotentes. |
 | Console médecin | Synthèse, relecture, escalades | Le médecin garde la décision ; la relecture est tracée (`summary.reviewed`). |
 

@@ -1,68 +1,60 @@
-from schemas import Diagram
+"""Un workflow Temporal d'agent : code déterministe, effets en activities. Diagramme dynamique C4, style séquence."""
+import c4
 
-d = Diagram("Un workflow Temporal d'agent : code déterministe, effets en activities", 1160, 760, name="Workflow Temporal")
+TYPE_SCHEMA = "dynamique"
 
-# Gauche : Temporal Service et l'historique
-d.frame("svc", 20, 75, 360, 590, "Temporal Service", kind="zone")
-d.box("hist", 40, 115, 320, 400, "Event history", kind="donnees", size=16,
-      sub="1 WorkflowExecutionStarted\n"
-          "2 ActivityTaskCompleted · reprice\n"
-          "3 ActivityTaskCompleted · proposeRebooking\n"
-          "4 TimerStarted · approval 2 h\n"
-          "5 WorkflowExecutionSignaled · approve(A)\n"
-          "6 ActivityTaskCompleted · createPnr\n"
-          "7 ActivityTaskCompleted · authorizePayment\n"
-          "8 ActivityTaskFailed · issueTicket\n"
-          "9 ActivityTaskCompleted · voidAuthorization\n"
-          "…\n"
-          "(Scheduled, Started et WorkflowTask* omis)")
-d.box("tq", 40, 545, 320, 100, "Task queues", kind="service", size=14,
-      sub="disruption-workflows\nllm-activities · booking-activities")
+d = c4.diagramme("dynamique", "Workflow Temporal d'un agent de rebooking", 1400, 1130, name="Workflow Temporal")
 
-# Centre : le workflow
-d.frame("wf", 410, 75, 340, 590, "Worker · workflow (déterministe)", kind="systeme")
-steps = [
-    ("s1", "reprice(offer)", "activity"),
-    ("s2", "proposeRebooking(case)", "activity · appel LLM"),
-    ("s3", "await approve, timer 2 h", "signal ou expiration"),
-    ("s4", "createPnr → authorize → ticket", "saga.addCompensation(…)"),
-    ("s5", "saga.compensate()", "si une étape échoue"),
-]
-for i, (id, label, sub) in enumerate(steps):
-    y = 120 + i * 88
-    kind = "humain" if id == "s3" else ("risque" if id == "s5" else "agent")
-    d.box(id, 430, y, 300, 60, label, kind=kind, size=14, sub=sub)
-    if i:
-        d.edge(f"f{i}", steps[i - 1][0], id, exit=(0.5, 1), entry=(0.5, 0))
-d.text("det", 430, 565, 300, 80,
-       "Pas d'horloge, de hasard ni d'I/O :\nWorkflow.currentTimeMillis(),\nWorkflow.randomUUID(), Workflow.sleep()",
-       size=13, color="#4338ca")
+Y, H = 70, 120
+c4.personne(d, "v", 15, Y + 20, "Voyageur", "app : approve(A) = signal", w=125, h=100, size=14)
+c4.container(d, "wf", 160, Y, "Worker de workflow", "SDK Temporal", "code déterministe",
+             w=170, h=H, size=14)
+c4.container(d, "s", 355, Y, "Temporal Service", "Temporal",
+             "event history ; task queues disruption-workflows, llm-activities, booking-activities", w=200, h=H, size=14)
+c4.container(d, "wa", 580, Y, "Worker d'activities", "SDK Temporal", "effets de bord, RetryPolicy par activity",
+             w=170, h=H, size=14)
+c4.container(d, "mcp", 775, Y, "MCP server, backends", "application", "lectures · reprice", externe=True,
+             w=190, h=H, size=13)
+c4.container(d, "llm", 985, Y, "Model gateway, LLM", "application", "timeout, retry sur 429 et 5xx", externe=True,
+             w=190, h=H, size=13)
+c4.container(d, "bk", 1195, Y, "Booking, PSP, ticketing", "application",
+             "idempotency key = workflowId + activityId", externe=True, w=190, h=H, size=13)
+for e in ("v", "wf", "s", "wa", "mcp", "llm", "bk"):
+    c4.ligne_de_vie(d, e, 800)
 
-# Droite : activities
-d.frame("act", 790, 75, 350, 590, "Workers · activities (effets de bord)", kind="zone")
-d.box("a1", 810, 208, 310, 60, "Model gateway, LLM", kind="outil", size=14, sub="timeout, retry sur 429 et 5xx")
-d.box("a2", 810, 120, 310, 60, "MCP server, backends", kind="outil", size=14, sub="lectures · reprice")
-d.box("a3", 810, 384, 310, 60, "Booking, PSP, ticketing", kind="outil", size=14, sub="idempotency key = workflowId + activityId")
-d.box("a4", 810, 472, 310, 60, "Compensations", kind="risque", size=14, sub="cancelPnr · voidAuthorization")
-d.text("retry", 810, 565, 310, 80,
-       "RetryPolicy par activity : backoff,\nnombre de tentatives, erreurs non retryables.\nLe workflow ne voit que le résultat final.",
-       size=13, color="#475569")
+c4.message(d, "m1", "wf", "s", 235, "planifie reprice(offer)", n=1)
+c4.message(d, "m2", "wa", "mcp", 280, "reprice", "MCP", n=2)
+c4.message(d, "m3", "wf", "s", 325, "planifie proposeRebooking(case)", n=3)
+c4.message(d, "m4", "wa", "llm", 370, "appelle le modèle", n=4)
+c4.message(d, "m5", "wa", "s", 415, "rend la réponse du LLM", n=5)
+c4.message(d, "m6", "wf", "s", 460, "attend approve, timer 2 h", n=6)
+c4.message(d, "m7", "v", "s", 505, "approve(A)", "signal", n=7)
+c4.message(d, "m8", "wf", "s", 560, "planifie la saga : createPnr\n→ authorize → ticket", n=8, decalage=-8)
+c4.message(d, "m9", "wa", "bk", 605, "createPnr, authorizePayment, issueTicket", n=9)
+c4.message(d, "m10", "wa", "s", 650, "issueTicket a échoué", n=10)
+c4.message(d, "m11", "wf", "s", 705, "saga.compensate() :\nplanifie voidAuthorization", n=11, decalage=-8)
+c4.message(d, "m12", "wa", "bk", 750, "voidAuthorization", n=12)
+c4.message(d, "m13", "wf", "s", 785, "après une panne, relit l'historique", n=13, reponse=True)
 
-d.box("trav", 810, 296, 310, 60, "Voyageur", kind="humain", size=14, sub="app · approve(A) = signal")
+c4.annotation(d, "hist", 15, 820, 450, 215, "Event history (extrait)",
+              "1 WorkflowExecutionStarted\n"
+              "2 ActivityTaskCompleted · reprice\n"
+              "3 ActivityTaskCompleted · proposeRebooking\n"
+              "4 TimerStarted · approval 2 h\n"
+              "5 WorkflowExecutionSignaled · approve(A)\n"
+              "6 ActivityTaskCompleted · createPnr\n"
+              "7 ActivityTaskCompleted · authorizePayment\n"
+              "8 ActivityTaskFailed · issueTicket\n"
+              "9 ActivityTaskCompleted · voidAuthorization\n"
+              "(Scheduled, Started et WorkflowTask* omis)")
+c4.annotation(d, "det", 485, 820, 430, 100, "Workflow : pas d'horloge, de hasard ni d'I/O",
+              "Workflow.currentTimeMillis(),\nWorkflow.randomUUID(), Workflow.sleep()")
+c4.annotation(d, "retry", 935, 820, 450, 100, "RetryPolicy par activity",
+              "backoff, nombre de tentatives, erreurs non retryables.\nLe workflow ne voit que le résultat final.")
 
-# Liens workflow -> activities
-d.edge("e1", "s1", "a2", exit=(1, 0.5), entry=(0, 0.5))
-d.edge("e2", "s2", "a1", exit=(1, 0.5), entry=(0, 0.5))
-d.edge("e3", "trav", "s3", "signal", exit=(0, 0.5), entry=(1, 0.5), color="#db2777", offset=(0, -12))
-d.edge("e4", "s4", "a3", exit=(1, 0.5), entry=(0, 0.5))
-d.edge("e5", "s5", "a4", exit=(1, 0.5), entry=(0, 0.5))
-
-# Historique <-> workflow
-d.edge("rec", "s2", "hist", exit=(0, 0.5), entry=(1, 0.31), dashed=True)
-d.edge("rep", "hist", "s4", "replay", exit=(1, 0.79), entry=(0, 0.5), dashed=True, color="#4f46e5", width=2.2, offset=(0, -12), at=0.1)
-
-d.text("note", 20, 682, 1120, 70,
-       "Chaque commande et chaque résultat sont enregistrés dans l'historique. Après la panne d'un worker, un autre le rejoue :\n"
-       "le code du workflow est réexécuté, mais chaque résultat d'activity déjà enregistré (dont la réponse du LLM)\n"
-       "est relu, pas recalculé. Seules les étapes non faites s'exécutent.",
+d.text("note", 485, 935, 900, 100,
+       "Chaque commande et chaque résultat sont enregistrés dans l'historique. Après la panne d'un worker,\n"
+       "un autre le rejoue : le code du workflow est réexécuté, mais chaque résultat d'activity déjà\n"
+       "enregistré (dont la réponse du LLM) est relu, pas recalculé. Seules les étapes non faites s'exécutent.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 15, 1065, largeur_case=150)
