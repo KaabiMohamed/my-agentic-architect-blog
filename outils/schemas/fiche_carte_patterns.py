@@ -3,7 +3,7 @@ from schemas import Diagram
 
 TYPE_SCHEMA = "conceptuel"
 
-ECRITES = {"Transactional outbox", "Listen to yourself", "Event sourcing", "Idempotency key"}
+ECRITES = {"Transactional outbox", "Listen to yourself", "Event sourcing", "Idempotency key", "Idempotent consumer"}
 
 FAMILLES = [
     ("Données et événements", ["Transactional outbox", "Listen to yourself", "Event sourcing", "CQRS",

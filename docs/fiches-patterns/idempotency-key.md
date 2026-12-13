@@ -72,7 +72,7 @@ Un agent rejoue beaucoup : timeout d'outil, reprise après panne, modèle qui ra
 
 ## Patterns voisins et pour aller plus loin
 
-- **Idempotent consumer** : la même idée côté messagerie, avec l'`event_id` à la place de la clé.
+- **Idempotent consumer** : la même idée côté messagerie, avec l'`event_id` à la place de la clé ; voir la [fiche](./idempotent-consumer.md).
 - **Retry** : sans idempotency key, un retry sur une écriture est dangereux.
 - **Saga** : chaque étape de la saga porte sa clé, et la saga a son identifiant propre.
 - **Transactional outbox** : la clé et l'événement s'écrivent dans la même transaction ; voir la [fiche](./outbox.md).

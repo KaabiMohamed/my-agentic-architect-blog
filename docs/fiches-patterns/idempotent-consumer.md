@@ -1,0 +1,79 @@
+---
+title: "Fiche : idempotent consumer"
+sidebar_label: Idempotent consumer
+description: "Fiche de 5 minutes : le consommateur enregistre l'identifiant de chaque message traité dans la transaction de l'effet, et ignore un message déjà vu."
+---
+
+# Idempotent consumer
+
+> **En une phrase** : le consommateur enregistre l'identifiant de chaque message traité, dans la même transaction que son effet, et ignore un message qu'il a déjà traité.
+
+| Carte d'identité | |
+| --- | --- |
+| **Problème** | Un broker *at-least-once* livre parfois deux fois le même message |
+| **Solution** | Une table des messages traités, écrite dans la transaction de l'effet métier |
+| **Garantie** | L'effet n'a lieu qu'une fois, même si le message arrive plusieurs fois |
+| **Coût** | Une table qui grossit, un identifiant stable exigé du producteur |
+| **Famille** | Données et événements |
+
+## Le problème
+
+Le service stock reçoit `order.paid` et réserve le stock. Il s'arrête avant de commiter son offset. Au redémarrage, Kafka lui relivre le même message, et le stock est réservé une seconde fois. Le doublon n'est pas une panne du broker : c'est le contrat *at-least-once*. Une outbox ou un relais qui republie produisent le même effet.
+
+## Le schéma
+
+[![Diagramme dynamique C4 du pattern idempotent consumer, en style séquence. Participants : le broker Kafka (container externe, livraison at-least-once), le service stock (container, consommateur de order.paid) et la base du service (PostgreSQL : table métier et table processed_messages). Première livraison, 1 à 4 : 1. le service fait un poll et reçoit order.paid avec l'event_id E1 ; dans une seule transaction, 2. il insère E1 dans processed_messages et 3. il réserve le stock de la commande ; 4. il s'arrête avant de commiter l'offset. Redelivery du même message, 5 à 8 : 5. il reçoit encore E1 ; 6. l'insertion de E1 échoue sur un conflit de clé, le message est déjà traité ; 7. il annule la transaction, sans aucun effet ; 8. il commite l'offset. En rouge pointillé, le chemin évité : appliquer l'effet sans enregistrer E1 ; la redelivery réserverait alors le stock une seconde fois. Une note indique le prix : une table qui grossit, une rétention à fixer et un event_id stable exigé du producteur.](/img/schemas/fiche-idempotent-consumer.drawio.svg)](pathname:///img/schemas/fiche-idempotent-consumer.drawio.svg)
+
+*Diagramme dynamique C4 : la trace et l'effet sont écrits ensemble (2, 3) ; à la redelivery, la trace bloque l'effet (6, 7).*
+
+## Comment ça marche
+
+1. Le consommateur **reçoit le message** avec son identifiant (`event_id`), fixé par le producteur.
+2. Il ouvre une transaction et **insère l'identifiant** dans `processed_messages`, dont il est la clé primaire.
+3. Dans la **même transaction**, il applique l'effet métier, puis commite.
+4. Il s'arrête avant de **commiter l'offset** : le broker considère le message comme non lu.
+5. Le broker **relivre** le même message.
+6. L'insertion de l'identifiant **échoue sur la clé primaire** : le message est déjà traité.
+7. Le consommateur **annule la transaction** : aucun effet métier.
+8. Il **commite l'offset**, et le message est enfin acquitté.
+
+## Garantit / ne garantit pas
+
+| Garantit | Ne garantit pas |
+| --- | --- |
+| Un seul effet par identifiant de message | La déduplication si le producteur change d'identifiant à chaque envoi |
+| La survie à un crash entre l'effet et l'offset | L'idempotence d'un effet externe hors de la transaction (e-mail, appel d'API) |
+| Une déduplication sans coordination avec le broker | L'ordre des messages |
+
+## Quand l'utiliser, quand l'éviter
+
+| Utiliser quand | Éviter quand |
+| --- | --- |
+| La livraison est *at-least-once* : Kafka, files, outbox, webhooks | L'effet est idempotent par nature (écrire un état complet, un *upsert* par version) |
+| Un doublon a un coût métier (stock, paiement, notification) | Le consommateur n'a pas de base transactionnelle où écrire la trace |
+| Plusieurs producteurs ou relais peuvent republier | Le flux est de la télémétrie, où un doublon ne change rien |
+
+## Pièges classiques
+
+- **Vérifier, puis traiter, en deux transactions.** Deux instances lisent « pas encore traité » en même temps, et les deux appliquent l'effet. C'est l'insertion sous contrainte d'unicité qui décide.
+- **Un identifiant généré à la réception.** Chaque livraison a alors un nouvel identifiant. Il doit venir du producteur, et être déterministe s'il rejoue.
+- **Un effet externe dans la transaction.** Un e-mail envoyé puis une transaction annulée : le rollback ne rappelle pas l'e-mail. L'effet externe passe par une outbox, ou porte lui-même une idempotency key.
+- **Purger trop tôt.** Une redelivery tardive arrive après la purge de la trace et passe. La rétention doit couvrir la fenêtre de redelivery du broker.
+
+## Avec des agents
+
+Un agent consommateur coûte cher à rejouer : un appel de modèle, des outils, une proposition. La trace se pose avant d'appeler le modèle, et la décision de l'agent s'écrit dans la même transaction que la trace. Une redelivery retrouve ainsi la décision au lieu de rappeler le LLM, comme le montre l'article [Agents sur Kafka](../integration/agents-kafka.md).
+
+## À retenir
+
+- **Le doublon est le contrat**, pas une anomalie.
+- **La trace et l'effet dans la même transaction**, sous contrainte d'unicité.
+- **Un identifiant fixé par le producteur**, gardé assez longtemps.
+
+## Patterns voisins et pour aller plus loin
+
+- **Idempotency key** : la même idée côté API, avec une clé fournie par l'appelant ; voir la [fiche](./idempotency-key.md).
+- **Transactional outbox** : produit des doublons, que l'idempotent consumer absorbe ; voir la [fiche](./outbox.md).
+- **Transactional inbox** : variante qui enregistre d'abord le message reçu, puis le traite à part.
+- Références : *Idempotent Consumer* sur microservices.io (Chris Richardson), et *Idempotent Receiver* dans *Enterprise Integration Patterns* (Hohpe et Woolf).
+- Mise en œuvre sur le site : [Outbox et idempotence : mise en œuvre](../conception/outbox-idempotence.md), [Agents sur Kafka](../integration/agents-kafka.md).
