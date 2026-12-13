@@ -199,6 +199,21 @@ Le retrieval devient alors un outil comme un autre, avec un contrat agent-ready 
 
 Un même assistant combine souvent les trois : RAG pour la politique, outil pour le dossier, outil temps réel pour le prix.
 
+### Le sens des chiffres : la couche sémantique
+
+Un outil ou un MCP server donne à l'agent **l'accès** aux données, pas leur **sens**. Le même mot recouvre souvent plusieurs définitions : pour l'équipe commerciale, le chiffre d'affaires est ce qui est signé ; pour la finance, ce qui est facturé, net des remboursements et des remises. Un agent branché sur les deux sources les mélange sans le savoir, et produit un chiffre faux avec assurance. Dans le cas voyage, « les voyages de ce trimestre » peut désigner les réservations prises, les voyages effectués ou les voyages payés.
+
+La réponse d'architecture est une **couche sémantique gouvernée** placée entre l'agent et les données :
+
+| Ce qu'elle porte | Effet pour l'agent |
+| --- | --- |
+| La définition de chaque indicateur (formule, filtres, unité, propriétaire métier) | Il demande « chiffre d'affaires net par trimestre », il n'écrit pas la requête |
+| Les dimensions et les jointures autorisées | Il ne combine pas deux tables d'une façon qu'aucun analyste n'aurait validée |
+| Les droits d'accès, hérités de l'utilisateur (lignes, colonnes, masquage) | Il ne voit que ce que l'utilisateur a le droit de voir |
+| Un vocabulaire partagé avec les tableaux de bord | L'humain et l'agent obtiennent le même chiffre pour la même question |
+
+C'est le même principe que pour le contexte : ce qui doit être exact ne se laisse pas reconstruire par le modèle. L'agent choisit un indicateur et des axes ; la couche sémantique, déterministe, calcule. Le compromis est le coût : modéliser et maintenir les définitions demande du travail aux équipes data, et la couche ne répond qu'aux questions qu'elle couvre. Pour une question hors du modèle, l'agent doit le dire et orienter vers un analyste, plutôt que de générer une requête libre sur les tables brutes.
+
 ## Application : conditions tarifaires et politiques voyage
 
 L'assistant de voyage (voir [le cas d'usage](../cas-usage-voyage/index.md)) répond à des questions comme « puis-je annuler mon vol de vendredi et être remboursé ? ». Cette question mélange trois sources :

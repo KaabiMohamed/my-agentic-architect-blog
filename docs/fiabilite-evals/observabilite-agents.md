@@ -160,6 +160,20 @@ Alertes propres aux agents, en plus des SLO :
 - hausse du taux d'escalade ou d'approval refusée après un déploiement ;
 - changement du modèle servi (`gen_ai.response.model`) sans changement de configuration.
 
+### L'agent, un nouvel utilisateur des données
+
+Un agent qui interroge des données se surveille comme un **nouvel utilisateur des données**, avec une particularité : il peut enchaîner des centaines de requêtes en quelques minutes, sans fatigue et sans intuition qu'il se trompe. Les quotas de tool calls, de tokens et de montants sont décrits dans [Gouvernance, audit et multi-tenancy](../securite-identite/gouvernance-audit-multitenancy.md) ; il faut y ajouter le **volume de données** lu.
+
+| Signal à suivre, par agent et par utilisateur | Quota ou seuil | Effet au dépassement |
+| --- | --- | --- |
+| Lignes lues ou volume scanné par requête | plafond par requête | requête refusée, l'agent doit affiner |
+| Lignes lues par conversation ou par heure | plafond cumulé | **circuit breaker** : l'agent passe en lecture restreinte, une alerte part |
+| Nombre de sources ou de tables distinctes touchées | écart à la ligne de base de l'agent | alerte, revue de l'usage |
+| Accès refusés par les droits de données | hausse brutale | alerte sécurité : tentative d'exfiltration possible (voir [Prompt injection](../securite-identite/prompt-injection.md)) |
+| Données sensibles lues (PII, données de santé, R&D) | toute lecture hors des usages prévus | trace d'audit, revue |
+
+Le circuit breaker vit dans le code, entre l'agent et la source (harness, MCP server ou passerelle de données), jamais dans le prompt : un agent qui boucle ne s'arrête pas parce qu'on lui a demandé d'être raisonnable. Ses seuils se calibrent sur la ligne de base observée pendant le pilote, et son déclenchement est lui-même un événement tracé.
+
 ## Les outils
 
 Les outils se rangent en catégories qui se combinent. Les exemples cités sont connus, sans recommandation.
