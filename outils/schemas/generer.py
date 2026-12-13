@@ -8,7 +8,7 @@ sys.path.insert(0, str(ICI))
 SORTIE = ICI.parent.parent / "static" / "img" / "schemas"
 
 for f in sorted(ICI.glob("*.py")):
-    if f.stem in ("schemas", "generer"):
+    if f.stem in ("schemas", "generer", "c4", "verifier_c4"):
         continue
     module = importlib.import_module(f.stem)
     nom = f.stem.replace("_", "-")

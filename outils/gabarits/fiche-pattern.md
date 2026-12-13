@@ -10,15 +10,16 @@ Une fiche pattern se lit en 5 minutes. Elle sert à comprendre un pattern de bou
 - Aucun code. Les identifiants techniques (`event_id`, nom de table) sont autorisés.
 - Les blocs restent dans le même ordre d'une fiche à l'autre.
 - Le fichier va dans `docs/fiches-patterns/<nom>.md` et doit être ajouté au groupe « Fiches patterns » de `sidebars.js`.
+- Mettre à jour la carte : statut ✅ et lien dans `docs/fiches-patterns/index.md`, nom ajouté à `ECRITES` dans `outils/schemas/fiche_carte_patterns.py`, puis régénérer le schéma.
 
 ## Convention du schéma
 
-- Script `outils/schemas/fiche_<nom>.py`, rendu `static/img/schemas/fiche-<nom>.drawio.svg`, titre « <Pattern> en un coup d'œil ».
-- Les participants sont des boîtes, les flèches sont numérotées et suivent les étapes de « Comment ça marche ».
-- Le chemin naïf, ou le point de panne que le pattern neutralise, est en rouge pointillé, avec une boîte `risque`.
-- La zone qui porte la garantie (transaction, frontière) est encadrée (`frame`, kind `systeme`).
-- Le prix à payer (doublon, latence, compensation) est dans une boîte `note`.
-- Une phrase en italique, en bas du schéma, résume la garantie.
+Le schéma suit la règle du projet : **modèle C4**, en général un **diagramme dynamique**. La méthode complète est dans le skill `.claude/skills/schemas-c4/SKILL.md`. Pour une fiche :
+
+- script `outils/schemas/fiche_<nom>.py` construit avec `c4.py`, `TYPE_SCHEMA = "dynamique"` (ou `containers` pour un pattern purement structurel) ;
+- rendu `static/img/schemas/fiche-<nom>.drawio.svg`, contrôlé par `verifier_c4.py` ;
+- sous le diagramme : une annotation `risque` pour ce que le pattern évite, une annotation `note` pour son prix, une phrase en italique qui résume la garantie, puis la légende ;
+- les étapes de « Comment ça marche » reprennent exactement la numérotation des flèches.
 
 ## Blocs
 

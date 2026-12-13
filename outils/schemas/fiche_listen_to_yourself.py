@@ -1,33 +1,38 @@
-from schemas import Diagram
+"""Listen to yourself : diagramme dynamique C4."""
+import c4
 
-d = Diagram("Listen to yourself en un coup d'œil", 1360, 640, name="Fiche listen to yourself")
+TYPE_SCHEMA = "dynamique"
 
-d.box("svc", 40, 300, 180, 72, "Service", kind="service", sub="valide la commande")
-d.box("db", 1000, 186, 190, 100, "Base du service", kind="donnees", shape="cylinder", sub="état local")
+d = c4.diagramme("dynamique", "Listen to yourself", 1420, 800, name="Fiche listen to yourself")
 
-# Le chemin naïf : écrire en base, puis publier.
-d.edge("naif", "svc", "db", exit=(0.5, 0), entry=(0.5, 0), points=[(130, 110), (1095, 110)],
-       dashed=True, color="#dc2626")
-d.text("naif-l", 150, 74, 600, 24, "Sans le pattern : écrire en base, puis publier", size=13, color="#dc2626")
-d.box("panne", 560, 82, 380, 56, "✕ dual write : arrêt entre les deux", kind="risque", size=14,
-      sub="la base et les autres services divergent")
+c4.personne(d, "client", 30, 200, "Client", w=170, h=90)
 
-# Une seule écriture : le journal du broker.
-d.frame("log", 300, 230, 260, 210, "Seule écriture", kind="systeme")
-d.box("brk", 330, 300, 200, 72, "Broker", kind="externe", sub="journal durable")
-d.edge("e1", "svc", "brk", "1 · publie", offset=(0, -14))
+c4.frontiere(d, "svc", 260, 120, 660, 480, "Service de commande")
+c4.container(d, "api", 300, 190, "API commande", "application", "valide et publie", w=230, h=100)
+c4.base(d, "db", 300, 430, "Base de commandes", "PostgreSQL", w=230, h=120)
+c4.container(d, "conso", 650, 440, "Consommateur interne", "application", "met à jour l'état", w=240, h=100, size=14)
 
-d.box("self", 660, 200, 220, 72, "Consommateur interne", kind="agent", size=14, sub="le même service")
-d.box("autres", 660, 400, 220, 72, "Autres services", kind="service", sub="facturation, stock")
-d.edge("e2", "brk", "self", exit=(1, 0.3), entry=(0, 0.5))
-d.text("e2-l", 590, 260, 120, 22, "2 · se relit", size=13)
-d.edge("e3", "self", "db", "3 · met à jour", offset=(0, -14))
-d.edge("e4", "brk", "autres", exit=(1, 0.7), entry=(0, 0.5))
-d.text("e4-l", 520, 452, 140, 22, "4 · consomment", size=13)
+c4.container(d, "brk", 1000, 190, "Broker", "Kafka", "journal durable", externe=True, w=220, h=100)
+c4.systeme(d, "fact", 1000, 440, "Facturation", externe=True, w=220, h=100)
 
-d.box("prix", 930, 390, 400, 60, "Prix : le service ne relit pas tout de suite", kind="note", size=14,
-      sub="sa propre écriture (pas de read-your-writes)")
+c4.relation(d, "r1", "client", "api", "passe une\ncommande", "HTTPS", n=1, exit=(1, 0.3), entry=(0, 0.3), pos=(205, 172, 110))
+c4.relation(d, "r2", "api", "db", "lit l'état pour valider\n", "SQL, lecture seule", n=2, reponse=True,
+            exit=(0.5, 1), entry=(0.5, 0), pos=(425, 335, 200))
+c4.relation(d, "r3", "api", "brk", "publie order.placed", "Kafka", n=3, exit=(1, 0.5), entry=(0, 0.5), pos=(590, 212, 240))
+c4.relation(d, "r4", "api", "client", "202 « en cours »", n=4, reponse=True, exit=(0, 0.75), entry=(1, 0.75),
+            pos=(205, 270, 110))
+c4.relation(d, "r5", "conso", "brk", "consomme\norder.placed", "Kafka", n=5, exit=(1, 0.5), entry=(0, 0.85),
+            points=[(960, 490), (960, 275)], pos=(830, 372, 120))
+c4.relation(d, "r6", "conso", "db", "met à jour\n", "SQL", n=6, exit=(0, 0.5), entry=(1, 0.5), pos=(545, 452, 100))
+c4.relation(d, "r7", "fact", "brk", "consomme order.placed", "Kafka", n=7, exit=(0.6, 0), entry=(0.6, 1),
+            pos=(1140, 372, 180))
 
-d.text("note", 30, 580, 1300, 40,
-       "La base du service et les autres consommateurs dérivent du même événement : ils ne peuvent pas diverger, ils peuvent seulement être en retard.",
+c4.annotation(d, "risque", 290, 615, 400, 56, "✕ l'API n'écrit jamais en base",
+              "sinon : dual write entre la base et le broker", genre="risque")
+c4.annotation(d, "prix", 920, 615, 470, 56, "Prix : entre 3 et 6, la base montre l'ancien état",
+              "l'API valide sur un état qui peut être en retard")
+
+d.text("note", 30, 690, 1360, 30,
+       "Une seule écriture, sur le broker. La base n'est écrite que par le consommateur interne, comme n'importe quel abonné : elle peut être en retard, jamais divergente.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 30, 740, largeur_case=150)
