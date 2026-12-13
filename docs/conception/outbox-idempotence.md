@@ -9,6 +9,10 @@ description: "Transactional outbox, livraison at-least-once et réactions idempo
 
 Quand un changement d'état doit être suivi d'une réaction (rédiger la synthèse, notifier le cabinet), on n'appelle pas la réaction directement : on écrit l'événement dans une table *outbox*, dans la même transaction que l'état. Un relais le lit ensuite et appelle des réactions idempotentes.
 
+:::info Version courte
+Pour l'essentiel en 5 minutes, voir la [fiche transactional outbox](../fiches-patterns/outbox.md).
+:::
+
 :::tip En bref
 - Écrire en base puis publier sont deux opérations sans transaction commune : c'est le problème du *dual write*.
 - L'outbox les ramène à une seule transaction : l'état et l'événement sont écrits ensemble, ou pas du tout.

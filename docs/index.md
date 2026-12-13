@@ -13,6 +13,7 @@ Documentation de référence sur l'architecture de systèmes agentiques d'entrep
 | [Glossaire](glossaire.md) | Les termes du site, une définition courte et la fiche qui les détaille. |
 | [Fondamentaux des agents](fondamentaux/agent-loop-et-harness.md) | Agent loop et harness, sessions et subagents, agent ou workflow, IA généraliste ou agent dédié, context engineering et RAG, patterns multi-agent. |
 | [Patterns de conception d'agents](fondamentaux/llm-propose-code-decide.md) | Le LLM propose, le code décide ; structured outputs, slots avec preuves, extraction puis rédaction, state graphs, prompt registry. |
+| [Fiches patterns](fiches-patterns/outbox.md) | Un pattern d'architecture en 5 minutes, avec un schéma : transactional outbox. |
 | [Conception et méthode](conception/arc42.md) | Documenter et décider (arc42, modèle C4, TOGAF, ADR), concevoir le domaine (event storming, DDD, architecture hexagonale), du besoin aux tests (example mapping, tests d'acceptance). |
 | [Le métier d'architecte](conception/architecte-entreprise.md) | Architecte d'entreprise, solution et logiciel : périmètre, livrables, gouvernance, carrière et référentiels. |
 | [Protocoles](protocoles/interfaces-agent-ready.md) | Interfaces agent-ready (tool contracts MCP), intégration d'un MCP server, A2A, UCP et ACP (commerce agentique). |
