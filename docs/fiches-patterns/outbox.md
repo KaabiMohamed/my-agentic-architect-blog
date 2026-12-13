@@ -73,4 +73,4 @@ Un agent rejoue souvent ses étapes : reprise après panne, nouvel essai d'un ou
 - **CDC** (change data capture) : une façon de construire le relais, en lisant le journal de la base.
 - **Saga** : enchaîne plusieurs transactions locales ; chaque étape publie souvent par l'outbox.
 - **Inbox** : le pendant côté consommateur, qui enregistre chaque message reçu avant de le traiter.
-- Article de fond, appliqué au cas pré-consultation : [Outbox et idempotence](../conception/outbox-idempotence.md).
+- Mise en œuvre détaillée, sur le cas pré-consultation : [Outbox et idempotence : mise en œuvre](../conception/outbox-idempotence.md).
