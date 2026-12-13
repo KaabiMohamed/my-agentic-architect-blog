@@ -1,35 +1,41 @@
-from schemas import Diagram
+"""Transactional outbox : diagramme dynamique C4."""
+import c4
 
-d = Diagram("Transactional outbox en un coup d'œil", 1360, 640, name="Fiche outbox")
+TYPE_SCHEMA = "dynamique"
 
-d.box("svc", 40, 250, 190, 76, "Service", kind="service", sub="logique métier")
-d.box("brk", 960, 400, 150, 72, "Broker", kind="externe", sub="Kafka, file, bus")
+d = c4.diagramme("dynamique", "Transactional outbox", 1420, 790, name="Fiche outbox")
 
-# Le chemin naïf, en rouge : ce que le pattern neutralise.
-d.edge("naif", "svc", "brk", exit=(0.5, 0), entry=(0.5, 0), points=[(135, 110), (1035, 110)],
-       dashed=True, color="#dc2626")
-d.text("naif-l", 160, 74, 600, 24, "Sans outbox : publier en direct après le commit", size=13, color="#dc2626")
-d.box("panne", 560, 82, 360, 56, "✕ arrêt entre commit et publication", kind="risque", size=14,
-      sub="l'état a changé, l'événement est perdu")
+c4.frontiere(d, "svc", 30, 100, 770, 450, "Service de commande")
+c4.groupe(d, "tx", 50, 128, 740, 182, "Une seule transaction : 1 et 2")
+c4.container(d, "app", 70, 170, "Application de commande", "application", "change l'état d'une commande",
+             w=230, h=110, size=14)
+c4.base(d, "db", 530, 140, "Base de commandes", "PostgreSQL", "table métier et table outbox", w=240, h=150)
+c4.container(d, "relais", 530, 410, "Relais outbox", "application", "polling SQL ou CDC ; publie jusqu'au succès, puis marque publié",
+             w=240, h=115)
 
-# La transaction unique.
-d.frame("tx", 330, 190, 330, 320, "Une seule transaction", kind="systeme")
-d.box("etat", 360, 236, 270, 72, "Table métier", kind="donnees", sub="nouvel état")
-d.box("outbox", 360, 400, 270, 72, "Table outbox", kind="donnees", sub="événement à publier")
-d.edge("e1", "svc", "etat", exit=(1, 0.3), entry=(0, 0.5), points=[(300, 273), (300, 272)])
-d.text("e1-l", 236, 236, 100, 20, "1 · état", size=13)
-d.edge("e2", "svc", "outbox", exit=(1, 0.8), entry=(0, 0.5), points=[(290, 311), (290, 436)])
-d.text("e2-l", 236, 400, 100, 20, "2 · événement", size=13)
+c4.container(d, "brk", 950, 410, "Broker", "Kafka", "journal durable", externe=True, w=230, h=115)
+c4.container(d, "conso", 950, 150, "Service entrepôt", "application", "ignore un event_id déjà vu",
+             externe=True, w=230, h=115)
 
-# Après le commit.
-d.box("relais", 730, 400, 160, 72, "Relais", kind="outil", sub="polling ou CDC")
-d.box("conso", 1190, 400, 150, 72, "Consommateur", kind="agent", sub="idempotent")
-d.edge("e3", "outbox", "relais", "3 · lit", offset=(0, -14))
-d.edge("e4", "relais", "brk", "4 · publie", offset=(0, -14))
-d.edge("e5", "brk", "conso", "5 · traite", offset=(0, -14))
-d.box("dbl", 930, 500, 410, 56, "Doublon possible : livraison at-least-once", kind="note", size=14,
-      sub="le consommateur dédoublonne par event_id")
+c4.relation(d, "r1", "app", "db", "écrit le nouvel état\ndans la table métier", "SQL", n=1,
+            exit=(1, 0.3), entry=(0, (203 - 140) / 150), pos=(312, 157, 215))
+c4.relation(d, "r2", "app", "db", "écrit l'événement dans l'outbox,\nmême transaction", "SQL", n=2,
+            exit=(1, 0.75), entry=(0, (252.5 - 140) / 150), pos=(312, 258, 215))
+c4.relation(d, "r3", "relais", "db", "lit les événements\nnon publiés", "SQL ou CDC", n=3, reponse=True,
+            exit=(0.5, 0), entry=(0.5, 1), pos=(430, 326, 200))
+c4.relation(d, "r4", "relais", "brk", "publie\nl'événement", "Kafka", n=4,
+            exit=(1, 0.5), entry=(0, 0.5), pos=(812, 420, 130))
+c4.relation(d, "r5", "conso", "brk", "consomme l'événement", "Kafka", n=5,
+            exit=(0.5, 1), entry=(0.5, 0), pos=(1075, 322, 220))
+c4.relation(d, "naif", "app", "brk", "publier en direct après le commit", interdit=True,
+            exit=(0.5, 0), entry=(1, 0.5), points=[(185, 74), (1300, 74), (1300, 467)], pos=(840, 52, 300))
 
-d.text("note", 30, 584, 1260, 40,
+c4.annotation(d, "risque", 30, 575, 560, 58, "✕ Un arrêt entre le commit et la publication",
+              "perd l'événement : c'est le dual write que l'outbox supprime", genre="risque")
+c4.annotation(d, "prix", 950, 575, 440, 58, "Prix : livraison at-least-once",
+              "doublons possibles, le consommateur doit être idempotent")
+
+d.text("note", 30, 655, 1360, 30,
        "L'état et l'événement sont écrits ensemble, ou pas du tout. Le relais republie jusqu'au succès : aucune perte, des doublons possibles.",
        size=14, italic=True, color="#475569")
+c4.legende(d, 30, 715, largeur_case=150)

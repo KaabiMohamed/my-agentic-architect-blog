@@ -44,6 +44,7 @@ FRAMES = {
     "zone": ("#f8fafc", "#cbd5e1", MUTED, False),
     "frontiere": ("none", "#dc2626", "#dc2626", True),
     "systeme": ("#f5f3ff", "#a5b4fc", "#4338ca", False),
+    "groupe": ("none", "#64748b", "#475569", True),
 }
 
 

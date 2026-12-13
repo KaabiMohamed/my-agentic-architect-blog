@@ -22,7 +22,7 @@ Le même que pour l'outbox : le service de commande écrit en base, puis publie 
 
 ## Le schéma
 
-[![Diagramme dynamique C4 du pattern listen to yourself. Dans la frontière du service de commande : l'API commande, la base de commandes et un consommateur interne ; à l'extérieur : le client, le broker Kafka et la facturation. 1. Le client passe une commande en HTTPS. 2. L'API lit l'état dans la base pour valider, en lecture seule. 3. L'API publie order.placed sur le broker. 4. L'API répond 202 « en cours » au client. 5. Le broker livre order.placed au consommateur interne. 6. Le consommateur met à jour la base. 7. Le broker livre le même événement à la facturation. Une boîte rouge rappelle que l'API n'écrit jamais en base, sinon c'est un dual write entre la base et le broker. Une note indique le prix : entre les étapes 3 et 6, la base montre l'ancien état, et l'API valide sur un état qui peut être en retard.](/img/schemas/fiche-listen-to-yourself.drawio.svg)](pathname:///img/schemas/fiche-listen-to-yourself.drawio.svg)
+[![Diagramme dynamique C4 du pattern listen to yourself. Dans la frontière du service de commande : l'API commande, la base de commandes et un consommateur interne ; à l'extérieur : le client, le broker Kafka et la facturation. 1. Le client passe une commande en HTTPS. 2. L'API lit l'état dans la base pour valider, en lecture seule. 3. L'API publie order.placed sur le broker. 4. L'API répond 202 « en cours » au client. 5. Le consommateur interne consomme order.placed sur le broker. 6. Le consommateur met à jour la base. 7. La facturation consomme le même événement. Une boîte rouge rappelle que l'API n'écrit jamais en base, sinon c'est un dual write entre la base et le broker. Une note indique le prix : entre les étapes 3 et 6, la base montre l'ancien état, et l'API valide sur un état qui peut être en retard.](/img/schemas/fiche-listen-to-yourself.drawio.svg)](pathname:///img/schemas/fiche-listen-to-yourself.drawio.svg)
 
 *Diagramme dynamique C4 : une seule écriture, sur le broker ; dans son propre service, la base n'est qu'un abonné de plus.*
 
@@ -32,9 +32,9 @@ Le même que pour l'outbox : le service de commande écrit en base, puis publie 
 2. L'API **valide** la commande en lisant l'état local, sans jamais écrire en base.
 3. Elle **publie** `order.placed` sur le broker : c'est la seule écriture.
 4. Dès que le broker a accepté l'événement, elle répond **« en cours »** (202), pas le résultat final.
-5. Le broker livre l'événement au **consommateur interne** du service, comme à n'importe quel abonné.
+5. Le **consommateur interne** du service consomme l'événement sur le broker, comme n'importe quel abonné.
 6. Le consommateur **met à jour la base**, de façon idempotente (`event_id` ou offset déjà traité).
-7. Les **autres services** (ici la facturation) reçoivent le même événement, de leur côté.
+7. Les **autres services** (ici la facturation) consomment le même événement, de leur côté.
 
 ## Garantit / ne garantit pas
 

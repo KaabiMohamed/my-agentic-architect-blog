@@ -22,17 +22,17 @@ Une commande passe à « payée ». Le service écrit en base, puis publie `orde
 
 ## Le schéma
 
-[![Schéma de la transactional outbox. En rouge pointillé, le chemin naïf : le service publie directement sur le broker après le commit ; un arrêt entre le commit et la publication perd l'événement. Le chemin outbox : dans une seule transaction, le service écrit le nouvel état dans la table métier (1) et l'événement dans la table outbox (2). Après le commit, un relais, par polling ou CDC, lit l'outbox (3), publie sur le broker (4), et le consommateur traite l'événement (5). Une note indique qu'un doublon est possible, la livraison étant at-least-once : le consommateur dédoublonne par event_id.](/img/schemas/fiche-outbox.drawio.svg)](pathname:///img/schemas/fiche-outbox.drawio.svg)
+[![Diagramme dynamique C4 de la transactional outbox. Dans la frontière du système Service de commande : l'application de commande et la base de commandes PostgreSQL (table métier et table outbox), regroupées dans une seule transaction, et le relais outbox (polling SQL ou CDC). Hors du système : le broker Kafka et le service entrepôt, externes. 1. L'application écrit le nouvel état dans la table métier (SQL). 2. Dans la même transaction, elle écrit l'événement dans la table outbox (SQL). 3. Le relais lit les événements non publiés, par polling SQL ou par CDC (lecture, en pointillé). 4. Le relais publie l'événement sur le broker (Kafka). 5. Le service entrepôt consomme l'événement sur le broker et ignore un event_id déjà vu. En rouge pointillé, le chemin que le pattern évite : l'application publie en direct sur le broker après le commit ; un arrêt entre le commit et la publication perd l'événement, c'est le dual write. Une annotation jaune montre le prix : livraison at-least-once, doublons possibles, le consommateur doit être idempotent.](/img/schemas/fiche-outbox.drawio.svg)](pathname:///img/schemas/fiche-outbox.drawio.svg)
 
-*Le chemin rouge perd des événements ; le chemin numéroté n'en perd aucun.*
+*Diagramme dynamique C4 : l'état et l'événement partent dans la même transaction (1, 2), le relais les publie ensuite (3, 4), le consommateur dédoublonne (5).*
 
 ## Comment ça marche
 
-1. Le service écrit le **nouvel état** dans sa table métier.
-2. Dans la **même transaction**, il écrit l'événement dans la table `outbox`. Commit : les deux existent, ou aucun.
+1. L'application écrit le **nouvel état** dans sa table métier.
+2. Dans la **même transaction**, elle écrit l'événement dans la table `outbox`. Commit : les deux existent, ou aucun.
 3. Un **relais** lit les événements non publiés (par polling de la table, ou par CDC sur le journal de la base).
 4. Il les **publie** sur le broker, puis les marque publiés. S'il s'arrête avant le marquage, il republiera.
-5. Le **consommateur** traite l'événement et ignore un `event_id` déjà vu.
+5. Le **consommateur** consomme l'événement sur le broker, le traite et ignore un `event_id` déjà vu.
 
 ## Garantit / ne garantit pas
 

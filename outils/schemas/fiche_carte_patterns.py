@@ -1,6 +1,8 @@
 """Carte des fiches patterns. Une fiche écrite passe dans ECRITES : sa boîte devient verte."""
 from schemas import Diagram
 
+TYPE_SCHEMA = "conceptuel"
+
 ECRITES = {"Transactional outbox", "Listen to yourself", "Event sourcing"}
 
 FAMILLES = [
