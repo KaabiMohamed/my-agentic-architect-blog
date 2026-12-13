@@ -1,55 +1,22 @@
 ---
-title: Outbox et idempotence
-sidebar_label: Outbox et idempotence
+title: "Outbox et idempotence : mise en œuvre"
+sidebar_label: "Outbox : mise en œuvre"
 sidebar_position: 7
-description: "Transactional outbox, livraison at-least-once et réactions idempotentes : ne perdre aucun événement sans transaction distribuée. Application aux réactions de l'assistant de pré-consultation."
+description: "Mettre en œuvre une transactional outbox et des réactions idempotentes : identifiant déterministe, relais suivi par abonné, dead letter, effets externes, test. Application à l'assistant de pré-consultation."
 ---
 
-# Outbox et idempotence
+# Outbox et idempotence : mise en œuvre
 
-Quand un changement d'état doit être suivi d'une réaction (rédiger la synthèse, notifier le cabinet), on n'appelle pas la réaction directement : on écrit l'événement dans une table *outbox*, dans la même transaction que l'état. Un relais le lit ensuite et appelle des réactions idempotentes.
-
-:::info Version courte
-Pour l'essentiel en 5 minutes, voir la [fiche transactional outbox](../fiches-patterns/outbox.md).
-:::
+Cet article suppose le pattern connu. Le problème du *dual write*, le principe de l'outbox et ses garanties sont dans la [fiche transactional outbox](../fiches-patterns/outbox.md), qui se lit en 5 minutes. Ici, on construit : où se joue chaque garantie, quels choix faire, comment le vérifier, sur l'assistant de pré-consultation.
 
 :::tip En bref
-- Écrire en base puis publier sont deux opérations sans transaction commune : c'est le problème du *dual write*.
-- L'outbox les ramène à une seule transaction : l'état et l'événement sont écrits ensemble, ou pas du tout.
-- La livraison est *at-least-once* : on accepte les doublons, jamais les pertes.
-- Chaque réaction enregistre `(event_id, handler)` ; un identifiant d'événement déterministe rend la déduplication possible.
-- Un effet externe (une notification) ne se dédoublonne pas par une contrainte d'unicité : on enregistre l'intention avant d'agir.
+- Le dépôt écrit l'état et les événements dans une transaction, avec un contrôle de version optimiste ; l'unicité de l'`event_id` dédoublonne dès l'émission.
+- L'`event_id` est déterministe : `<type>:<agrégat>:<clé>`. Un nœud rejoué réécrit le même événement.
+- Le relais suit chaque abonné séparément, et envoie en dead letter après N échecs.
+- Une réaction idempotente n'est pas forcément déterministe : vérifier « déjà fait ? » avant de rappeler un modèle.
+- Un effet externe (une notification) se dédoublonne en enregistrant l'intention avant d'agir.
 - Un red flag passe aussi par l'outbox, avec un relais réveillé au commit et une priorité : un seul chemin, durable.
 :::
-
-## Le concept
-
-Trois notions vont ensemble.
-
-**La transactional outbox.** Quand un changement d'état doit produire un message, on insère le message dans une table `outbox`, **dans la même transaction** que le changement d'état. Un **relais** lit cette table et appelle les abonnés (ou publie sur un bus). Soit les deux sont écrits, soit aucun.
-
-**La livraison at-least-once.** Le relais peut s'arrêter entre l'appel d'un abonné et le marquage « traité » ; il rappellera. On accepte donc les **doublons**, jamais les pertes. La livraison *exactly-once* n'existe pas en réseau ; on obtient un **effet** exactement une fois.
-
-**L'idempotent consumer.** Traiter deux fois le même événement doit produire le même état que le traiter une fois. Deux moyens, souvent combinés :
-
-| Moyen | Principe |
-| --- | --- |
-| Table de déduplication | on enregistre `(event_id, handler)` une fois le traitement fait ; un doublon est ignoré |
-| Écritures idempotentes par construction | insertion ignorée si la clé existe déjà, upsert sur une clé naturelle, vérification de l'état avant d'agir |
-
-Pour que la déduplication marche, l'identifiant de l'événement doit être **déterministe** : la même étape rejouée produit le même `event_id`.
-
-## Le problème qu'il résout
-
-Le *dual write* : écrire en base puis publier dans une file, ou appeler un service, sont deux opérations sans transaction commune.
-
-| Ordre | Ce qui casse |
-| --- | --- |
-| Base, puis réaction | arrêt entre les deux : l'état a changé, la réaction est **perdue** |
-| Réaction, puis base | arrêt entre les deux : la réaction a eu lieu pour un changement qui **n'existe pas** |
-| Les deux dans un `try` | ne résout rien : le processus peut s'arrêter n'importe où |
-
-Version la plus naïve : lancer la réaction dans une tâche de fond « fire-and-forget » après le commit. Un redéploiement au mauvais moment, et la synthèse n'est jamais rédigée. Le médecin ouvre la consultation sans rien. Pire : le red flag a été affiché au patient, mais le cabinet n'a jamais été notifié.
 
 ## Application à l'assistant de pré-consultation
 
@@ -117,6 +84,8 @@ Avec plusieurs relais en parallèle, chacun pose un verrou par ligne et saute le
 
 ### 4. Des réactions idempotentes
 
+Traiter deux fois le même événement doit donner le même état que le traiter une fois. Deux moyens, souvent combinés : une **table de déduplication**, qui enregistre `(event_id, handler)` une fois le traitement fait, et des **écritures idempotentes par construction** (insertion ignorée si la clé existe, upsert sur une clé naturelle, vérification de l'état avant d'agir).
+
 | Réaction | Stratégie d'idempotence | Pourquoi |
 | --- | --- | --- |
 | Rédiger la synthèse | vérifier qu'aucune synthèse n'existe avant d'appeler le modèle ; insérer seulement si absente | idempotent n'est pas déterministe : rejouée sans vérification, la réaction rappellerait le modèle et remplacerait la synthèse par un autre texte, peut-être pendant que le médecin la lit |
@@ -133,11 +102,10 @@ L'insertion « seulement si absente » couvre aussi le cas où deux relais trait
 
 C'est un [test d'acceptance](./tests-acceptance.md) avec le dépôt en mémoire et un rédacteur de synthèse factice. La version d'intégration fait la même chose avec PostgreSQL et un relais arrêté brutalement.
 
-## Compromis et alternatives
+## Choix de mise en œuvre et variantes
 
 | Choix | Avantage | Coût |
 | --- | --- | --- |
-| Outbox en base plutôt que publication directe | aucune perte, sans transaction distribuée | une table à purger, un relais à surveiller, de la latence |
 | Cohérence à terme | le tour de conversation n'attend pas les réactions | la synthèse arrive quelques secondes après la fin du parcours |
 | Marquage après le handler | simple ; le handler garde ses propres transactions | handlers idempotents par construction obligatoires |
 | Marquage dans la transaction du handler | effet exactement une fois pour les écritures en base | impossible pour un effet externe (notification) |
@@ -150,12 +118,12 @@ Autres options :
 - **Un bus de messages** (Redis Streams, Kafka) derrière le relais, quand d'autres équipes doivent s'abonner. L'outbox reste la source.
 - **Un moteur d'exécution durable** (Temporal) si les réactions deviennent des processus longs. Voir aussi les sagas du [cas voyage](../cas-usage-voyage/booking-saga.md).
 
-## Pièges
+## Pièges de mise en œuvre
 
-- **Un identifiant non déterministe.** Un identifiant aléatoire ou un horodatage pris au moment de l'écriture rendent la déduplication inopérante.
+Les pièges généraux (identifiant aléatoire, consommateur non idempotent, pas de limite de tentatives, relais non surveillé) sont dans la [fiche](../fiches-patterns/outbox.md). Ceux-ci apparaissent en construisant.
+
 - **Une réaction idempotente mais non déterministe.** Voir la rédaction de la synthèse : vérifier « déjà fait ? » avant d'agir quand le contenu compte.
 - **Un effet externe sans intention enregistrée.** Une notification ne se défait pas. Enregistrer l'intention avec une clé unique, puis envoyer avec cette clé comme idempotency key.
-- **Pas de limite de tentatives.** Un handler toujours en échec est rejoué sans fin et bloque l'observabilité. Dead letter et alerte.
 - **Une seule file pour toutes les réactions.** Un arriéré de synthèses retarde la notification d'un red flag. Priorité, ou relais dédié, et une alerte sur l'âge du plus vieil événement non distribué.
 - **Deux stockages sans transaction commune.** L'état du graphe (checkpointer) et l'agrégat (dépôt) sont écrits séparément. Un arrêt entre les deux rejoue le nœud ; l'outbox absorbe l'événement en double, mais le nœud lui-même doit tolérer d'être rejoué.
 - **Mettre le texte du patient dans l'événement.** Les événements ne portent que des identifiants ; l'abonné relit avec ses propres droits.
@@ -171,6 +139,7 @@ Autres options :
 
 ## Voir aussi
 
+- [Fiche transactional outbox](../fiches-patterns/outbox.md) : le pattern en 5 minutes.
 - [Agents et Kafka](../integration/agents-kafka.md) : outbox et déduplication côté agent.
 - [Exécution durable avec Temporal](../integration/execution-durable-temporal.md) : `workflowId` comme idempotency key.
 - [DDD tactique](./ddd-tactique.md)
