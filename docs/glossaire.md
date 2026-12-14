@@ -111,6 +111,7 @@ Les termes techniques restent en anglais sur ce site (voir les conventions de la
 - **Threat model** : Analyse structurée de ce qu'il faut protéger, contre qui, par quels chemins, et des contrôles en place. Voir le [threat model voyage](portfolio/threat-model-voyage.md).
 - **Token** : Selon le contexte, unité de texte lue par un modèle (le coût et la context window se comptent en tokens), ou jeton d'accès OAuth.
 - **Token exchange (RFC 8693)** : Échanger un token contre un autre, plus étroit (audience et scopes réduits), en gardant la trace de l'acteur qui agit pour l'utilisateur. Voir [identité des agents](securite-identite/identite-agents-delegation.md).
+- **TOM (target operating model)** : Description de la façon dont l'entreprise délivrera sa valeur à un horizon daté, sur six dimensions : processus, organisation, localisations, information, fournisseurs, système de pilotage. Voir [Target operating model](conception/target-operating-model.md).
 - **Tool call** : Demande structurée du modèle d'exécuter un outil avec des arguments ; c'est le harness, pas le modèle, qui l'exécute.
 - **Tool contract** : Description d'un outil exposé à un agent : nom, description, schéma d'entrée et de sortie, erreurs, garanties (idempotence, approval). Voir [interfaces agent-ready](protocoles/interfaces-agent-ready.md).
 - **Tool poisoning** : Une description d'outil malveillante contient des instructions qui détournent le modèle. Voir [sécurité et autorisation MCP](securite-identite/mcp-authorization.md).

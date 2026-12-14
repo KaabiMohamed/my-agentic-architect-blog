@@ -71,6 +71,7 @@ const sidebars = {
       'conception/architecte-entreprise',
       'conception/architecte-solution',
       'conception/architecte-logiciel',
+      'conception/target-operating-model',
     ]),
     groupe('Protocoles', 'protocoles', 'Tool contracts agent-ready, intégration d’un MCP server, A2A, et le commerce agentique avec UCP et ACP.', [
       'protocoles/interfaces-agent-ready',
